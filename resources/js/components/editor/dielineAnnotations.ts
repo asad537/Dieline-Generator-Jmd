@@ -349,6 +349,26 @@ export function pickBasicDimensions(result: DielineResult, side: BoxSide, params
     const pool = (primary.length ? primary : measured).sort((a, b) => b.area - a.area);
 
     const byId = new Map(measured.map((m) => [m.panel.id, m]));
+    // 110080 round lock: Pacdora marks length and height inside the front panel and the
+    // narrow width across the spine, crease to crease. The back is a caliper shorter
+    // than the height asked for, so measuring panels generically read 309 for 310.
+    if (params?.style === 'tuck-round-lock') {
+        const front = byId.get('front');
+        if (front) {
+            const l = toMm(params.length, params.unit);
+            const w = toMm(params.width, params.unit);
+            const h = toMm(params.depth, params.unit);
+            const common = { color: BASIC_DIM_COLOR, placement: 'inside' as const, fontSizeMm: Math.min(front.height * 0.07, front.width * 0.09) };
+            const y = front.minY + front.height * 0.75;
+            const spineEdge = side === 'inside' ? front.maxX : front.minX;
+            const heightX = front.minX + front.width * (side === 'inside' ? 0.75 : 0.25);
+            return [
+                { ...common, x1: front.minX, x2: front.maxX, y1: y, y2: y, valueMm: l, orientation: 'horizontal' },
+                { ...common, x1: spineEdge + (side === 'inside' ? w : -w), x2: spineEdge, y1: y, y2: y, valueMm: w, orientation: 'horizontal', labelBelowLine: true },
+                { ...common, x1: heightX, x2: heightX, y1: front.minY, y2: front.maxY, valueMm: h, orientation: 'vertical' },
+            ];
+        }
+    }
     if (params?.style === 'four-corner-tray' && params.measuredPaperPreset && params.unit === 'mm'
         && params.length === 305 && params.width === 202 && params.depth === 61 && result.dxfBleed) {
         const base = byId.get('base');

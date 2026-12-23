@@ -694,7 +694,16 @@ const FRONT_FACING_UPRIGHT_STYLES: BoxStyle[] = [
 /** `lean`: degrees the root wall leans out from upright (Panel.lean), so the box's foot is level. */
 export function styleOrientation(style: BoxStyle | undefined, lean = 0): Quaternion {
     const q = new Quaternion();
-    if (style && FRONT_FACING_UPRIGHT_STYLES.includes(style)) {
+    if (style === 'tuck-round-lock') {
+        // Pacdora's closed 3D (verified 2026-12-23) faces the lock side:
+        // the arched flap folds down over that face, slot centred in the
+        // upper front, round lock hidden under the flap, straight top
+        // edge. The arch lands on the back panel, so turn the box round
+        // from the usual front-facing pose to show that face.
+        q.setFromAxisAngle(new Vector3(0, 1, 0), Math.PI)
+            .multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.PI / 2)
+                .multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), Math.PI)));
+    } else if (style && FRONT_FACING_UPRIGHT_STYLES.includes(style)) {
         // Outside faces +Z toward camera at Open (0%) and panels fold backward (-Z) behind Front.
         q.setFromAxisAngle(new Vector3(1, 0, 0), Math.PI / 2).multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), Math.PI));
     } else if (style && UPRIGHT_STYLES.includes(style)) {

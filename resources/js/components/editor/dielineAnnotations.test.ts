@@ -117,6 +117,36 @@ describe('dielineAnnotations', () => {
             }
         }
     });
+    it.each([
+        [230, 10, 310],
+        [180, 25, 240],
+    ])('marks 110080 round lock %s x %s x %s inside the front panel and spine, as Pacdora does', (length, width, depth) => {
+        const params: BoxParams = { style: 'tuck-round-lock', length, width, depth, thickness: 0.5, unit: 'mm', construction: 'folding' };
+        const result = generateDieline(params);
+        for (const side of ['outside', 'inside'] as const) {
+            const specs = pickBasicDimensions(result, side, params);
+            expect(specs.map((s) => [s.orientation, s.valueMm, s.placement])).toEqual([
+                ['horizontal', length, 'inside'],
+                ['horizontal', width, 'inside'],
+                ['vertical', depth, 'inside'],
+            ]);
+            // Arrows span exactly the size they label, crease to crease.
+            expect(Math.abs(specs[0].x2 - specs[0].x1)).toBeCloseTo(length, 6);
+            expect(Math.abs(specs[1].x2 - specs[1].x1)).toBeCloseTo(width, 6);
+            expect(specs[2].y2 - specs[2].y1).toBeCloseTo(depth, 6);
+            // Length and height arrows sit inside the front panel.
+            const front = result.panels.find((p) => p.id === 'front')!;
+            const xs = front.polygon.map((p) => side === 'inside' ? result.overallSize.width - p.x : p.x);
+            const ys = front.polygon.map((p) => p.y);
+            for (const s of [specs[0], specs[2]]) {
+                expect(Math.min(s.x1, s.x2)).toBeGreaterThanOrEqual(Math.min(...xs));
+                expect(Math.max(s.x1, s.x2)).toBeLessThanOrEqual(Math.max(...xs));
+                expect(Math.min(s.y1, s.y2)).toBeGreaterThanOrEqual(Math.min(...ys));
+                expect(Math.max(s.y1, s.y2)).toBeLessThanOrEqual(Math.max(...ys));
+            }
+        }
+    });
+
     it('builds overall width and height dimension specs with witness lines', () => {
         const result = generateDieline({
             style: 'mailer',

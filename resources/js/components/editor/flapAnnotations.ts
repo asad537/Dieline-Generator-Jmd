@@ -311,6 +311,49 @@ export function flapMarks(result: DielineResult, params: BoxParams | null, side:
         marks.push({ key: 'bleed', text: text('bleed'), at: mirror({ x: base.maxX - font * 5, y: b.minY + font * 1.6 }), to: mirror({ x: base.maxX - font, y: b.minY - bleedSize }) });
         return focus ? marks.filter((mark) => mark.key === focus) : marks;
     }
+    if (params.style === 'tuck-round-lock') {
+        // Pacdora 110080 Details: every flap size is a blue number on the
+        // dieline at its flap (glue, side strip, lid wall, arch, slot,
+        // round lock, bottom, bleed), updating with the field it sets.
+        const fields = flapFields(params);
+        const panel = (id: string) => result.panels.find((p) => p.id === id);
+        const [glueP, backP, frontP, lidP, archP, sideP, bottomWallP, bottomTuckP] =
+            ['glue', 'back', 'front', 'lid-wall', 'arch-flap', 'side-strip', 'bottom-wall', 'bottom-tuck'].map(panel);
+        if (!glueP || !backP || !frontP || !lidP || !archP || !sideP || !bottomWallP || !bottomTuckP) return [];
+        const [glue, back, front, lid, arch, strip] = [glueP, backP, frontP, lidP, archP, sideP].map((p) => bounds([p.polygon]));
+        const bottom = { minY: bounds([bottomWallP.polygon]).minY, maxY: bounds([bottomTuckP.polygon]).maxY };
+        const slot = archP.holes?.[0] ? bounds([archP.holes[0]]) : arch;
+        const font = fontFor(result) * 0.65;
+        const mirror = (p: Pt): Pt => (side === 'inside' ? { x: result.overallSize.width - p.x, y: p.y } : p);
+        const text = (key: FlapKey) => `${isRadius(key) ? 'R ' : ''}${fields[key].value} ${fields[key].unit}`;
+        const mm = (key: FlapKey) => toMm(fields[key].value, params.unit);
+        const rise = mm('roundLockRise');
+        const lockCx = (back.minX + back.maxX) / 2;
+        const lockCy = front.minY + front.height * (67.5 / 310);
+        const neckHalf = mm('roundLockNeck') / 2;
+        const slotCx = (slot.minX + slot.maxX) / 2;
+        const xIn = front.minX + Math.min(30, front.width * 0.15);
+        type Mark = FlapMark & { group: FlapGroupKey };
+        const line = (group: FlapGroupKey, key: FlapKey, at: Pt, a: Pt, b: Pt): Mark =>
+            ({ group, key, text: text(key), at: mirror(at), line: { a: mirror(a), b: mirror(b) }, font, thin: true, reference: true });
+        const lead = (group: FlapGroupKey, key: FlapKey, at: Pt, to: Pt): Mark =>
+            ({ group, key, text: text(key), at: mirror(at), to: mirror(to), font, thin: true, reference: true });
+        const backMidY = (back.minY + back.maxY) / 2;
+        const marks: Mark[] = [
+            line('roundLockGlue', 'roundLockGlue', { x: glue.maxX + font * 3.2, y: backMidY - font * 2 }, { x: glue.minX, y: backMidY - font * 2 }, { x: glue.maxX, y: backMidY - font * 2 }),
+            line('roundLockGlue', 'roundLockSide', { x: strip.minX - font * 3.2, y: backMidY - font * 2 }, { x: strip.minX, y: backMidY - font * 2 }, { x: strip.maxX, y: backMidY - font * 2 }),
+            line('roundLockLidWall', 'roundLockRise', { x: xIn + font * 3.2, y: rise / 2 }, { x: xIn, y: arch.minY }, { x: xIn, y: arch.minY + rise }),
+            line('roundLockLidWall', 'roundLockArch', { x: xIn + font * 3.2, y: (arch.minY + rise + arch.maxY) / 2 }, { x: xIn, y: arch.minY + rise }, { x: xIn, y: arch.maxY }),
+            line('roundLockLidWall', 'roundLockLidWall', { x: xIn + font * 3.2, y: (lid.minY + lid.maxY) / 2 }, { x: xIn, y: lid.minY }, { x: xIn, y: lid.maxY }),
+            line('roundLockSlotWidth', 'roundLockSlotWidth', { x: slotCx, y: slot.minY - font * 2.2 }, { x: slot.minX, y: slot.minY - font }, { x: slot.maxX, y: slot.minY - font }),
+            line('roundLockSlotWidth', 'roundLockSlotHeight', { x: slot.maxX + font * 3.2, y: (slot.minY + slot.maxY) / 2 }, { x: slot.maxX + font, y: slot.minY }, { x: slot.maxX + font, y: slot.maxY }),
+            lead('roundLockRadius', 'roundLockRadius', { x: lockCx - mm('roundLockRadius') - font * 3.2, y: lockCy }, { x: lockCx - mm('roundLockRadius'), y: lockCy }),
+            line('roundLockRadius', 'roundLockNeck', { x: lockCx, y: lockCy + mm('roundLockRadius') + font * 2.6 }, { x: lockCx - neckHalf, y: lockCy + mm('roundLockRadius') + font * 1.4 }, { x: lockCx + neckHalf, y: lockCy + mm('roundLockRadius') + font * 1.4 }),
+            line('roundLockBottom', 'roundLockBottom', { x: xIn + font * 3.2, y: (bottom.minY + bottom.maxY) / 2 }, { x: xIn, y: bottom.minY }, { x: xIn, y: bottom.maxY }),
+            lead('bleed', 'bleed', { x: front.maxX - font * 3.2, y: front.maxY - font * 2 }, { x: front.maxX, y: front.maxY + mm('bleed') }),
+        ];
+        return (focus ? marks.filter((mark) => mark.group === focus) : marks).map(({ group: _group, ...mark }) => mark);
+    }
     const fields = flapFields(params);
     const font = fontFor(result);
     const text = (key: FlapKey) => {

@@ -6,6 +6,7 @@ import { dielineToDxf } from '../export/dxf';
 import { buildPrintPdf } from '../export/pdf';
 import { dielineToSvg } from '../export/svg';
 import { buildAssembly } from '../three/assembly';
+import { foldedBounds } from '../three/foldShape';
 import { buildFoldTree, panelMatrices, toWorld } from '../three/foldTree';
 import { registerMaterials, type RegisteredMaterial } from '../three/materials';
 import { catalogueCaliper, catalogueMeasurement, drawingForMaterial, isManufactureTemplate } from './catalogueMeasurements';
@@ -16,10 +17,9 @@ import { TUCK_ROUND_LOCK_CALIBRATION } from './styles/tuck-round-lock';
 /**
  * Pacdora 110080 round lock / mortiselock, public page + free DXF download
  * (no login) 2026-12-23, Manufacture 230 x 10 x 310 mm. Recorded design
- * areas (= cut bounds, as in the DXF): t=0.42 -> 488.0 x 469.27,
- * t=0.5 -> 488.0 x 469.25, t=0.55 -> 488.0 x 469.50. White 210/250/Custom,
- * all kraft/art grades and all corrugated flutes were listed but not
- * individually verified; those rows below are local-only observations.
+ * areas (= cut bounds, as in the DXF) from the exact per-grade sweep:
+ * paper grades 488 wide, heights 469.25-469.5 by caliper; corrugated
+ * N/F/E/B/Custom all 487 x 469.5. See DESIGN_AREAS below.
  * Reference DXF fixture:
  * resources/js/fixtures/dielines/tuck-round-lock-110080-230x10x310-white-350g-0.5mm-reference.dxf
  * (contains the blank twice, offset (30, 60); one blank = design area).
@@ -38,12 +38,21 @@ const signature = (params: BoxParams) => {
     return `${r.overallSize.width}x${r.overallSize.height}:${r.cutPath}:${r.creasePaths.join('|')}:${r.bleedPath}`;
 };
 
-/** Enabled grades on Pacdora 110080 (verified 2026-12-23) with calipers. */
+/** Enabled grades on Pacdora 110080 with sweep calipers (thickness on selection). */
 const GRADES: Record<string, number> = {
     'white-210g': 0.27, 'white-250g': 0.35, 'white-300g': 0.42, 'white-350g': 0.5, 'white-400g': 0.55, 'white-custom': 0.5,
-    'kraft-190g': 0.27, 'kraft-250g': 0.35, 'kraft-350g': 0.5, 'kraft-custom': 0.5,
-    'art-200g': 0.17, 'art-350g': 0.3, 'art-custom': 0.2,
-    'corrugated-n': 0.8, 'corrugated-f': 1.2, 'corrugated-e': 1.8, 'corrugated-b': 2.8, 'corrugated-custom': 1.5,
+    'kraft-190g': 0.26, 'kraft-250g': 0.33, 'kraft-350g': 0.46, 'kraft-custom': 0.5,
+    'art-200g': 0.2, 'art-350g': 0.32, 'art-custom': 0.2,
+    'corrugated-n': 1, 'corrugated-f': 1.2, 'corrugated-e': 1.5, 'corrugated-b': 3, 'corrugated-custom': 1.5,
+};
+/** Exact design areas from the Pacdora sweep, per enabled grade. */
+const DESIGN_AREAS: Record<string, [number, number]> = {
+    'white-210g': [488, 469.37], 'white-250g': [488, 469.35], 'white-300g': [488, 469.27],
+    'white-350g': [488, 469.25], 'white-400g': [488, 469.5], 'white-custom': [488, 469.25],
+    'kraft-190g': [488, 469.36], 'kraft-250g': [488, 469.33], 'kraft-350g': [488, 469.26],
+    'art-200g': [488, 469.4], 'art-350g': [488, 469.32],
+    'corrugated-n': [487, 469.5], 'corrugated-f': [487, 469.5], 'corrugated-e': [487, 469.5],
+    'corrugated-b': [487, 469.5], 'corrugated-custom': [487, 469.5],
 };
 /** Greyed out on Pacdora: shown disabled, never selectable. */
 const GREYED = ['kraft-120g', 'corrugated-c', 'corrugated-be', 'corrugated-a', 'corrugated-bb',
@@ -62,7 +71,13 @@ describe('110080 tuck round lock', () => {
         expect(signature(saved)).not.toBe(signature(fresh));
     });
 
-    it('matches the three recorded design areas exactly', () => {
+    it('matches the exact design-area sweep for every enabled grade', () => {
+        for (const [stock, [width, height]] of Object.entries(DESIGN_AREAS)) {
+            const caliper = catalogueCaliper(fresh, stock, GRADES[stock]) ?? GRADES[stock];
+            const r = generateDieline(drawingForMaterial({ ...fresh, thickness: caliper }, stock));
+            expect(r.overallSize.width, `${stock} width`).toBeCloseTo(width, 6);
+            expect(r.overallSize.height, `${stock} height`).toBeCloseTo(height, 6);
+        }
         for (const [t, width, height] of TUCK_ROUND_LOCK_CALIBRATION.points) {
             const r = generateDieline({ ...fresh, thickness: t });
             expect(r.overallSize.width, `t=${t} width`).toBeCloseTo(width, 6);
@@ -93,8 +108,13 @@ describe('110080 tuck round lock', () => {
         expect(bb(panel('bottom-wall').polygon)).toEqual([248.5, 450, 478.5, 459.25]);
         expect(bb(panel('bottom-tuck').polygon)).toEqual([249, 459.25, 478, 469.25]);
         expect(panel('bottom-tuck').hinge).toEqual({ a: { x: 259.5, y: 459.25 }, b: { x: 467.5, y: 459.25 } });
-        expect(bb(panel('spine').polygon)).toEqual([238.8, 127, 248.5, 463]); // dust tips 13 past creases
-        expect(bb(panel('side-strip').polygon)).toEqual([478.5, 127, 488, 463]);
+        // Spine/side strips are split at the dust creases for 3D folding;
+        // the union still spans the exact DXF outline (tips 13 past creases).
+        const stripBb = (id: string) => bb(r.panels
+            .filter((q) => q.id === id || q.id.startsWith(`${id}-dust-`))
+            .flatMap((q) => q.polygon));
+        expect(stripBb('spine')).toEqual([238.8, 127, 248.5, 463]);
+        expect(stripBb('side-strip')).toEqual([478.5, 127, 488, 463]);
         // Glue taper 15 degrees: tip inset 8.5*tan(15) = 2.2776.
         const glue = panel('glue').polygon;
         expect(glue[1].x).toBe(0); expect(glue[1].y).toBeCloseTo(142.7776, 3);
@@ -107,8 +127,10 @@ describe('110080 tuck round lock', () => {
             { a: { x: 118.5, y: 186 }, b: { x: 118.5, y: 229 } },
             { a: { x: 128.5, y: 186 }, b: { x: 128.5, y: 229 } },
         ]);
-        // Dust creases at front top/bottom +0.5/-0.5, partial spans as in DXF.
-        const dust = [...panel('spine').creases!, ...panel('side-strip').creases!];
+        // Dust creases at front top/bottom +0.5/-0.5, partial spans as in
+        // DXF; they are the dust panels' hinges now.
+        const dust = ['spine-dust-top', 'spine-dust-bottom', 'side-strip-dust-top', 'side-strip-dust-bottom']
+            .map((id) => panel(id).hinge!);
         expect(dust.map((q) => [q.a.x, q.a.y, q.b.x, q.b.y])).toEqual([
             [238.8, 140.5, 247.43, 140.5], [238.8, 449.5, 247.43, 449.5],
             [479.57, 140.5, 488, 140.5], [479.57, 449.5, 488, 449.5],
@@ -304,10 +326,30 @@ describe('110080 tuck round lock', () => {
         expect(Math.abs(slotCentre.z - lockCentre.z)).toBeLessThan(2);
         expect(slotCentre.y).toBeGreaterThan(lockCentre.y);
         expect(slotCentre.y - lockCentre.y).toBeLessThan(2);
-        // Upright orientation: folded height is the 310mm depth, not the sheet.
+        // Pacdora closed 3D (verified 2026-12-23): flat envelope
+        // 230 x 310 x ~10, straight top edge, arched flap folded down
+        // over the camera-facing lock face, slot centred in the upper
+        // front, round lock hidden under the flap. The spine/side dust
+        // tips fold in under the lid/bottom walls instead of sticking
+        // out past the top/bottom edges (closed height was 336).
         const piece = buildAssembly('tuck-round-lock', result, 1, 0.5)[0];
-        const front = centre('front').applyQuaternion(piece.orientation);
-        const backC = centre('back').applyQuaternion(piece.orientation);
-        expect(backC.z).toBeLessThan(front.z); // back behind front, facing camera
+        const box = foldedBounds(result.panels, 1, piece.orientation);
+        const size = box.max.clone().sub(box.min);
+        expect(size.x).toBeCloseTo(230, 0);
+        expect(size.y).toBeCloseTo(310, 0);
+        expect(size.z).toBeCloseTo(10.5, 0);
+        const oriented = (v: typeof slotCentre) => v.clone().applyQuaternion(piece.orientation);
+        const archC = oriented(centre('arch-flap'));
+        const backC = oriented(centre('back'));
+        const frontC = oriented(centre('front'));
+        expect(archC.z).toBeGreaterThan(backC.z); // flap over the lock face
+        expect(backC.z).toBeGreaterThan(frontC.z); // lock face toward camera
+        const slotO = oriented(slotCentre);
+        const lockO = oriented(lockCentre);
+        expect(slotO.z).toBeGreaterThan(lockO.z); // lock hidden under flap
+        expect(Math.abs(slotO.x - (box.min.x + box.max.x) / 2)).toBeLessThan(2);
+        // Slot sits in the upper third of the closed front.
+        expect(slotO.y).toBeGreaterThan(box.max.y - size.y / 3);
+        expect(slotO.y).toBeLessThan(box.max.y);
     });
 });

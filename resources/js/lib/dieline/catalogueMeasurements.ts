@@ -501,12 +501,12 @@ export function catalogueCaliper(p: BoxParams, slug: string, library?: number | 
         if (grade) return grade.t;
     }
     if (p.style === 'tuck-round-lock') {
-        // Template calipers verified on Pacdora 2026-12-23 (greyed grades
-        // excluded): kraft 190/250/350, art 200/350, flutes N/F/E/B.
+        // Template calipers from the design-area sweep on Pacdora 2026-12-23
+        // (thickness shown on selection, greyed grades excluded).
         const calipers: Record<string, number> = {
-            'kraft-190g': .27, 'kraft-250g': .35, 'kraft-350g': .5,
-            'art-200g': .17, 'art-350g': .3,
-            'corrugated-n': .8, 'corrugated-f': 1.2, 'corrugated-e': 1.8, 'corrugated-b': 2.8,
+            'kraft-190g': .26, 'kraft-250g': .33, 'kraft-350g': .46,
+            'art-200g': .2, 'art-350g': .32,
+            'corrugated-n': 1, 'corrugated-f': 1.2, 'corrugated-e': 1.5, 'corrugated-b': 3,
         };
         if (calipers[slug] !== undefined) return calipers[slug];
         // Custom selectors start at the usual defaults (unverified on 110080).

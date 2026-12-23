@@ -261,11 +261,11 @@ const TRAY_GROUPS: FlapGroup[] = [{ key: 'trayFlap', label: 'Tray flaps', size: 
 // arched flap, mortise slot, bottom, round lock, bleed. Every field moves
 // the dieline (verified in tuckRoundLock110080.test.ts).
 const ROUND_LOCK_GROUPS: FlapGroup[] = [
-    { key: 'roundLockGlue', label: 'Glue flap', size: 'roundLockGlue', more: [{ key: 'roundLockSide', label: 'Side strip' }] },
-    { key: 'roundLockLidWall', label: 'Lid wall', size: 'roundLockLidWall', more: [{ key: 'roundLockArch', label: 'Arched flap straight' }, { key: 'roundLockRise', label: 'Arch rise' }] },
+    { key: 'roundLockGlue', label: 'Glue flap width', size: 'roundLockGlue', more: [{ key: 'roundLockSide', label: 'Side strip width' }] },
+    { key: 'roundLockLidWall', label: 'Lid wall height', size: 'roundLockLidWall', more: [{ key: 'roundLockArch', label: 'Arched flap (straight part)' }, { key: 'roundLockRise', label: 'Arch rise' }] },
     { key: 'roundLockSlotWidth', label: 'Mortise slot width', size: 'roundLockSlotWidth', more: [{ key: 'roundLockSlotHeight', label: 'Mortise slot height' }] },
-    { key: 'roundLockRadius', label: 'Round lock radius', size: 'roundLockRadius', more: [{ key: 'roundLockNeck', label: 'Round lock neck' }] },
-    { key: 'roundLockBottom', label: 'Bottom flap', size: 'roundLockBottom', more: [] },
+    { key: 'roundLockRadius', label: 'Round lock radius', size: 'roundLockRadius', more: [{ key: 'roundLockNeck', label: 'Round lock neck width' }] },
+    { key: 'roundLockBottom', label: 'Bottom flap length', size: 'roundLockBottom', more: [] },
     { key: 'bleed', label: 'Bleed', size: 'bleed', more: [] },
 ];
 const SLEEVE_GROUPS: FlapGroup[] = [{ key: 'sleeveGlue', label: 'Glue flap', size: 'sleeveGlue', more: [{ key: 'sleeveGT', label: 'GT angle' }] }, { key: 'sleeveThumb', label: 'Thumb cut', size: 'sleeveThumb', more: [{ key: 'sleeveThumbOffset', label: 'Distance to crease' }] }, { key: 'bleed', label: 'Bleed', size: 'bleed', more: [] }];

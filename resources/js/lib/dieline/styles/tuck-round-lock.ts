@@ -116,25 +116,46 @@ function resolveFlaps(params: BoxParams): TuckRoundLockFlaps {
 }
 
 /**
- * Thickness calibration for 110080, isolated for recalibration when an exact
- * per-grade/per-flute sweep is available. Recorded design heights (mm) at
- * 230 x 10 x 310 Manufacture: t=0.42 -> 469.27, t=0.5 -> 469.25,
- * t=0.55 -> 469.50; width fixed at 488. The arch rise carries the height
- * allowance; slot/lock/strip clearances move with caliper at every thickness
- * so no two distinct boards share identical geometry. Beyond the recorded
- * points the allowance is extrapolated, capped, and UNVERIFIED.
+ * Thickness calibration for 110080 from the exact per-grade design-area
+ * sweep on Pacdora 2026-12-23 at 230 x 10 x 310 Manufacture. Every enabled
+ * grade was selected one by one; the thickness shown on selection (not the
+ * menu label) is authoritative. Paper grades: width 488, heights below.
+ * Corrugated N/F/E/B/Custom (t = 1/1.2/1.5/3/1.5): all 487 x 469.5.
+ * The arch rise carries the height allowance and the side strip the 1 mm
+ * corrugated width trim; slot/lock/strip clearances move with caliper at
+ * every thickness so no two distinct boards share identical geometry.
+ * Between recorded points the height is interpolated.
  */
 export const TUCK_ROUND_LOCK_CALIBRATION = {
+    // [thickness, overall width, overall height] at the factory size.
     points: [
-        [0.42, 488.0, 469.27],
-        [0.5, 488.0, 469.25],
-        [0.55, 488.0, 469.5],
+        [0.2, 488.0, 469.4], // art 200g
+        [0.26, 488.0, 469.36], // kraft 190g
+        [0.27, 488.0, 469.37], // white 210g
+        [0.32, 488.0, 469.32], // art 350g
+        [0.33, 488.0, 469.33], // kraft 250g
+        [0.35, 488.0, 469.35], // white 250g
+        [0.42, 488.0, 469.27], // white 300g
+        [0.46, 488.0, 469.26], // kraft 350g
+        [0.5, 488.0, 469.25], // white 350g / white custom
+        [0.55, 488.0, 469.5], // white 400g
+        [1.0, 487.0, 469.5], // corrugated N
+        [1.2, 487.0, 469.5], // corrugated F
+        [1.5, 487.0, 469.5], // corrugated E / custom
+        [3.0, 487.0, 469.5], // corrugated B
     ] as const,
     /** Extra arch rise from board thickness, relative to t = 0.5. */
     riseAllowance: (t: number): number => {
-        if (t <= 0.42) return 0.02 + (0.42 - t) * 0.25;
-        if (t <= 0.5) return 0.02 * (0.5 - t) / 0.08;
-        return Math.min(2.5, (t - 0.5) * 5);
+        const pts = TUCK_ROUND_LOCK_CALIBRATION.points;
+        if (t <= pts[0][0]) return pts[0][2] - 469.25;
+        for (let i = 1; i < pts.length; i++) {
+            if (t <= pts[i][0]) {
+                const [t0, , h0] = pts[i - 1];
+                const [t1, , h1] = pts[i];
+                return h0 + (h1 - h0) * (t - t0) / (t1 - t0) - 469.25;
+            }
+        }
+        return 469.5 - 469.25;
     },
 };
 
@@ -143,9 +164,11 @@ export function tuckRoundLockPanels(params: BoxParams): Panel[] {
     const f = resolveFlaps(params);
     const dt = t - 0.5;
 
-    // Caliper-driven clearances (exact DXF values at t = 0.5).
+    // Caliper-driven clearances (exact DXF values at t = 0.5). Corrugated
+    // boards trim 1 mm off the overall width (487 vs 488 in the sweep).
+    const corrugated = params.measuredEditorStock?.startsWith('corrugated-') ?? t >= 1;
     const glue = Math.max(2, f.glue + dt * 0.5);
-    const side = Math.max(2, f.side - dt * 0.5);
+    const side = Math.max(2, f.side - dt * 0.5 - (corrugated ? 1 : 0));
     const rise = f.archRise + TUCK_ROUND_LOCK_CALIBRATION.riseAllowance(t);
     const slotW = Math.max(2, f.slotWidth + dt);
     const slotH = Math.max(4, f.slotHeight + dt);
@@ -247,10 +270,6 @@ export function tuckRoundLockPanels(params: BoxParams): Panel[] {
         }
         return pts;
     };
-    const dustCreases = (x0: number, x1: number) => [
-        { a: pt(x0, yFront + 0.5), b: pt(x1, yFront + 0.5) },
-        { a: pt(x0, yBottom - 0.5), b: pt(x1, yBottom - 0.5) },
-    ];
     // Left strip (spine, width W) traced clockwise from its top relief edge.
     const spinePoly = (x0: number): Pt[] => [
         pt(x0 + 0.3, yFront + 0.5), pt(x0 + 0.3, yFront - 11),
@@ -307,6 +326,50 @@ export function tuckRoundLockPanels(params: BoxParams): Panel[] {
     const backY = yFront + (D - backH) / 2;
     const glueInset = Math.min(glue * Math.tan(Math.PI / 12), backH / 8); // 15 deg taper, 2.2776 at defaults
 
+    // The spine/side dust tips reach 13 mm past the front top/bottom
+    // creases in the flat blank. In the closed box (Pacdora 3D, verified
+    // 2026-12-23) they fold in under the lid/bottom walls: the closed
+    // envelope is a straight-topped 230 x 310 x 10 flat box, the arched
+    // flap folded down over the lock face. Split each strip at its dust
+    // creases so the tips fold in instead of sticking out past the top
+    // and bottom edges (which made the closed height 336, not 310).
+    const clipY = (poly: Pt[], limit: number, keep: 'above' | 'below'): Pt[] => {
+        const inside = (p: Pt) => (keep === 'above' ? p.y <= limit : p.y >= limit);
+        const out: Pt[] = [];
+        for (let i = 0; i < poly.length; i++) {
+            const a = poly[i];
+            const b = poly[(i + 1) % poly.length];
+            if (inside(a)) out.push(a);
+            if (inside(a) !== inside(b)) {
+                const u = (limit - a.y) / (b.y - a.y);
+                out.push(pt(a.x + (b.x - a.x) * u, limit));
+            }
+        }
+        return out;
+    };
+    const dustTopY = yFront + 0.5;
+    const dustBottomY = yBottom - 0.5;
+    const stripPanels = (
+        id: string, name: string, full: Pt[], creaseX: [number, number],
+        parentId: string, mainHinge: Panel['hinge'],
+    ): Panel[] => [
+        {
+            id, name, polygon: clipY(clipY(full, dustTopY, 'below'), dustBottomY, 'above'),
+            hinge: mainHinge, parentId,
+            foldAngle: 90, foldStage: [0.1, 0.35], side: 'outside',
+        },
+        {
+            id: `${id}-dust-top`, name: `${name} Top Dust`, polygon: clipY(full, dustTopY, 'above'),
+            hinge: hinge(pt(creaseX[0], dustTopY), pt(creaseX[1], dustTopY)), parentId: id,
+            foldAngle: 90, foldStage: [0.35, 0.6], side: 'outside',
+        },
+        {
+            id: `${id}-dust-bottom`, name: `${name} Bottom Dust`, polygon: clipY(full, dustBottomY, 'below'),
+            hinge: hinge(pt(creaseX[0], dustBottomY), pt(creaseX[1], dustBottomY)), parentId: id,
+            foldAngle: 90, foldStage: [0.35, 0.6], side: 'outside',
+        },
+    ];
+
     const panels: Panel[] = [
         { id: 'front', name: 'Front', polygon: rect(xFront, yFront, L, D), foldAngle: 0, side: 'outside' },
         {
@@ -329,11 +392,8 @@ export function tuckRoundLockPanels(params: BoxParams): Panel[] {
             hinge: hinge(pt(xFront + 11, yTuck), pt(xFront + L - 11, yTuck)), parentId: 'bottom-wall',
             foldAngle: 90, foldStage: [0.5, 0.75], side: 'outside',
         },
-        {
-            id: 'spine', name: 'Spine', polygon: spinePoly(xSpine), creases: dustCreases(xSpine + 0.3, xSpine + 8.9343),
-            hinge: hinge(pt(xFront, yFront), pt(xFront, yBottom)), parentId: 'front',
-            foldAngle: 90, foldStage: [0.1, 0.35], side: 'outside',
-        },
+        ...stripPanels('spine', 'Spine', spinePoly(xSpine), [xSpine + 0.3, xSpine + 8.9343],
+            'front', hinge(pt(xFront, yFront), pt(xFront, yBottom))),
         {
             id: 'back', name: 'Back', polygon: rect(xBack, backY, L, backH),
             hinge: hinge(pt(xSpine, backY), pt(xSpine, backY + backH)), parentId: 'spine',
@@ -346,11 +406,8 @@ export function tuckRoundLockPanels(params: BoxParams): Panel[] {
             hinge: hinge(pt(xBack, backY), pt(xBack, backY + backH)), parentId: 'back',
             foldAngle: 90, foldStage: [0.4, 0.65], side: 'inside',
         },
-        {
-            id: 'side-strip', name: 'Side Strip', polygon: sidePoly(xSide), creases: dustCreases(xSide + 1.0657, xSide + side),
-            hinge: hinge(pt(xSide, yFront), pt(xSide, yBottom)), parentId: 'front',
-            foldAngle: 90, foldStage: [0.1, 0.35], side: 'outside',
-        },
+        ...stripPanels('side-strip', 'Side Strip', sidePoly(xSide), [xSide + 1.0657, xSide + side],
+            'front', hinge(pt(xSide, yFront), pt(xSide, yBottom))),
     ];
     return withWindow(panels, 'front', params.options?.window);
 }
