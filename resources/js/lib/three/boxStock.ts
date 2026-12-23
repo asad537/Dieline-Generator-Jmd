@@ -191,11 +191,10 @@ export function boxStock(params: StockParams, slug: string): 'on' | 'greyed' | '
     const stock = stockOf(params);
     if (!stock) return null;
     if (params.style === 'tuck-lid-110090') {
-        // Verified menu 2026-12-23: white Custom exists; kraft 120g greyed and
-        // 190g not listed (200/300/400g are); A + multiwall greyed, not hidden.
+        // Authoritative sweep 2026-12-23: kraft 190/250/350 + Custom on,
+        // 120g greyed (earlier 200/300/400 report was wrong); A + multiwall greyed.
         if (slug === 'kraft-120g') return 'greyed';
-        if (slug === 'kraft-190g') return 'none';
-        if (['kraft-200g', 'kraft-300g', 'kraft-400g'].includes(slug)) return 'on';
+        if (['kraft-200g', 'kraft-300g', 'kraft-400g'].includes(slug)) return 'none';
         if (/^corrugated-(a|bb|bc|ab|ac|aa|bcb|bac|baa|aca|aaa)$/.test(slug)) return 'greyed';
     }
     if (NOT_THERE.includes(slug)) return 'none';

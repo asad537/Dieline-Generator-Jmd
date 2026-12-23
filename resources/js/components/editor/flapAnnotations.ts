@@ -313,8 +313,12 @@ export function flapMarks(result: DielineResult, params: BoxParams | null, side:
     }
     const fields = flapFields(params);
     const font = fontFor(result);
+    // Pacdora 110090 Details shows plain blue numbers on the flaps, no chip and no
+    // unit (the unit is in the Details panel), like its other templates.
+    const pacdora110090 = params.style === 'tuck-lid-110090';
     const text = (key: FlapKey) => {
         const { value, unit } = fields[key];
+        if (pacdora110090) return unit === '°' ? `${value}°` : `${value}`;
         const number = unit === '°' ? `${value}°` : `${value} ${unit}`;
         return isRadius(key) ? `R ${number}` : number;
     };
@@ -337,7 +341,7 @@ export function flapMarks(result: DielineResult, params: BoxParams | null, side:
     const keys = groups.flatMap((g) => (focus === null ? [g.size] : g.key === focus ? [g.size, ...g.more.map((f) => f.key)] : []));
     return keys.flatMap((key) => {
         const place = placed(key);
-        return place ? [{ key, text: text(key), ...place, ...(params.options?.cosmeticsJar ? { thin: true } : {}) }] : [];
+        return place ? [{ key, text: text(key), ...place, ...(params.options?.cosmeticsJar ? { thin: true } : {}), ...(pacdora110090 ? { reference: true, thin: true, font: font * 0.62 } : {}) }] : [];
     });
 }
 

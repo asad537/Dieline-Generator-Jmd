@@ -1051,6 +1051,37 @@ function stylePlaces(result: DielineResult, params: BoxParams, font: number, hal
                 },
             };
         }
+        case 'tuck-lid-110090': {
+            // Pacdora 110090 Details: each blue number sits on its own flap — lid and
+            // heart on the top closure, tuck beside them, bottom flap below, the centre
+            // slit and relief on the front lid, glue and its end angle at the left edge.
+            const [lidBack, lidFront, heart, tuck, bottom, glue] =
+                ['lid-back', 'lid-front', 'heart-front', 'tuck-side-1', 'bottom-front', 'glue'].map(part);
+            const slitY = lidFront.minY + mm.slitLength / 2;
+            const taperMid = middle(glue.panel.polygon[0], glue.panel.polygon[1]);
+            return {
+                lidFlap: () => down('lidFlap', lidBack.minX + font * 1.2, lidBack.minY, lidBack.maxY),
+                lidTab: () => ({
+                    at: p(heart.midX + half('lidTab') + font * 0.9, heart.midY),
+                    line: { a: p(heart.midX, heart.minY), b: p(heart.midX, heart.maxY) },
+                }),
+                tuck: () => down('tuck', tuck.midX - font * 1.6, tuck.minY, tuck.maxY),
+                dust: () => down('dust', bottom.minX + font * 1.2, bottom.minY, bottom.maxY),
+                slotWidth: () => ({
+                    at: p(lidFront.midX - half('slotWidth') - font * 1.6, slitY + font * 2.6),
+                    line: { a: p(lidFront.midX - mm.slotWidth / 2, slitY), b: p(lidFront.midX + mm.slotWidth / 2, slitY) },
+                    to: p(lidFront.midX - mm.slotWidth / 2, slitY),
+                }),
+                slitLength: () => down('slitLength', lidFront.midX + font * 1.1, lidFront.minY, lidFront.minY + mm.slitLength),
+                relief: () => lead(
+                    p(lidFront.maxX - half('relief') - font * 1.1, lidFront.maxY - font * 1.2),
+                    p(lidFront.maxX, lidFront.maxY),
+                ),
+                glue: () => across(glue.minX, glue.maxX, glue.midY),
+                glueAngle: () => lead(p(font * 0.2, glue.minY - font * 1.4), taperMid),
+                bleed: bleed('side-2'),
+            };
+        }
         case 'hinged-lid-tray': {
             const [lid, liner, tab, neck] = ['lid', 'lid-inner', 'lid-tab', 'front-neck'].map(part);
             const inner = part('left-outer');

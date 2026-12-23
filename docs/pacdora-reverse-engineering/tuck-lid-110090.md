@@ -20,25 +20,22 @@
   hinges inset 0.4 (last right end to edge), verticals stop 0.2 short of bottom,
   heart/tip hinges split by slits. Bleed 3 mm, glue unprinted.
 
-## Picker (verified cloud recheck 2026-12-23)
+## Picker (authoritative sweep 2026-12-23)
 
-Enabled: white 210/250/300/350/400g + Custom; kraft 200/250/300/350/400g +
-Custom (calipers 0.24/0.28/0.38/0.44/0.54); art 200/350g + Custom (0.19/0.39);
-corrugated N/F/E/B/C/BE + Custom (0.64/0.8/1.58/2.75/3.6/3.9).
-Greyed (shown disabled): kraft 120g (0.15); corrugated A/BB/BC/AB/AC/AA/BCB/
-BAC/BAA/ACA/AAA (4.7/5/6.4/7.5/8.3/9.4/9.3/11/12.2/13.2/14.1). Kraft 190g is
-not listed for this template.
+Enabled: white 210/250/300/350/400g + Custom (0.27/0.35/0.42/0.5/0.55);
+kraft 190/250/350g + Custom (0.26/0.33/0.46); art 200/350g + Custom (0.2/0.32);
+corrugated N/F/E/B/C/BE + Custom (1/1.2/1.5/3/4/4; Custom starts 1.5, range
+0.8–4). Greyed (shown disabled): kraft 120g; corrugated A/BB/BC/AB/AC/AA/
+BCB/BAC/BAA/ACA/AAA. An earlier kraft 200/300/400 report was wrong and has
+been reverted.
 
 ## Thickness behaviour (per-template)
 
-Design area stayed exactly 680.5 × 529 mm for the paper grades checked
-(white 210–400g). At t=3 (B-flute) Pacdora shows 680 × 529 mm (user screenshot
-2026-12-23): the last wall trims further as board thickens. Local model trims
-0.5 mm through t=0.55 and 1.0 mm at t=3, linear between — **interpolated, not
-measured**; per-grade design-area sweep pending, bounds between the measured
-points are not claimed exact. Relief inset, centre slit and notch move with t
+Design area is a category step, swept grade by grade: every paper grade
+exactly 680.5 × 529 mm, every corrugated grade exactly 680 × 529 mm, at every
+caliper — no interpolation. Relief inset, centre slit and notch move with t
 so cut geometry differs per thickness. Inner ≈ manufacture − (1.2t, 1.2t, 3.2t),
-Outer ≈ manufacture + 0.8t (fitted at t=0.27…0.55). Exact geometry at
-non-default calipers, custom caliper ranges/defaults, Inner/Outer modes and
-add-window behaviour are **unverified**, not matched. No flap/detail controls
-were exposed; local flap fields use DXF sizes.
+Outer ≈ manufacture + 0.8t (fitted at t=0.27…0.55). Internal geometry at
+non-default calipers, Inner/Outer modes and add-window behaviour are
+**unverified**, not matched. No flap/detail controls were exposed; local flap
+fields use DXF sizes.

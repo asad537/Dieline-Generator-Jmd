@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { Matrix4, Vector3 } from 'three';
+import { pickBasicDimensions } from '@/components/editor/dielineAnnotations';
 import { pickerMaterialGroups } from '@/components/editor/pickerMaterialGroups';
 import snapshot from '@/fixtures/dielines/catalogue-local-20261221.json';
-import { registerMaterials, type RegisteredMaterial } from '../three/materials';
+import { registerMaterials, thicknessRange, type RegisteredMaterial } from '../three/materials';
 import type { BoxParams, FlapKey } from '../../types/design';
 import { dielineToDxf } from '../export/dxf';
 import { buildPrintPdf } from '../export/pdf';
@@ -26,17 +27,17 @@ const base = fresh.params;
 /** Enabled grades verified on Pacdora 2026-12-23, with template calipers (mm). */
 const GRADES: [string, number][] = [
     ['white-210g', 0.27], ['white-250g', 0.35], ['white-300g', 0.42], ['white-350g', 0.5], ['white-400g', 0.55], ['white-custom', 0.5],
-    ['kraft-200g', 0.24], ['kraft-250g', 0.28], ['kraft-300g', 0.38], ['kraft-350g', 0.44], ['kraft-400g', 0.54], ['kraft-custom', 0.5],
-    ['art-200g', 0.19], ['art-350g', 0.39], ['art-custom', 0.2],
-    ['corrugated-n', 0.64], ['corrugated-f', 0.8], ['corrugated-e', 1.58], ['corrugated-b', 2.75],
-    ['corrugated-c', 3.6], ['corrugated-be', 3.9], ['corrugated-custom', 1.5],
+    ['kraft-190g', 0.26], ['kraft-250g', 0.33], ['kraft-350g', 0.46], ['kraft-custom', 0.5],
+    ['art-200g', 0.2], ['art-350g', 0.32], ['art-custom', 0.2],
+    ['corrugated-n', 1], ['corrugated-f', 1.2], ['corrugated-e', 1.5], ['corrugated-b', 3],
+    ['corrugated-c', 4], ['corrugated-be', 4], ['corrugated-custom', 1.5],
 ];
 /** Greyed out on Pacdora: shown in the picker, disabled, never selectable. */
 const GREYED: [string, number][] = [
-    ['kraft-120g', 0.15],
-    ['corrugated-a', 4.7], ['corrugated-bb', 5], ['corrugated-bc', 6.4], ['corrugated-ab', 7.5],
-    ['corrugated-ac', 8.3], ['corrugated-aa', 9.4], ['corrugated-bcb', 9.3], ['corrugated-bac', 11],
-    ['corrugated-baa', 12.2], ['corrugated-aca', 13.2], ['corrugated-aaa', 14.1],
+    ['kraft-120g', 0.14],
+    ['corrugated-a', 5], ['corrugated-bb', 6], ['corrugated-bc', 7], ['corrugated-ab', 8],
+    ['corrugated-ac', 9], ['corrugated-aa', 9], ['corrugated-bcb', 11], ['corrugated-bac', 12],
+    ['corrugated-baa', 13], ['corrugated-aca', 14], ['corrugated-aaa', 15],
 ];
 
 describe('Pacdora 110090 tuck-end (lid)', () => {
@@ -64,7 +65,7 @@ describe('Pacdora 110090 tuck-end (lid)', () => {
         expect(merged).toBeGreaterThan(total - 1);
     });
 
-    it('picker: verified enabled grades on, greyed grades disabled, calipers exact', () => {
+    it('picker: verified enabled grades on, greyed grades disabled, calipers exact', { timeout: 120_000 }, () => {
         const items = pickerMaterialGroups(base).flatMap((g) => g.items);
         const bySlug = new Map(items.map((i) => [i.value, i]));
         for (const [slug, t] of GRADES) {
@@ -75,20 +76,39 @@ describe('Pacdora 110090 tuck-end (lid)', () => {
             expect(bySlug.get(slug)?.disabled, slug).toBe(true);
             expect(catalogueCaliper(base, slug), slug).toBeCloseTo(t, 5);
         }
-        expect(bySlug.has('kraft-190g')).toBe(false);
-        expect(bySlug.get('kraft-200g')?.label).toContain('0.24mm');
-        expect(bySlug.get('corrugated-n')?.label).toContain('0.64mm');
+        // The earlier kraft 200/300/400 report was wrong: not offered at all.
+        for (const slug of ['kraft-200g', 'kraft-300g', 'kraft-400g']) expect(bySlug.has(slug), slug).toBe(false);
+        expect(bySlug.get('kraft-190g')?.label).toContain('0.26mm');
+        expect(bySlug.get('corrugated-n')?.label).toContain('1mm');
+        expect(thicknessRange(base, 'corrugated-custom')).toEqual({ min: 0.8, max: 4, fixed: false });
+        // Thickness is editable inside each flute's Pacdora range (user screenshot:
+        // B-flute 2.5~3 with −/+), paper customs inside theirs; fixed-weight paper locks.
+        expect(thicknessRange(base, 'corrugated-b')).toEqual({ min: 2.5, max: 3, fixed: false });
+        expect(thicknessRange(base, 'corrugated-n')).toEqual({ min: 0.8, max: 1, fixed: false });
+        expect(thicknessRange(base, 'corrugated-f')).toEqual({ min: 1, max: 1.2, fixed: false });
+        expect(thicknessRange(base, 'corrugated-e')).toEqual({ min: 1.1, max: 2, fixed: false });
+        expect(thicknessRange(base, 'corrugated-c')).toEqual({ min: 3.5, max: 4, fixed: false });
+        expect(thicknessRange(base, 'white-custom')).toEqual({ min: 0.2, max: 0.8, fixed: false });
+        expect(thicknessRange(base, 'kraft-custom')).toEqual({ min: 0.2, max: 0.8, fixed: false });
+        expect(thicknessRange(base, 'art-custom')).toEqual({ min: 0.2, max: 0.5, fixed: false });
+        expect(thicknessRange(base, 'white-350g')?.fixed).toBe(true);
+        // Edited B-flute thickness regenerates geometry; overall stays the 680 step.
+        const b25 = generateDieline(drawingForMaterial({ ...base, thickness: 2.5 }, 'corrugated-b'));
+        const b30 = generateDieline(drawingForMaterial({ ...base, thickness: 3 }, 'corrugated-b'));
+        expect(b25.overallSize.width).toBeCloseTo(680, 5);
+        expect(b30.overallSize.width).toBeCloseTo(680, 5);
+        expect(b25.cutPath).not.toBe(b30.cutPath);
+        expect(b25.creasePaths.join('|')).not.toBe(b30.creasePaths.join('|'));
     });
 
-    it('every grade one-by-one: design area fixed, cut geometry distinct per thickness', { timeout: 120_000 }, () => {
+    it('every grade one-by-one: paper 680.5×529, corrugated 680×529, cut distinct per thickness', { timeout: 120_000 }, () => {
         const byThickness = new Map<number, string>();
         for (const [slug, t] of GRADES) {
             const params = drawingForMaterial({ ...base, thickness: t }, slug);
             expect(params.measuredEditorStock).toBe(slug);
             const r = generateDieline(params);
-            // Bounds: 680.5 wide through the paper grades; the last wall trims
-            // further on thick board (680 at t=3, measured; sweep pending).
-            expect(r.overallSize.width, slug).toBeCloseTo(t <= 0.55 ? 680.5 : 680.5 - (0.5 * (t - 0.55)) / 2.45, 2);
+            // Bounds are a category step (swept): paper 680.5, corrugated 680.
+            expect(r.overallSize.width, slug).toBeCloseTo(slug.startsWith('corrugated-') ? 680 : 680.5, 5);
             expect(r.overallSize.height, slug).toBeCloseTo(529, 5);
             // But geometry/inner must still change with thickness — never identical.
             expect(r.creasePaths.length, slug).toBeGreaterThan(5);
@@ -108,7 +128,7 @@ describe('Pacdora 110090 tuck-end (lid)', () => {
 
     it('each material category change changes the dieline', () => {
         const reps: [string, number][] = [
-            ['white-350g', 0.5], ['kraft-350g', 0.44], ['art-350g', 0.39], ['corrugated-e', 1.58],
+            ['white-350g', 0.5], ['kraft-350g', 0.46], ['art-350g', 0.32], ['corrugated-e', 1.5],
         ];
         const paths = reps.map(([slug, t]) => generateDieline(drawingForMaterial({ ...base, thickness: t }, slug)).cutPath);
         expect(new Set(paths).size).toBe(reps.length);
@@ -258,30 +278,34 @@ describe('Pacdora 110090 tuck-end (lid)', () => {
         expect(bbox(1, 'side-1')[0][0]).toBeCloseTo(bbox(1, 'side-1')[0][1], 5);
         expect(bbox(1, 'side-2')[0][0]).toBeCloseTo(bbox(1, 'side-2')[0][1], 5);
         expect(Math.abs(bbox(1, 'side-1')[0][0] - bbox(1, 'side-2')[0][0])).toBeCloseTo(164, 5);
-        // Top closure all in the top plane; the two heart tabs meet at the centre.
+        // Lid and tuck flaps shut flat in the top plane (Pacdora closed 3D,
+        // verified 2026-12-23); the heart tabs stand UPRIGHT at the centre.
         const topY = bbox(1, 'front')[1][1];
-        for (const id of ['lid-front', 'lid-back', 'heart-front', 'heart-back', 'tuck-side-1', 'tuck-side-2']) {
+        for (const id of ['lid-front', 'lid-back', 'tuck-side-1', 'tuck-side-2']) {
             expect(bbox(1, id)[1][0], id).toBeCloseTo(topY, 5);
             expect(bbox(1, id)[1][1], id).toBeCloseTo(topY, 5);
         }
-        expect(bbox(1, 'heart-front')[2][0]).toBeCloseTo(82, 5);
-        expect(bbox(1, 'heart-back')[2][1]).toBeCloseTo(82, 5);
-        // The 3D heart is the DXF heart, rigidly folded: 82 wide (r21 lobes at
-        // +-20), 62 deep, centre dip and diagonal points preserved in 3D.
+        // Both hearts upright in the centre plane z=82 (merged silhouette,
+        // separated only by stackLayer board thickness in the renderer),
+        // rising 62 above the flat top, 82 wide (r21 lobes at +-20).
         for (const id of ['heart-front', 'heart-back']) {
-            const [x, , z] = bbox(1, id);
+            const [x, y, z] = bbox(1, id);
+            expect(z[0], id).toBeCloseTo(82, 5);
+            expect(z[1], id).toBeCloseTo(82, 5);
+            expect(y[0], id).toBeCloseTo(topY, 5);
+            expect(y[1] - topY, id).toBeCloseTo(62, 3);
             expect(x[1] - x[0], id).toBeCloseTo(82, 3);
-            expect(z[1] - z[0], id).toBeCloseTo(62, 3);
         }
         const world = (id: string, px: number, py: number) => {
             const matrix = panelMatrices(buildFoldTree(r.panels), 1).get(id)!;
             return new Vector3(-px, 0, py).applyMatrix4(matrix).applyMatrix4(orient);
         };
-        // Dip (107, 14.597) sits 47.403 past the heart base (z=82) toward centre;
-        // lobe top (87, 0) reaches 62 past it. Both tabs cross the centre plane.
-        expect(Math.abs(world('heart-back', 107, 14.597).z - 82)).toBeCloseTo(47.403, 3);
-        expect(Math.abs(world('heart-back', 87, 0).z - 82)).toBeCloseTo(62, 3);
-        expect(Math.abs(world('heart-front', 435, 14.597).z - 82)).toBeCloseTo(47.403, 3);
+        // The 3D heart is the DXF heart, rigidly folded upright: centre dip
+        // 47.403 above the top, lobe tops 62 above it, both in z=82 plane.
+        expect(world('heart-back', 107, 14.597).y - topY).toBeCloseTo(47.403, 3);
+        expect(world('heart-back', 87, 0).y - topY).toBeCloseTo(62, 3);
+        expect(world('heart-front', 435, 14.597).y - topY).toBeCloseTo(47.403, 3);
+        expect(world('heart-front', 435, 14.597).z).toBeCloseTo(82, 5);
         // Bottom closure all in the bottom plane, inside the tube footprint.
         const bottomY = bbox(1, 'front')[1][0];
         for (const id of ['bottom-front', 'bottom-back', 'bottom-side-1', 'bottom-side-2']) {
@@ -290,5 +314,23 @@ describe('Pacdora 110090 tuck-end (lid)', () => {
             expect(bbox(1, id)[2][0], id).toBeGreaterThanOrEqual(-1e-6);
             expect(bbox(1, id)[2][1], id).toBeLessThanOrEqual(164 + 1e-6);
         }
+    });
+
+    it('Pacdora-style blue dimension arrows inside the walls: 164 width, 164 length, 270 height', () => {
+        const r = generateDieline(base);
+        const specs = pickBasicDimensions(r, 'outside', base);
+        expect(specs.map((d) => d.valueMm)).toEqual([164, 164, 270]);
+        // Length arrow inside the front wall (353-517), low like Pacdora.
+        expect(specs[0]).toMatchObject({ x1: 353, x2: 517, orientation: 'horizontal', placement: 'inside', color: '#2563eb', arrowStyle: 'open' });
+        expect(specs[0].y1).toBeCloseTo(144 + 270 * 0.68, 5);
+        // Width arrow inside side-1 wall (189-353), mid-height.
+        expect(specs[1]).toMatchObject({ x1: 189, x2: 353, orientation: 'horizontal', placement: 'inside', color: '#2563eb', arrowStyle: 'open' });
+        expect(specs[1].y1).toBeCloseTo(144 + 270 * 0.52, 5);
+        // Height arrow down the centre of the front wall, crease to crease.
+        expect(specs[2]).toMatchObject({ x1: 435, x2: 435, y1: 144, y2: 414, orientation: 'vertical', placement: 'inside', color: '#2563eb', arrowStyle: 'open' });
+        // Inside view mirrors the arrows onto the same walls.
+        const inside = pickBasicDimensions(r, 'inside', base);
+        expect(inside.map((d) => d.valueMm)).toEqual([164, 164, 270]);
+        expect(inside[2].x1).toBeCloseTo(r.overallSize.width - 435, 5);
     });
 });

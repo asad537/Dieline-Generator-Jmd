@@ -25,21 +25,19 @@ import { clamp, dims, hinge } from './parts';
  * tuck-tip hinges split by their slits. All read point-by-point from the DXF.
  * Fixture: resources/js/fixtures/dielines/tuck-lid-110090-164x164x270-white-350g-0.5mm-reference.dxf
  *
- * Thickness behaviour is per-template: the Design area stayed exactly
- * 680.5 × 529 mm for the paper grades checked (white 210–400g) while Inner shrank,
- * Outer grew and Cut/Crease lengths moved; at t=3 (B-flute) Pacdora shows
- * 680 × 529 mm (user screenshot 2026-12-23) — the last wall trims further as
- * board thickens (see tuckLid110090Trim; per-grade sweep pending, values between
- * the two measured points are interpolated, not claimed exact).
+ * Thickness behaviour is per-template (authoritative sweep 2026-12-23): every
+ * paper grade (white/kraft/art) is exactly 680.5 × 529 mm and every corrugated
+ * grade (N/F/E/B/C/BE/Custom) exactly 680 × 529 mm — a step by category, not
+ * a thickness interpolation (see tuckLid110090Trim).
  * The relief inset, centre slit
  * and notch geometry move with t, keeping every thickness' cut path distinct.
  * Inner ≈ manufacture − (1.2t, 1.2t, 3.2t), Outer ≈ manufacture + 0.8t (fitted to the
- * editor Info values at t=0.27…0.55; see docs note). Picker verified 2026-12-23:
- * white all grades + Custom on; kraft 120g greyed, 200/250/300/350/400g + Custom on
- * (calipers 0.15/0.24/0.28/0.38/0.44/0.54); art 200/350g + Custom on (0.19/0.39);
- * corrugated N/F/E/B/C/BE + Custom on (0.64/0.8/1.58/2.75/3.6/3.9), A and every
- * multiwall greyed. Exact geometry at those other calipers is unverified — the same
- * fixed-crease model is applied and documented as such, never marked matched.
+ * editor Info values at t=0.27…0.55; see docs note). Picker swept 2026-12-23:
+ * white 210–400g + Custom on; kraft 120g greyed, 190/250/350g + Custom on
+ * (0.26/0.33/0.46; an earlier 200/300/400 report was wrong); art 200/350g +
+ * Custom on (0.2/0.32); corrugated N/F/E/B/C/BE + Custom on (1/1.2/1.5/3/4/4,
+ * Custom 1.5 in 0.8–4), A and every multiwall greyed. Internal geometry at
+ * non-default calipers uses the same fixed-crease model, not claimed matched.
  */
 export const TUCK_LID_110090_REFERENCE = {
     id: 110090,
@@ -56,13 +54,15 @@ export const TUCK_LID_110090_REFERENCE = {
 } as const;
 
 /**
- * Last-wall trim by thickness: 0.5 mm through the paper grades (overall
- * 680.5 mm wide, measured), 1.0 mm at t=3 (overall 680 mm, measured).
- * Linear between those points; sweep table pending for the grades between.
+ * Last-wall trim is a category step (sweep 2026-12-23): paper grades trim
+ * 0.5 mm (overall 680.5 wide), corrugated grades trim 1.0 mm (overall 680),
+ * at every caliper — no interpolation. Stock slug decides when known
+ * (custom paper reaches 0.8, custom corrugated starts at 0.8); otherwise
+ * thickness past the paper range is treated as corrugated.
  */
-export function tuckLid110090Trim(t: number): number {
-    if (t <= 0.55) return 0.5;
-    return 0.5 + (0.5 * (t - 0.55)) / (3 - 0.55);
+export function tuckLid110090Trim(t: number, stock?: string): number {
+    if (stock) return stock.startsWith('corrugated-') ? 1 : 0.5;
+    return t > 0.8 ? 1 : 0.5;
 }
 
 /** Relief inset at flap roots: 0.5 mm at t=0.5 (DXF), moving with board. */
@@ -113,7 +113,7 @@ export function tuckLid110090Panels(params: BoxParams): Panel[] {
     const slitWidth = Math.max(0.8, f.slotWidth + 0.8 * (t - 0.5));
     const slitLength = Math.max(4, f.slitLength + 2 * Math.log(1 + Math.max(0, t - 0.5)) + Math.min(0, t - 0.5));
     const glue = f.glue;
-    const widths = [L, W, L, Math.max(10, W - tuckLid110090Trim(t))];
+    const widths = [L, W, L, Math.max(10, W - tuckLid110090Trim(t, params.measuredEditorStock))];
     const xs = [glue];
     for (const w of widths) xs.push(xs[xs.length - 1] + w);
     const ids = ['back', 'side-1', 'front', 'side-2'];
@@ -188,7 +188,13 @@ export function tuckLid110090Panels(params: BoxParams): Panel[] {
                 hinge: hinge(pt(cx - 20.5 * sx, -depth), pt(cx + 20.5 * sx, -depth)),
                 hingeGaps: [{ a: pt(cx - half, -depth), b: pt(cx + half, -depth) }],
                 parentId: `lid-${ids[i]}`,
-                foldAngle: 0,
+                // Pacdora closed 3D (verified 2026-12-23): the lid flaps shut
+                // flat and the heart tabs fold UP upright at the centre hinge,
+                // interlocked as one merged heart silhouette above the flat
+                // top — not flat in the top plane over the opposite lid.
+                // Negative because the heart already points inward once its
+                // lid is shut; +90 would dive it inside the box.
+                foldAngle: -90,
                 foldStage: [0.8, 1],
                 side: 'outside',
                 stackLayer: i === 0 ? 1 : 2,

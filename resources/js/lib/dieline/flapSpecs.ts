@@ -1417,14 +1417,14 @@ const insertSupport: FlapSpec = {
 /* ------------------------------------------------------------------------------------------- */
 
 /** The box's own spec; undefined for the tuck end cartons (flaps.ts) and boxes without flap sizes. */
-/** Pacdora 110090 heart-tab lid: no Details controls exposed there; these are the DXF sizes. */
+/** Pacdora 110090 heart-tab lid: Details fields at the DXF sizes, blue numbers on each flap. */
 const tuckLid110090: FlapSpec = {
     groups: () => [
-        { key: 'lidFlap', label: 'Heart lid flap', size: 'lidFlap', more: [{ key: 'lidTab', label: 'Heart tab height' }] },
+        { key: 'lidFlap', label: 'Lid flap', size: 'lidFlap', more: [{ key: 'lidTab', label: 'Heart tab' }] },
         { key: 'tuck', label: 'Tuck flap', size: 'tuck', more: [] },
-        { key: 'dust', label: 'Bottom closure flap', size: 'dust', more: [] },
-        { key: 'slotWidth', label: 'Centre slit', size: 'slotWidth', more: [{ key: 'slitLength', label: 'Slit length' }] },
-        only('relief', 'Flap relief inset'),
+        { key: 'dust', label: 'Bottom flap', size: 'dust', more: [] },
+        { key: 'slotWidth', label: 'Centre slit width', size: 'slotWidth', more: [{ key: 'slitLength', label: 'Slit length' }] },
+        only('relief', 'Flap relief'),
         PACDORA_GLUE,
         BLEED,
     ],

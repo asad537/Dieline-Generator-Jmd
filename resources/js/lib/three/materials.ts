@@ -47,9 +47,6 @@ export const MATERIAL_COLORS: Record<string, MaterialSpec> = {
     'corrugated-ac': { label: 'AC-flute', group: 'Corrugated Board', thicknessMm: 9, sortOrder: 177, outside: '#c8a27a', inside: '#b98f63', roughness: 0.92, bumpScale: 0.2, constructions: ['corrugated'] },
     'corrugated-aa': { label: 'AA-flute', group: 'Corrugated Board', thicknessMm: 9, sortOrder: 178, outside: '#c8a27a', inside: '#b98f63', roughness: 0.92, bumpScale: 0.2, constructions: ['corrugated'] },
     'kraft-120g': { label: '120g kraft paperboard(0.14mm)', group: 'Kraft Paperboard', thicknessMm: 0.14, sortOrder: 60, outside: '#c8a27a', inside: '#b98f63', roughness: 0.9, bumpScale: 0.12, constructions: ['paper', 'rigid'] },
-    'kraft-200g': { label: '200g kraft paperboard', group: 'Kraft Paperboard', thicknessMm: 0.24, sortOrder: 72, outside: '#c8a27a', inside: '#b98f63', roughness: 0.91, bumpScale: 0.14, constructions: ['folding', 'tray'] },
-    'kraft-300g': { label: '300g kraft paperboard', group: 'Kraft Paperboard', thicknessMm: 0.38, sortOrder: 84, outside: '#c8a27a', inside: '#b98f63', roughness: 0.92, bumpScale: 0.14, constructions: ['folding', 'tray'] },
-    'kraft-400g': { label: '400g kraft paperboard', group: 'Kraft Paperboard', thicknessMm: 0.54, sortOrder: 94, outside: '#c8a27a', inside: '#b98f63', roughness: 0.93, bumpScale: 0.15, constructions: ['folding', 'tray'] },
     'white-custom': { label: 'Custom white paperboard', group: 'White Paperboard', customizable: true, sortOrder: 55, outside: '#f8fafc', inside: '#eef1f4', roughness: 0.75, bumpScale: 0, constructions: ['folding', 'tray', 'paper'] },
     'envelope-white-100g': { label: '100 gsm uncoated white paper', group: 'Envelope Paper', outside: '#f8fafc', inside: '#f8fafc', roughness: 0.8, bumpScale: 0, constructions: ['paper'] },
     'envelope-kraft-120g': { label: '120 gsm kraft paper', group: 'Envelope Paper', outside: '#c8a27a', inside: '#b98f63', roughness: 0.9, bumpScale: 0.1, constructions: ['paper'] },
@@ -385,12 +382,7 @@ export function materialGroupsFor(params: BoxParams | null): MaterialGroup[] {
     const place = (item: MaterialOption) => (params.style === 'tray-handles' && item.value === 'kraft-350g' ? 1 : item.disabled ? (item.value === 'kraft-120g' ? 0 : item.customizable ? 2 : 3) : item.customizable ? 2 : 1);
     let shown = items;
     if (params.style === 'tuck-lid-110090') {
-        // The admin library may not carry 110090's kraft grades yet; offer the
-        // built-ins, and show this template's verified calipers in the labels.
-        const present = new Set(shown.map((i) => i.value));
-        for (const slug of ['kraft-200g', 'kraft-300g', 'kraft-400g']) {
-            if (!present.has(slug)) shown = [...shown, { value: slug, ...MATERIAL_COLORS[slug], disabled: false }];
-        }
+        // Show this template's swept calipers in the labels.
         shown = shown.map((item) => {
             const mm = catalogueCaliper(params, item.value, item.thicknessMm);
             if (!mm || item.customizable) return item;
@@ -484,10 +476,10 @@ const COLOUR_RANGE: Record<string, readonly [number, number]> = { white: [0.2, 0
  * box's wrap, a custom colour, a material an admin has added): then only the editor's general limits hold.
  */
 export function thicknessRange(params: BoxParams | null, material: string): ThicknessRange | null {
-    if (params?.style === 'tuck-lid-110090' && !material.endsWith('-custom')) {
-        const mm = catalogueCaliper(params, material, MATERIAL_COLORS[material]?.thicknessMm);
-        if (mm) return { min: mm, max: mm, fixed: true };
-    }
+    if (params?.style === 'tuck-lid-110090' && material === 'corrugated-custom') return { min: 0.8, max: 4, fixed: false };
+    // 110090: flutes stay editable inside their Pacdora range (B-flute 2.5~3, as
+    // the user screenshot shows), paper customs inside theirs; only fixed-weight
+    // paper grades lock, via the generic rules below.
     if (params && measuredCartonStock(params)) {
         if (material === 'corrugated-aa') return { min: 9, max: 10, fixed: false };
         if (material === 'corrugated-bcb') return { min: 10, max: 10, fixed: true };
