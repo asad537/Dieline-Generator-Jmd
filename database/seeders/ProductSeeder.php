@@ -208,6 +208,14 @@ class ProductSeeder extends Seeder
                 'default_params' => ['style' => 'gift-sleeve', 'length' => 200.6, 'width' => 110.6, 'depth' => 51, 'thickness' => 0.5, 'unit' => 'mm', 'construction' => 'folding'],
             ],
             [
+                'name' => 'Tuck-End Round Lock Box',
+                'slug' => 'tuck-round-lock',
+                'style' => 'tuck-round-lock',
+                'construction' => 'folding',
+                // Pacdora 110080, Manufacture dimensions 230 x 10 x 310 mm on 350g white (public page + free DXF, 2026-12-23).
+                'default_params' => ['style' => 'tuck-round-lock', 'length' => 230, 'width' => 10, 'depth' => 310, 'thickness' => 0.5, 'unit' => 'mm', 'construction' => 'folding'],
+            ],
+            [
                 'name' => 'Macaron Box',
                 'slug' => 'macaron-box',
                 'style' => 'macaron',

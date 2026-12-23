@@ -70,6 +70,7 @@ export type BoxStyle =
     | 'inserts-dividers'
     | 'flip-top-insert'
     | 'gift-sleeve'
+    | 'tuck-round-lock'
     | 'lock-lid-base'
     | 'flip-top-easy'
     | 'octagon-flip-top'
@@ -230,7 +231,9 @@ export type ExtendedCartonFlapKey =
     | 'baseRadius' | 'baseRaise'
     | 'innerGap' | 'innerFoot' | 'innerRadius' | 'outerRadius' | 'tongueRise' | 'tongueShoulder' | 'tongueTip' | 'slotLength' | 'slotHeight' | 'slitLength' | 'secondOffset'
     | 'doorInnerTurnIn' | 'doorOuterTurnIn' | 'doorInnerEar' | 'doorOuterEar' | 'doorConnectionFlap'
-    | 'ampouleSlots';
+    | 'ampouleSlots'
+    | 'roundLockGlue' | 'roundLockSide' | 'roundLockLidWall' | 'roundLockArch' | 'roundLockRise'
+    | 'roundLockSlotWidth' | 'roundLockSlotHeight' | 'roundLockBottom' | 'roundLockRadius' | 'roundLockNeck';
 
 export type FlapKey = FlapKeyBase | ReferenceFlapKey | ExtendedCartonFlapKey;
 

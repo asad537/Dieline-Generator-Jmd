@@ -13,6 +13,7 @@ class Product extends Model
         'straight-tuck' => 'Straight Tuck',
         'macaron' => 'Macaron Box',
         'gift-sleeve' => 'Gift Sleeve Box',
+        'tuck-round-lock' => 'Tuck-End Round Lock Box',
         'burger' => 'Burger',
         'tray' => 'Tray',
         'sleeve' => 'Sleeve',
@@ -106,6 +107,7 @@ class Product extends Model
         'shopping-bag' => ['window'],
         'polygon' => ['sides', 'window'],
         'envelope' => ['window'],
+        'tuck-round-lock' => ['window'],
         'insert' => ['holes'],
     ];
 
@@ -211,6 +213,7 @@ class Product extends Model
         'cube-folding-box' => ['gift'],
         'macaron-box' => ['food', 'gift'],
         'gift-sleeve-box' => ['gift'],
+        'tuck-round-lock' => ['gift', 'retail'],
         'box-with-lid' => ['gift'],
         'easy-flip-top-box' => ['gift', 'retail'],
         'octagon-flip-top' => ['gift', 'retail'],

@@ -80,6 +80,8 @@ const presets: Record<string, Preset> = {
     'easy-flip-top-box': { id: 152210, style: 'flip-top-easy', size: [100.6, 150.6, 101.1], material: 'white-350g', thickness: .5 },
     'lock-flip-top-152020': { id: 152020, style: 'flip-top', options: { lockFlipTop: true }, size: [151.6, 100.6, 60.6], material: 'white-350g', thickness: .5 },
     'straight-tuck': { id: 102600, style: 'straight-tuck', size: [120, 60, 160], material: 'white-350g', thickness: .5 },
+    // 110080, public page + free DXF 2026-12-23: Manufacture 230 x 10 x 310 on 350g white.
+    'tuck-round-lock': { id: 110080, style: 'tuck-round-lock', size: [230, 10, 310], material: 'white-350g', thickness: .5 },
 };
 
 export function editorCatalogueMeasurement(params: BoxParams, slug: string) {
@@ -374,8 +376,8 @@ export function catalogueMeasurement(params: BoxParams, slug: string) {
         || Object.entries(expected).some(([k,v]) => v !== options[k as keyof typeof options])) return;
     const [length, width, depth] = preset.size;
     const next: BoxParams = { ...params, length, width, depth, thickness: preset.thickness };
-    if ([220012, 102622, 245031, 246060, 151070, 100025, 112047, 112910, 102630, 10201104, 156221, 161015, 156216, 121082, 110900, 110890, 111070, 111080, 110810, 152020, 152210].includes(preset.id)) next.flapSizes = { standard: true };
-    if ([156216, 156221, 245031, 246060, 102630, 10201104, 112910, 112047, 100025, 100242, 152210, 152020].includes(preset.id)) next.measuredPaperPreset = true;
+    if ([220012, 102622, 245031, 246060, 151070, 100025, 112047, 112910, 102630, 10201104, 156221, 161015, 156216, 121082, 110900, 110890, 111070, 111080, 110810, 152020, 152210, 110080].includes(preset.id)) next.flapSizes = { standard: true };
+    if ([156216, 156221, 245031, 246060, 102630, 10201104, 112910, 112047, 100025, 100242, 152210, 152020, 110080].includes(preset.id)) next.measuredPaperPreset = true;
     if (preset.id === 16001002) {
         if (params.construction !== 'folding' || params.length !== length || params.width !== width || params.depth !== depth || params.thickness !== preset.thickness) return;
         next.measuredPaperPreset = true;
@@ -441,6 +443,7 @@ export function isManufactureTemplate(params: BoxParams, material?: string) {
     if (params.rigidCoreProfile === 360101 || params.rigidCoreProfile === 360180 || params.rigidCoreProfile === 361011 || params.rigidCoreProfile === 362011) return true;
     if (params.style === 'rigid-drawer' && params.flapSizes?.standard) return true;
     if (params.rigidCoreProfile === 36001004 || params.rigidCoreProfile === 36101102 || params.rigidCoreProfile === 366010) return true;
+    if (params.style === 'tuck-round-lock') return true; // 110080 defaults to Manufacture dimensions
     if (params.frontTab151120 || params.sealEndStock || params.cakeBagStock || params.fishHangStock || params.pillow187000 || params.sleeve240012) return true;
     if (params.flapSizes?.standard && ['burger', 'cube', 'macaron', 'tuck-top-display', 'hexagon-tuck-variation', 'hook-window', 'popcorn', 'buttonhole-ampoule', 'barbie-gift', 'cord-gable', 'tuck-lid', 'tuck-roof-type', 'tuck-bottom-buckles', 'tuck-auto-lock-bottom', 'tuck-tongue-inserts'].includes(params.style)) return true;
     if (params.style === 'reverse-tuck') {
@@ -496,6 +499,15 @@ export function catalogueCaliper(p: BoxParams, slug: string, library?: number | 
     if (p.style === 'four-corner-tray') {
         const grade = fourCorner120100Grade(p, slug);
         if (grade) return grade.t;
+    }
+    if (p.style === 'tuck-round-lock') {
+        // Custom selectors start at the usual defaults (unverified on 110080).
+        if (slug === 'white-custom' || slug === 'kraft-custom') return .5;
+        if (slug === 'art-custom') return .2;
+        if (slug === 'corrugated-custom') return 1.5;
+        if (slug === 'corrugated-n') return 1;
+        if (slug === 'corrugated-f') return 1.2;
+        if (slug === 'corrugated-be') return 4;
     }
     if (p.style === 'gift-sleeve') {
         const t = giftSleeve128022Caliper(p, slug);
@@ -668,6 +680,7 @@ export function drawingForMaterial(params: BoxParams, stock: string): BoxParams 
     if (params.measuredPaperPreset && (params.style === 'rsc' || params.style === 'full-overlap' || params.style === 'half-slotted')) {
         return { ...params, measuredEditorStock: stock, ...(params.style === 'half-slotted' ? { halfSlotted201010: stock === 'corrugated-b' } : {}) };
     }
+    if (params.style === 'tuck-round-lock') return { ...params, measuredEditorStock: stock };
     if (params.style === 'double-snap-lock' && params.measuredPaperPreset) return { ...params, measuredEditorStock: stock };
     if (params.style === 'flip-top-insert' && params.measuredPaperPreset) return { ...params, measuredEditorStock: stock };
     if (params.style === 'roll-lid-base' && params.measuredPaperPreset) return { ...params, measuredEditorStock: stock };

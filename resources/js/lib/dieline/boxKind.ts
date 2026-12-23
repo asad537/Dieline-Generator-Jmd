@@ -39,6 +39,7 @@ const TRAYS: BoxStyle[] = [
     'cube', // the same
     'macaron', // the same
     'gift-sleeve', // the same
+    'tuck-round-lock', // 110080: white, kraft, art and corrugated grades all listed
     'insert-divider', // the same
     'insert-covered', // the same
     'insert-tuck', // the same

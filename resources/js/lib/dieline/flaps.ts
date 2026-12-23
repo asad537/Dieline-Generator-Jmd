@@ -19,6 +19,7 @@ import { bagFlapLimits } from './styles/bag';
 import { mailerFlapFields } from './mailerFlaps';
 import { fefco0300Values } from './styles/fefco0300';
 import { fefco0331Values } from './styles/fefco0331';
+import { tuckRoundLockFlapSpecs } from './styles/tuck-round-lock';
 
 
 /**
@@ -256,6 +257,17 @@ const TUCK_KEYS: FlapKey[] = [
     'ampouleSlots',
 ] as FlapKey[];
 const TRAY_GROUPS: FlapGroup[] = [{ key: 'trayFlap', label: 'Tray flaps', size: 'trayFlap', more: [] }, { key: 'trayRim', label: 'Inner side rim', size: 'trayRim', more: [] }, { key: 'trayInnerInset', label: 'Inner side inset', size: 'trayInnerInset', more: [] }, { key: 'trayFoldOffset', label: 'Fold-line offset', size: 'trayFoldOffset', more: [] }, { key: 'bleed', label: 'Bleed', size: 'bleed', more: [] }];
+// Pacdora 110080 measured from its free DXF: glue, side strip, lid wall,
+// arched flap, mortise slot, bottom, round lock, bleed. Every field moves
+// the dieline (verified in tuckRoundLock110080.test.ts).
+const ROUND_LOCK_GROUPS: FlapGroup[] = [
+    { key: 'roundLockGlue', label: 'Glue flap', size: 'roundLockGlue', more: [{ key: 'roundLockSide', label: 'Side strip' }] },
+    { key: 'roundLockLidWall', label: 'Lid wall', size: 'roundLockLidWall', more: [{ key: 'roundLockArch', label: 'Arched flap straight' }, { key: 'roundLockRise', label: 'Arch rise' }] },
+    { key: 'roundLockSlotWidth', label: 'Mortise slot width', size: 'roundLockSlotWidth', more: [{ key: 'roundLockSlotHeight', label: 'Mortise slot height' }] },
+    { key: 'roundLockRadius', label: 'Round lock radius', size: 'roundLockRadius', more: [{ key: 'roundLockNeck', label: 'Round lock neck' }] },
+    { key: 'roundLockBottom', label: 'Bottom flap', size: 'roundLockBottom', more: [] },
+    { key: 'bleed', label: 'Bleed', size: 'bleed', more: [] },
+];
 const SLEEVE_GROUPS: FlapGroup[] = [{ key: 'sleeveGlue', label: 'Glue flap', size: 'sleeveGlue', more: [{ key: 'sleeveGT', label: 'GT angle' }] }, { key: 'sleeveThumb', label: 'Thumb cut', size: 'sleeveThumb', more: [{ key: 'sleeveThumbOffset', label: 'Distance to crease' }] }, { key: 'bleed', label: 'Bleed', size: 'bleed', more: [] }];
 const fefcoReference = (codes: string[]): FlapField[] => codes.map((code) => ({ key: `fefco${code}` as FlapKey, label: `${code} (reference)`, readOnly: true }));
 const FEFCO_GROUPS: FlapGroup[] = [
@@ -301,6 +313,7 @@ export function flapGroups(params: BoxParams | null | undefined): FlapGroup[] {
     if (params.style === 'mailer') return MAILER_GROUPS;
     if (params.style === 'tray') return TRAY_GROUPS;
     if (params.style === 'sleeve') return SLEEVE_GROUPS;
+    if (params.style === 'tuck-round-lock') return ROUND_LOCK_GROUPS;
     if (params.style === 'fefco-0217') return FEFCO_GROUPS;
     if (params.style === 'fefco-0300') return TELESCOPE_GROUPS;
     if (params.style === 'fefco-0331') return TELESCOPE_GROUPS.filter((group) => group.key !== 'telescopeFit');
@@ -637,6 +650,21 @@ export function flapFields(params: BoxParams): Record<FlapKey, { value: number; 
             fields[key as FlapKey] = { value, min: value, max: value, unit: params.unit };
         }
         return fields;
+    }
+    if (params.style === 'tuck-round-lock') {
+        const specs = tuckRoundLockFlapSpecs(params);
+        const keys = {
+            glue: 'roundLockGlue', side: 'roundLockSide', lidWall: 'roundLockLidWall',
+            archStraight: 'roundLockArch', archRise: 'roundLockRise',
+            slotWidth: 'roundLockSlotWidth', slotHeight: 'roundLockSlotHeight',
+            bottom: 'roundLockBottom', lockRadius: 'roundLockRadius', lockNeck: 'roundLockNeck', bleed: 'bleed',
+        } as const;
+        return Object.fromEntries(Object.entries(specs).map(([name, [fallback, min, max]]) => {
+            const k = keys[name as keyof typeof keys];
+            const value = params.flapSizes?.[k];
+            const mm = typeof value === 'number' && Number.isFinite(value) ? toMm(value, params.unit) : fallback;
+            return [k, { value: showFlap(k, Math.max(min, Math.min(max, mm)), params.unit), min: showFlap(k, min, params.unit), max: showFlap(k, max, params.unit), unit: params.unit }];
+        })) as Record<FlapKey, { value: number; min: number; max: number; unit: string }>;
     }
     if (params.style === 'sleeve') {
         const { L, D } = dims(params);

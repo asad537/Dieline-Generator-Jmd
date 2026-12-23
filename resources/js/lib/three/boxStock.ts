@@ -64,6 +64,9 @@ const STOCK: Partial<Record<BoxStyle, Stock>> = {
     'cake-bag': { flutes: TO_F }, // 18022001
     'cake-gable': { flutes: TO_A }, // 11229001
     'gift-sleeve': { flutes: TO_BE }, // 128022
+    // 110080: white 210-400 + Custom, kraft 120-350 + Custom, art and every
+    // corrugated flute to AAA listed (only white 300/350/400 verified).
+    'tuck-round-lock': { allKraft: true, flutes: [...TO_A, ...DOUBLE_WALL, 'ac', 'aa', 'bcb', 'bac', 'baa', 'aca', 'aaa'] },
 
     // Paper
     envelope: { white: 250, lightKraft: true, flutes: [] }, // 245031
@@ -250,6 +253,7 @@ export const CUSTOM_FLUTE_MIN = 0.8;
 export function boxMaxThickness(params: Pick<BoxParams, 'style' | 'options'>): number | null {
     if (params.style === 'octagon-flip-top') return measuredOctagonStock(params) ? 3 : 1.5;
     if (measuredTuckStock(params)) return 15;
+    if (params.style === 'tuck-round-lock') return 15; // 110080 lists up to AAA-flute
     if (measuredCartonStock(params)) return 10;
     const flutes = stockOf(params)?.flutes ?? [];
     const top = FLUTE_ORDER.filter((f) => flutes.includes(f)).pop();

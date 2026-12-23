@@ -15,6 +15,7 @@ import { generateEditorFourCorner } from './styles/fourCorner120100';
 import { generateCarryHandle, generateFlipTop, generateGable } from './styles/handle';
 import { generateHexLidBase } from './styles/hex-lid-base';
 import { generateGiftSleeve } from './styles/gift-sleeve';
+import { generateTuckRoundLock } from './styles/tuck-round-lock';
 import { generateRollLidBase } from './styles/roll-lid-base';
 import { generateLockLidBase } from './styles/lock-lid-base';
 import { generateFlipTopEasy } from './styles/flip-top-easy';
@@ -149,6 +150,7 @@ const GENERATORS: Partial<Record<BoxStyle, Generator>> = {
     'insert-tuck': generateInsertTuck,
     'insert-support': generateInsertSupport,
     'gift-sleeve': generateGiftSleeve,
+    'tuck-round-lock': generateTuckRoundLock,
     envelope: generateEnvelope,
     folder: generateFolder,
     insert: generateInsert,
@@ -177,6 +179,7 @@ export const STYLE_OPTIONS: Partial<Record<BoxStyle, (keyof BoxOptions)[]>> = {
     'shopping-bag': ['window'],
     polygon: ['sides', 'window'],
     envelope: ['window'],
+    'tuck-round-lock': ['window'],
     insert: ['holes'],
 };
 
@@ -237,8 +240,10 @@ export function validateParams(params: BoxParams): string[] {
             continue;
         }
         const mm = toMm(value, params.unit);
-        if (outside(mm, LIMITS.dimension)) {
-            errors.push(`${label} must be between ${LIMITS.dimension.min} and ${LIMITS.dimension.max} mm.`);
+        // 110080 is a flat carton whose factory width is only 10 mm.
+        const min = params.style === 'tuck-round-lock' && key === 'width' ? 5 : LIMITS.dimension.min;
+        if (outside(mm, { min, max: LIMITS.dimension.max })) {
+            errors.push(`${label} must be between ${min} and ${LIMITS.dimension.max} mm.`);
         }
     }
     if (params.construction === 'rigid' && params.rigid) {
@@ -279,11 +284,14 @@ export function validateParams(params: BoxParams): string[] {
     // The 13 mm BAA profile also reaches a quarter of the 52 mm depth.
     // Require the exact stock, caliper, unedited flaps and Manufacture dimensions.
     const thickInsert = t > LIMITS.thickness.max && isTuck310190(params);
+    // 110080 lists multiwall flutes up to AAA (15 mm) and its factory width is
+    // only 10 mm; listed grades beyond white 300/350/400g are unverified.
+    const roundLockThick = params.style === 'tuck-round-lock' && t <= 15;
     if (measuredCartonStock(params) && params.measuredEditorStock === 'corrugated-bcb' && t !== 10) {
         errors.push('This carton requires 10 mm BCB-flute board.');
-    } else if (!Number.isFinite(t) || (!thickInsert && outside(t, LIMITS.thickness))) {
+    } else if (!Number.isFinite(t) || (!thickInsert && !roundLockThick && outside(t, LIMITS.thickness))) {
         errors.push(`Thickness must be between ${LIMITS.thickness.min} and ${LIMITS.thickness.max} mm.`);
-    } else if (!thickInsert && errors.length === 0 && t * 4 >= Math.min(toMm(params.width, params.unit), toMm(params.depth, params.unit))) {
+    } else if (!thickInsert && !roundLockThick && errors.length === 0 && t * 4 >= Math.min(toMm(params.width, params.unit), toMm(params.depth, params.unit))) {
         errors.push('Board is too thick for this box size.');
     }
     if (params.style === 'octagon-flip-top' && !matchesOctagon158080(params)) {
