@@ -501,13 +501,18 @@ export function catalogueCaliper(p: BoxParams, slug: string, library?: number | 
         if (grade) return grade.t;
     }
     if (p.style === 'tuck-round-lock') {
+        // Template calipers verified on Pacdora 2026-12-23 (greyed grades
+        // excluded): kraft 190/250/350, art 200/350, flutes N/F/E/B.
+        const calipers: Record<string, number> = {
+            'kraft-190g': .27, 'kraft-250g': .35, 'kraft-350g': .5,
+            'art-200g': .17, 'art-350g': .3,
+            'corrugated-n': .8, 'corrugated-f': 1.2, 'corrugated-e': 1.8, 'corrugated-b': 2.8,
+        };
+        if (calipers[slug] !== undefined) return calipers[slug];
         // Custom selectors start at the usual defaults (unverified on 110080).
         if (slug === 'white-custom' || slug === 'kraft-custom') return .5;
         if (slug === 'art-custom') return .2;
         if (slug === 'corrugated-custom') return 1.5;
-        if (slug === 'corrugated-n') return 1;
-        if (slug === 'corrugated-f') return 1.2;
-        if (slug === 'corrugated-be') return 4;
     }
     if (p.style === 'gift-sleeve') {
         const t = giftSleeve128022Caliper(p, slug);

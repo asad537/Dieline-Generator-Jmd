@@ -176,7 +176,7 @@ export function tuckRoundLockPanels(params: BoxParams): Panel[] {
     arch.push(pt(xFront + L, rise), pt(xFront + L, yArchBase));
 
     // Mortise slot: rounded rectangle centred in the arch flap.
-    const slotCy = rise * 0.81;
+    const slotCy = rise - 14.75; // DXF slot centre 62.75 at defaults (y 386.75..432.25 in DXF coords)
     const slotR = Math.min(2 + Math.max(0, dt), slotW / 2, slotH / 2);
     const slot: Pt[] = [];
     const corners: [number, number, number][] = [
@@ -206,38 +206,106 @@ export function tuckRoundLockPanels(params: BoxParams): Panel[] {
         }
         return segs;
     };
+    // 1.5 mm relief arcs at the four crease ends (DXF ARC r=1.5, centres
+    // 23 mm above/below the lock centre, bulging toward the neck).
+    const reliefSegs = (ccx: number, ccy: number, dir: 1 | -1) => {
+        const segs: { a: Pt; b: Pt }[] = [];
+        let prev = pt(ccx, ccy - 1.5);
+        for (let i = 1; i <= 8; i++) {
+            const a = -Math.PI / 2 + (i / 8) * Math.PI;
+            const next = pt(ccx + dir * 1.5 * Math.cos(a), ccy + 1.5 * Math.sin(a));
+            segs.push({ a: prev, b: next });
+            prev = next;
+        }
+        return segs;
+    };
     const lockSlits = [
         ...arcSegs(lockCx - neck / 2, Math.PI / 2, Math.PI * 1.5),
         ...arcSegs(lockCx + neck / 2, -Math.PI / 2, Math.PI / 2),
+        ...reliefSegs(lockCx - neck / 2, lockCy - lockR - 1.5, 1),
+        ...reliefSegs(lockCx - neck / 2, lockCy + lockR + 1.5, 1),
+        ...reliefSegs(lockCx + neck / 2, lockCy - lockR - 1.5, -1),
+        ...reliefSegs(lockCx + neck / 2, lockCy + lockR + 1.5, -1),
     ];
     const lockCreases = [
         { a: pt(lockCx - neck / 2, lockCy - lockR), b: pt(lockCx - neck / 2, lockCy + lockR) },
         { a: pt(lockCx + neck / 2, lockCy - lockR), b: pt(lockCx + neck / 2, lockCy + lockR) },
     ];
 
-    // Spine / side dust extensions reach past the front's top and bottom.
-    const dustTop = yFront - 11;
-    const dustBottom = yBottom + 8.5;
-    const chamfer = 2;
-    const stripPoly = (x0: number, w: number): Pt[] => [
-        pt(x0, dustTop + chamfer), pt(x0 + chamfer, dustTop), pt(x0 + w - chamfer, dustTop),
-        pt(x0 + w, dustTop + chamfer), pt(x0 + w, dustBottom - chamfer), pt(x0 + w - chamfer, dustBottom),
-        pt(x0 + chamfer, dustBottom), pt(x0, dustBottom - chamfer),
+    // Spine / side dust extensions: exact DXF outline at defaults
+    // (dust tips 13 mm past the front top/bottom creases, curved shoulders,
+    // 0.3 mm relief from the back/side crease, small notch at the front
+    // crease). Quadratic splines in the DXF are sampled here.
+    const quad = (a: Pt, c: Pt, b: Pt, n = 4): Pt[] => {
+        const pts: Pt[] = [];
+        for (let i = 1; i <= n; i++) {
+            const u = i / n;
+            pts.push(pt(
+                (1 - u) * (1 - u) * a.x + 2 * (1 - u) * u * c.x + u * u * b.x,
+                (1 - u) * (1 - u) * a.y + 2 * (1 - u) * u * c.y + u * u * b.y,
+            ));
+        }
+        return pts;
+    };
+    const dustCreases = (x0: number, x1: number) => [
+        { a: pt(x0, yFront + 0.5), b: pt(x1, yFront + 0.5) },
+        { a: pt(x0, yBottom - 0.5), b: pt(x1, yBottom - 0.5) },
     ];
+    // Left strip (spine, width W) traced clockwise from its top relief edge.
+    const spinePoly = (x0: number): Pt[] => [
+        pt(x0 + 0.3, yFront + 0.5), pt(x0 + 0.3, yFront - 11),
+        ...quad(pt(x0 + 0.3, yFront - 11), pt(x0 + 0.3, yFront - 13), pt(x0 + 2.3, yFront - 13)),
+        pt(x0 + 4.6814, yFront - 13),
+        ...quad(pt(x0 + 4.6814, yFront - 13), pt(x0 + 6.5, yFront - 13), pt(x0 + 6.6724, yFront - 11.1896)),
+        pt(x0 + 7.5, yFront - 2.5), pt(x0 + 8.7813, yFront + 0.3142),
+        ...quad(pt(x0 + 8.7813, yFront + 0.3142), pt(x0 + 8.8906, yFront + 0.4218), pt(x0 + 8.9343, yFront + 0.5)),
+        ...quad(pt(x0 + 8.9343, yFront + 0.5), pt(x0 + 9.1152, yFront + 0.6), pt(x0 + 9.35, yFront + 0.6)),
+        ...quad(pt(x0 + 9.35, yFront + 0.6), pt(x0 + W, yFront + 0.6), pt(x0 + W, yFront)),
+        pt(x0 + W, yBottom),
+        ...quad(pt(x0 + W, yBottom), pt(x0 + W, yBottom - 0.65), pt(x0 + 9.35, yBottom - 0.65)),
+        ...quad(pt(x0 + 9.35, yBottom - 0.65), pt(x0 + 9.1152, yBottom - 0.65), pt(x0 + 8.9343, yBottom - 0.5)),
+        ...quad(pt(x0 + 8.9343, yBottom - 0.5), pt(x0 + 8.8906, yBottom - 0.4218), pt(x0 + 8.7813, yBottom - 0.3142)),
+        pt(x0 + 7.5, yBottom + 2.5), pt(x0 + 6.5, yBottom + 13), pt(x0 + 4.3, yBottom + 13),
+        ...quad(pt(x0 + 4.3, yBottom + 13), pt(x0 + 2.3, yBottom + 13), pt(x0 + 2.3, yBottom + 11)),
+        pt(x0 + 2.3, yBottom + 10.5), pt(x0 + 0.3, yBottom + 8.5),
+    ];
+    // Right strip (side, width `side`) mirrored from the DXF outline.
+    const sidePoly = (x0: number): Pt[] => {
+        const xr = x0 + side;
+        return [
+            pt(x0, yFront),
+            ...quad(pt(x0, yFront), pt(x0, yFront + 0.6), pt(x0 + 0.65, yFront + 0.6)),
+            ...quad(pt(x0 + 0.65, yFront + 0.6), pt(x0 + 0.8848, yFront + 0.6), pt(x0 + 1.0657, yFront + 0.5)),
+            ...quad(pt(x0 + 1.0657, yFront + 0.5), pt(x0 + 1.1094, yFront + 0.4218), pt(x0 + 1.2187, yFront + 0.3142)),
+            pt(x0 + 2.5, yFront - 2.5), pt(x0 + 3.3276, yFront - 11.1896),
+            ...quad(pt(x0 + 3.3276, yFront - 11.1896), pt(x0 + 3.5, yFront - 13), pt(x0 + 5.3186, yFront - 13)),
+            pt(xr - 2, yFront - 13),
+            ...quad(pt(xr - 2, yFront - 13), pt(xr, yFront - 13), pt(xr, yFront - 11)),
+            pt(xr, yBottom + 8.5), pt(xr - 2, yBottom + 10.5), pt(xr - 2, yBottom + 11),
+            ...quad(pt(xr - 2, yBottom + 11), pt(xr - 2, yBottom + 13), pt(xr - 4, yBottom + 13)),
+            pt(x0 + 3.5, yBottom + 13), pt(x0 + 2.5, yBottom + 2.5), pt(x0 + 1.2187, yBottom - 0.3142),
+            ...quad(pt(x0 + 1.2187, yBottom - 0.3142), pt(x0 + 1.1094, yBottom - 0.4218), pt(x0 + 1.0657, yBottom - 0.5)),
+            ...quad(pt(x0 + 1.0657, yBottom - 0.5), pt(x0 + 0.8848, yBottom - 0.65), pt(x0 + 0.65, yBottom - 0.65)),
+            ...quad(pt(x0 + 0.65, yBottom - 0.65), pt(x0, yBottom - 0.65), pt(x0, yBottom)),
+        ];
+    };
 
-    // Bottom tuck: stepped/notched free edge as in the DXF.
-    const inset = 5.5;
-    const notch = 2;
+    // Bottom tuck: exact DXF outline (229 wide, 10 mm side notches at the
+    // fold, 5 mm chamfered free corners); fold crease spans x+11..x+L-11.
     const bottomTuck: Pt[] = [
-        pt(xFront, yTuck), pt(xFront + inset, yTuck), pt(xFront + inset, yTuck + notch),
-        pt(xFront + inset + notch, sheetH - notch), pt(xFront + inset + notch + 3, sheetH),
-        pt(xFront + L - inset - notch - 3, sheetH), pt(xFront + L - inset - notch, sheetH - notch),
-        pt(xFront + L - inset, yTuck + notch), pt(xFront + L - inset, yTuck), pt(xFront + L, yTuck),
+        pt(xFront + 11, yTuck),
+        ...quad(pt(xFront + 11, yTuck), pt(xFront + 11, yTuck + 0.75), pt(xFront + 10.5, yTuck + 0.75)),
+        pt(xFront + 0.5, yTuck + 0.75), pt(xFront + 0.5, sheetH - 5),
+        ...quad(pt(xFront + 0.5, sheetH - 5), pt(xFront + 0.5, sheetH), pt(xFront + 5.5, sheetH)),
+        pt(xFront + L - 5.5, sheetH),
+        ...quad(pt(xFront + L - 5.5, sheetH), pt(xFront + L - 0.5, sheetH), pt(xFront + L - 0.5, sheetH - 5)),
+        pt(xFront + L - 0.5, yTuck + 0.75), pt(xFront + L - 10.5, yTuck + 0.75),
+        ...quad(pt(xFront + L - 10.5, yTuck + 0.75), pt(xFront + L - 11, yTuck + 0.75), pt(xFront + L - 11, yTuck)),
     ];
 
-    const backH = Math.max(10, D - t);
+    const backH = Math.max(10, D - 2 * t); // DXF back height 309 at t=0.5
     const backY = yFront + (D - backH) / 2;
-    const glueInset = Math.min(2.75, backH / 8);
+    const glueInset = Math.min(glue * Math.tan(Math.PI / 12), backH / 8); // 15 deg taper, 2.2776 at defaults
 
     const panels: Panel[] = [
         { id: 'front', name: 'Front', polygon: rect(xFront, yFront, L, D), foldAngle: 0, side: 'outside' },
@@ -258,11 +326,11 @@ export function tuckRoundLockPanels(params: BoxParams): Panel[] {
         },
         {
             id: 'bottom-tuck', name: 'Bottom Tuck Flap', polygon: bottomTuck,
-            hinge: hinge(pt(xFront, yTuck), pt(xFront + L, yTuck)), parentId: 'bottom-wall',
+            hinge: hinge(pt(xFront + 11, yTuck), pt(xFront + L - 11, yTuck)), parentId: 'bottom-wall',
             foldAngle: 90, foldStage: [0.5, 0.75], side: 'outside',
         },
         {
-            id: 'spine', name: 'Spine', polygon: stripPoly(xSpine, W),
+            id: 'spine', name: 'Spine', polygon: spinePoly(xSpine), creases: dustCreases(xSpine + 0.3, xSpine + 8.9343),
             hinge: hinge(pt(xFront, yFront), pt(xFront, yBottom)), parentId: 'front',
             foldAngle: 90, foldStage: [0.1, 0.35], side: 'outside',
         },
@@ -279,7 +347,7 @@ export function tuckRoundLockPanels(params: BoxParams): Panel[] {
             foldAngle: 90, foldStage: [0.4, 0.65], side: 'inside',
         },
         {
-            id: 'side-strip', name: 'Side Strip', polygon: stripPoly(xSide, side),
+            id: 'side-strip', name: 'Side Strip', polygon: sidePoly(xSide), creases: dustCreases(xSide + 1.0657, xSide + side),
             hinge: hinge(pt(xSide, yFront), pt(xSide, yBottom)), parentId: 'front',
             foldAngle: 90, foldStage: [0.1, 0.35], side: 'outside',
         },

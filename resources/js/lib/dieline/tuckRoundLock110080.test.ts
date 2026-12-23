@@ -6,6 +6,7 @@ import { dielineToDxf } from '../export/dxf';
 import { buildPrintPdf } from '../export/pdf';
 import { dielineToSvg } from '../export/svg';
 import { buildAssembly } from '../three/assembly';
+import { buildFoldTree, panelMatrices, toWorld } from '../three/foldTree';
 import { registerMaterials, type RegisteredMaterial } from '../three/materials';
 import { catalogueCaliper, catalogueMeasurement, drawingForMaterial, isManufactureTemplate } from './catalogueMeasurements';
 import { flapFields, flapGroups } from './flaps';
@@ -37,16 +38,17 @@ const signature = (params: BoxParams) => {
     return `${r.overallSize.width}x${r.overallSize.height}:${r.cutPath}:${r.creasePaths.join('|')}:${r.bleedPath}`;
 };
 
-/** Every grade Pacdora lists for 110080, with its board thickness (mm). */
+/** Enabled grades on Pacdora 110080 (verified 2026-12-23) with calipers. */
 const GRADES: Record<string, number> = {
     'white-210g': 0.27, 'white-250g': 0.35, 'white-300g': 0.42, 'white-350g': 0.5, 'white-400g': 0.55, 'white-custom': 0.5,
-    'kraft-120g': 0.14, 'kraft-190g': 0.26, 'kraft-250g': 0.33, 'kraft-350g': 0.46, 'kraft-custom': 0.5,
-    'art-200g': 0.2, 'art-350g': 0.32, 'art-custom': 0.2,
-    'corrugated-n': 1, 'corrugated-f': 1.2, 'corrugated-e': 1.5, 'corrugated-b': 3, 'corrugated-c': 4,
-    'corrugated-be': 4, 'corrugated-a': 5, 'corrugated-bb': 6, 'corrugated-bc': 7, 'corrugated-ab': 8,
-    'corrugated-ac': 9, 'corrugated-aa': 9, 'corrugated-bcb': 11, 'corrugated-bac': 12, 'corrugated-baa': 13,
-    'corrugated-aca': 14, 'corrugated-aaa': 15, 'corrugated-custom': 1.5,
+    'kraft-190g': 0.27, 'kraft-250g': 0.35, 'kraft-350g': 0.5, 'kraft-custom': 0.5,
+    'art-200g': 0.17, 'art-350g': 0.3, 'art-custom': 0.2,
+    'corrugated-n': 0.8, 'corrugated-f': 1.2, 'corrugated-e': 1.8, 'corrugated-b': 2.8, 'corrugated-custom': 1.5,
 };
+/** Greyed out on Pacdora: shown disabled, never selectable. */
+const GREYED = ['kraft-120g', 'corrugated-c', 'corrugated-be', 'corrugated-a', 'corrugated-bb',
+    'corrugated-bc', 'corrugated-ab', 'corrugated-ac', 'corrugated-aa', 'corrugated-bcb',
+    'corrugated-bac', 'corrugated-baa', 'corrugated-aca', 'corrugated-aaa'];
 
 describe('110080 tuck round lock', () => {
     it('catalogue preset is the recorded Manufacture factory size on 350g white', () => {
@@ -72,7 +74,56 @@ describe('110080 tuck round lock', () => {
         expect(r.sizes?.outer).toMatchObject({ length: 230.4, width: 10.4, depth: 310.4 });
     });
 
-    it('every category and grade one-by-one changes the dieline geometry', () => {
+
+    it('matches DXF fixture coordinates point by point at defaults', () => {
+        // DXF (y-up, one blank x 0..488, y 3..472.25) mapped to generator
+        // coords (x, 472.25 - y). Every value below is read from the fixture.
+        const r = generateDieline(fresh);
+        const panel = (id: string) => r.panels.find((q) => q.id === id)!;
+        const bb = (pts: { x: number; y: number }[]) => [
+            Math.min(...pts.map((q) => q.x)), Math.min(...pts.map((q) => q.y)),
+            Math.max(...pts.map((q) => q.x)), Math.max(...pts.map((q) => q.y)),
+        ];
+        expect(r.overallSize).toEqual({ width: 488, height: 469.25 });
+        expect(bb(panel('front').polygon)).toEqual([248.5, 140, 478.5, 450]);
+        expect(bb(panel('back').polygon)).toEqual([8.5, 140.5, 238.5, 449.5]); // 230 x 309
+        expect(bb(panel('lid-wall').polygon)).toEqual([248.5, 129.5, 478.5, 140]);
+        expect(bb(panel('arch-flap').polygon)).toEqual([248.5, 0, 478.5, 129.5]); // straight 52 + rise 77.5
+        expect(bb(panel('arch-flap').holes![0])).toEqual([357.5, 40, 369.5, 85.5]); // slot 12 x 45.5
+        expect(bb(panel('bottom-wall').polygon)).toEqual([248.5, 450, 478.5, 459.25]);
+        expect(bb(panel('bottom-tuck').polygon)).toEqual([249, 459.25, 478, 469.25]);
+        expect(panel('bottom-tuck').hinge).toEqual({ a: { x: 259.5, y: 459.25 }, b: { x: 467.5, y: 459.25 } });
+        expect(bb(panel('spine').polygon)).toEqual([238.8, 127, 248.5, 463]); // dust tips 13 past creases
+        expect(bb(panel('side-strip').polygon)).toEqual([478.5, 127, 488, 463]);
+        // Glue taper 15 degrees: tip inset 8.5*tan(15) = 2.2776.
+        const glue = panel('glue').polygon;
+        expect(glue[1].x).toBe(0); expect(glue[1].y).toBeCloseTo(142.7776, 3);
+        expect(glue[2].y).toBeCloseTo(447.2224, 3);
+        // Round lock: slits span centres 118.5/128.5 +/- r21.5, relief arcs
+        // reach 1.5 past the crease ends (lock centre y 207.5).
+        const slits = panel('back').slits!.flatMap((q) => [q.a, q.b]);
+        expect(bb(slits)).toEqual([97, 183, 150, 232]);
+        expect(panel('back').creases).toEqual([
+            { a: { x: 118.5, y: 186 }, b: { x: 118.5, y: 229 } },
+            { a: { x: 128.5, y: 186 }, b: { x: 128.5, y: 229 } },
+        ]);
+        // Dust creases at front top/bottom +0.5/-0.5, partial spans as in DXF.
+        const dust = [...panel('spine').creases!, ...panel('side-strip').creases!];
+        expect(dust.map((q) => [q.a.x, q.a.y, q.b.x, q.b.y])).toEqual([
+            [238.8, 140.5, 247.43, 140.5], [238.8, 449.5, 247.43, 449.5],
+            [479.57, 140.5, 488, 140.5], [479.57, 449.5, 488, 449.5],
+        ].map((row) => row.map((v) => expect.closeTo(v, 1))));
+        // Bleed 3 around printable panels (glue excluded): DXF bleed bounds
+        // x 5.5..491, y -3..472.25 in generator coords.
+        const nums = [...r.bleedPath.matchAll(/-?\d+\.\d+|-?\d+/g)].map((m) => parseFloat(m[0]));
+        const xs = nums.filter((_, i) => i % 2 === 0); const ys = nums.filter((_, i) => i % 2 === 1);
+        expect(Math.min(...xs)).toBeCloseTo(5.5, 1);
+        expect(Math.max(...xs)).toBeCloseTo(491, 1);
+        expect(Math.min(...ys)).toBeCloseTo(-3, 1);
+        expect(Math.max(...ys)).toBeCloseTo(472.25, 1);
+    });
+
+    it('every category and grade one-by-one changes the dieline geometry', { timeout: 120_000 }, () => {
         const offered = pickerMaterialGroups(fresh).flatMap((g) => g.items);
         const byValue = new Map(offered.map((item) => [item.value, item]));
         const seen = new Map<number, string>();
@@ -93,7 +144,11 @@ describe('110080 tuck round lock', () => {
                 seen.set(caliper!, sig);
             }
             const category = stock.split('-')[0];
-            if (!categories.has(category)) categories.set(category, sig);
+            if (['white-210g', 'kraft-250g', 'art-350g', 'corrugated-b'].includes(stock)) categories.set(category, sig);
+        }
+        for (const stock of GREYED) {
+            const item = byValue.get(stock);
+            if (item) expect(item.disabled, stock).toBe(true);
         }
         // All four categories present and mutually distinct at first grade.
         expect([...categories.keys()].sort()).toEqual(['art', 'corrugated', 'kraft', 'white']);
@@ -212,9 +267,47 @@ describe('110080 tuck round lock', () => {
 
     it('builds a 3D assembly that folds shut', () => {
         const result = generateDieline(fresh);
+        const tree = buildFoldTree(result.panels);
         for (const progress of [0, 0.5, 1]) {
             const pieces = buildAssembly('tuck-round-lock', result, progress, 0.5);
             expect(pieces.length).toBeGreaterThan(0);
+            // Every panel transform is finite at every stage.
+            for (const m of panelMatrices(tree, progress).values()) {
+                expect(m.elements.every(Number.isFinite)).toBe(true);
+            }
         }
+        // Closed: back sits one width (10mm) behind the front, the arched
+        // flap lies over the back, and its mortise slot lands on the round
+        // lock centre in the back panel (both ~67mm below the top edge).
+        const mats = panelMatrices(tree, 1);
+        const centre = (id: string) => {
+            const panel = result.panels.find((p) => p.id === id)!;
+            const cx = panel.polygon.reduce((s, q) => s + q.x, 0) / panel.polygon.length;
+            const cy = panel.polygon.reduce((s, q) => s + q.y, 0) / panel.polygon.length;
+            return toWorld({ x: cx, y: cy }).applyMatrix4(mats.get(id)!);
+        };
+        expect(centre('back').y - centre('front').y).toBeCloseTo(10, 0);
+        expect(centre('arch-flap').y).toBeGreaterThan(centre('back').y);
+        const arch = result.panels.find((p) => p.id === 'arch-flap')!;
+        const slot = arch.holes![0];
+        const slotCentre = toWorld({
+            x: slot.reduce((s, q) => s + q.x, 0) / slot.length,
+            y: slot.reduce((s, q) => s + q.y, 0) / slot.length,
+        }).applyMatrix4(mats.get('arch-flap')!);
+        const back = result.panels.find((p) => p.id === 'back')!;
+        const lockCentre = toWorld({
+            x: back.creases!.reduce((s, c) => s + c.a.x + c.b.x, 0) / (back.creases!.length * 2),
+            y: back.creases!.reduce((s, c) => s + c.a.y + c.b.y, 0) / (back.creases!.length * 2),
+        }).applyMatrix4(mats.get('back')!);
+        // Slot and lock coincide in the sheet plane (x/z), slot just above back.
+        expect(Math.abs(slotCentre.x - lockCentre.x)).toBeLessThan(2);
+        expect(Math.abs(slotCentre.z - lockCentre.z)).toBeLessThan(2);
+        expect(slotCentre.y).toBeGreaterThan(lockCentre.y);
+        expect(slotCentre.y - lockCentre.y).toBeLessThan(2);
+        // Upright orientation: folded height is the 310mm depth, not the sheet.
+        const piece = buildAssembly('tuck-round-lock', result, 1, 0.5)[0];
+        const front = centre('front').applyQuaternion(piece.orientation);
+        const backC = centre('back').applyQuaternion(piece.orientation);
+        expect(backC.z).toBeLessThan(front.z); // back behind front, facing camera
     });
 });

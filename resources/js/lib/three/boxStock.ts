@@ -64,9 +64,9 @@ const STOCK: Partial<Record<BoxStyle, Stock>> = {
     'cake-bag': { flutes: TO_F }, // 18022001
     'cake-gable': { flutes: TO_A }, // 11229001
     'gift-sleeve': { flutes: TO_BE }, // 128022
-    // 110080: white 210-400 + Custom, kraft 120-350 + Custom, art and every
-    // corrugated flute to AAA listed (only white 300/350/400 verified).
-    'tuck-round-lock': { allKraft: true, flutes: [...TO_A, ...DOUBLE_WALL, 'ac', 'aa', 'bcb', 'bac', 'baa', 'aca', 'aaa'] },
+    // 110080 verified 2026-12-23: corrugated N/F/E/B + Custom enabled,
+    // C..AAA greyed; kraft 120g greyed (see boxStock special case).
+    'tuck-round-lock': { allKraft: true, flutes: TO_B },
 
     // Paper
     envelope: { white: 250, lightKraft: true, flutes: [] }, // 245031
@@ -189,6 +189,9 @@ export function boxStock(params: StockParams, slug: string): 'on' | 'greyed' | '
     if (slug === 'kraft-120g' && params.style === 'double-snap-lock' && params.measuredPaperPreset
         && params.construction === 'folding' && params.unit === 'mm' && !params.options && !params.flapSizes
         && params.length === 306 && params.width === 201 && params.depth === 61) return 'greyed';
+    // 110080: kraft 120g and every flute past B are shown greyed on Pacdora.
+    if (params.style === 'tuck-round-lock'
+        && (slug === 'kraft-120g' || /^corrugated-(c|be|a|bb|bc|ab|ac|aa|bcb|bac|baa|aca|aaa)$/.test(slug))) return 'greyed';
     const stock = stockOf(params);
     if (!stock) return null;
     if (NOT_THERE.includes(slug)) return 'none';
@@ -253,7 +256,7 @@ export const CUSTOM_FLUTE_MIN = 0.8;
 export function boxMaxThickness(params: Pick<BoxParams, 'style' | 'options'>): number | null {
     if (params.style === 'octagon-flip-top') return measuredOctagonStock(params) ? 3 : 1.5;
     if (measuredTuckStock(params)) return 15;
-    if (params.style === 'tuck-round-lock') return 15; // 110080 lists up to AAA-flute
+    if (params.style === 'tuck-round-lock') return 3; // 110080 enables flutes to B only
     if (measuredCartonStock(params)) return 10;
     const flutes = stockOf(params)?.flutes ?? [];
     const top = FLUTE_ORDER.filter((f) => flutes.includes(f)).pop();
