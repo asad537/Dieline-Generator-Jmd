@@ -897,6 +897,27 @@ const hexLidBase: FlapSpec = {
     },
 };
 
+/* ---------------------------------------------------------------------- flower lid box (163020) */
+
+const flowerLidBase: FlapSpec = {
+    groups: () => [
+        { key: 'petalDepth', label: 'Flower petal depth', size: 'petalDepth', more: [{ key: 'petalRadius', label: 'Petal lobe radius' }] },
+        only('cornerFlap', 'Base corner flaps'),
+        only('partGap', 'Space between lid & base'),
+        BLEED,
+    ],
+    solve(params, take) {
+        const { L, W, D } = dims(params);
+        // DXF at defaults: petal reaches the full depth, lobes are quarter-width semicircles,
+        // base corner flaps are 42 mm deep on the 100.6 mm cube.
+        take('petalDepth', D, Math.max(10, D * 0.4), D * 1.5);
+        take('petalRadius', Math.min(L, W) / 4, 2, Math.min(L, W) / 4);
+        take('cornerFlap', Math.min(42, D * 0.42), 5, Math.max(10, D * 0.8));
+        take('partGap', 20, 10, 100);
+        take('bleed', 3, 0, 10);
+    },
+};
+
 /* ---------------------------------------------------------------------- board game box with lid */
 
 const rollLidBase: FlapSpec = {
@@ -1573,6 +1594,8 @@ export function flapSpec(params: Pick<BoxParams, 'style' | 'options'>): FlapSpec
             return hexLidBase;
         case 'roll-lid-base':
             return rollLidBase;
+        case 'flower-lid-base':
+            return flowerLidBase;
         case 'lock-lid-base':
             return lockLidBase;
         case 'flip-top-easy':

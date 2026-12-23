@@ -32,6 +32,7 @@ const TRAYS: BoxStyle[] = [
     'hex-lid-base', // the same
     'roll-lid-base', // the same
     'lock-lid-base', // the same
+    'flower-lid-base', // 163020: paperboard only, corrugated disabled on Pacdora
     'flip-top-easy', // the same
     'cake-bag', // the same
     'cake-gable', // the same

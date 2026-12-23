@@ -61,6 +61,7 @@ const presets: Record<string, Preset> = {
     'hanging-window-box': { id: 100025, style: 'reverse-tuck', options: { window: true, hangTab: true }, size: [80, 70, 110], material: 'white-350g', thickness: .5 },
     'perfume-box-with-lid': { id: 16001002, style: 'lid-base', options: { perfumeLid: true }, size: [240, 200, 60], material: 'corrugated-e', thickness: 1.5 },
     'lid-base-box': { id: 161015, style: 'lid-base', size: [100, 100, 30], material: 'white-350g', thickness: .5 },
+    'boxes-with-lid-flower-types': { id: 163020, style: 'flower-lid-base', size: [100.6, 100.6, 100.6], material: 'white-350g', thickness: .5 },
     'popcorn-box': { id: 112910, style: 'popcorn', size: [64, 64, 106], material: 'white-350g', thickness: .5 },
     'barbie-gift-box': { id: 102630, style: 'barbie-gift', size: [120, 60, 180], material: 'white-350g', thickness: .5 },
     // Keep the local ampoule dimensions separate from the public 45 × 45 × 60 demo.
@@ -374,8 +375,8 @@ export function catalogueMeasurement(params: BoxParams, slug: string) {
         || Object.entries(expected).some(([k,v]) => v !== options[k as keyof typeof options])) return;
     const [length, width, depth] = preset.size;
     const next: BoxParams = { ...params, length, width, depth, thickness: preset.thickness };
-    if ([220012, 102622, 245031, 246060, 151070, 100025, 112047, 112910, 102630, 10201104, 156221, 161015, 156216, 121082, 110900, 110890, 111070, 111080, 110810, 152020, 152210].includes(preset.id)) next.flapSizes = { standard: true };
-    if ([156216, 156221, 245031, 246060, 102630, 10201104, 112910, 112047, 100025, 100242, 152210, 152020].includes(preset.id)) next.measuredPaperPreset = true;
+    if ([220012, 102622, 245031, 246060, 151070, 100025, 112047, 112910, 102630, 10201104, 156221, 161015, 156216, 121082, 110900, 110890, 111070, 111080, 110810, 152020, 152210, 163020].includes(preset.id)) next.flapSizes = { standard: true };
+    if ([156216, 156221, 245031, 246060, 102630, 10201104, 112910, 112047, 100025, 100242, 152210, 152020, 163020].includes(preset.id)) next.measuredPaperPreset = true;
     if (preset.id === 16001002) {
         if (params.construction !== 'folding' || params.length !== length || params.width !== width || params.depth !== depth || params.thickness !== preset.thickness) return;
         next.measuredPaperPreset = true;
@@ -421,6 +422,7 @@ export function isManufactureTemplate(params: BoxParams, material?: string) {
     if (measuredInsert(params, material) || isTuck310190(params, material)
         || isCovered310270(params, material) || isSupport310140(params, material)) return true;
     if (isLockLid160024(params, material)) return true;
+    if (params.style === 'flower-lid-base' && params.measuredPaperPreset) return true;
     if (isGiftSleeve128022(params, material)) return true;
     if (isFourCorner120100(params, material)) return true;
     if (folder151011Stock(params, material)) return true;
@@ -465,6 +467,11 @@ export function isManufactureTemplate(params: BoxParams, material?: string) {
 // Correct a new selection only. Leave existing custom calipers and the
 // admin's material library intact. See docs/pacdora-thickness-limits.md.
 export function catalogueCaliper(p: BoxParams, slug: string, library?: number | null) {
+    // 163020 custom stocks start at the default grade of their category (browser-observed).
+    if (p.style === 'flower-lid-base' && p.measuredPaperPreset) {
+        if (slug === 'white-custom' || slug === 'kraft-custom') return .5;
+        if (slug === 'art-custom') return .2;
+    }
     // 189020 starts a new custom corrugated selection at 1.5 mm even from paper.
     if (p.style === 'fish-hang' && p.fishHangStock && slug === 'corrugated-custom') return 1.5;
     if (p.style === 'five-panel-folder') {
@@ -534,6 +541,7 @@ export function catalogueCaliper(p: BoxParams, slug: string, library?: number | 
     }
     if (p.measuredPaperPreset && p.unit === 'mm' && p.construction === 'folding' && !p.flapSizes && !p.options
         && ((p.style === 'double-snap-lock' && p.length === 306 && p.width === 201 && p.depth === 61)
+            || (p.style === 'flower-lid-base' && p.length === 100.6 && p.width === 100.6 && p.depth === 100.6)
             || (p.style === 'lock-lid-base' && p.length === 302 && p.width === 302 && p.depth === 251)
             || (p.style === 'roll-lid-base' && p.length === 361 && p.width === 261 && p.depth === 52))) {
         if (slug === 'white-custom' || slug === 'kraft-custom') return .5;
@@ -673,7 +681,7 @@ export function drawingForMaterial(params: BoxParams, stock: string): BoxParams 
     if (params.style === 'roll-lid-base' && params.measuredPaperPreset) return { ...params, measuredEditorStock: stock };
     if (params.style === 'fefco-0409' && params.measuredPaperPreset) return { ...params, measuredEditorStock: stock };
     if (params.measuredPaperPreset && (params.style === 'tray' || params.style === 'self-lock-tray' || params.style === 'inserts-dividers' || isEditorInsert(params))) return { ...params, measuredEditorStock: stock };
-    if (params.measuredPaperPreset && (params.style === 'lock-lid-base' || params.style === 'gift-sleeve' || params.style === 'four-corner-tray'))
+    if (params.measuredPaperPreset && (params.style === 'flower-lid-base' || params.style === 'lock-lid-base' || params.style === 'gift-sleeve' || params.style === 'four-corner-tray'))
         return { ...params, measuredEditorStock: stock };
     if (params.measuredPaperPreset && params.style === 'reverse-tuck' && params.options?.bodyLotion)
         return { ...params, measuredEditorStock: stock };

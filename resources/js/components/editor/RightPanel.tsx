@@ -471,7 +471,7 @@ function FoldControls({ style, rigid }: { style?: BoxParams['style']; rigid: boo
             return;
         }
         // A paper tube, a cake bag, a tuck top display, a cube box and a double-walled box with lid are put together one step after another: give each its time.
-        const fullDurationMs = style === 'hex-lid-base' || style === 'roll-lid-base' || style === 'lock-lid-base' || style === 'flip-top-easy' || style === 'tuck-top-display' || style === 'cube' || style === 'square-mailer' || style === 'flip-top-insert' || style === 'gift-sleeve' || style === 'cake-gable' ? 8000 : style === 'rigid-tube' || style === 'cake-bag' ? 6000 : rigid ? 1600 : 3400;
+        const fullDurationMs = style === 'hex-lid-base' || style === 'roll-lid-base' || style === 'lock-lid-base' || style === 'flower-lid-base' || style === 'flip-top-easy' || style === 'tuck-top-display' || style === 'cube' || style === 'square-mailer' || style === 'flip-top-insert' || style === 'gift-sleeve' || style === 'cake-gable' ? 8000 : style === 'rigid-tube' || style === 'cake-bag' ? 6000 : rigid ? 1600 : 3400;
         const durationMs = Math.max(280, fullDurationMs * dist);
         const startedAt = performance.now();
         setAnimatingTo(target);

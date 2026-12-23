@@ -31,7 +31,7 @@ const preciseSheetRoutes = new Set([
     'luxury-box-with-lid',
     'flip-top-box',
     'pillow-box',
-    'custom-dimensions-flip-top-flip-covers',
+    'custom-dimensions-flip-top-flip-covers', 'boxes-with-lid-flower-types',
 ]);
 
 /** Formats an already generated sheet in mm; never changes manufacturing inputs. */

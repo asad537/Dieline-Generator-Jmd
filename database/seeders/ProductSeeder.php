@@ -369,6 +369,15 @@ class ProductSeeder extends Seeder
                 'default_params' => ['style' => 'lock-lid-base', 'length' => 302, 'width' => 302, 'depth' => 251, 'thickness' => 1.5, 'unit' => 'mm', 'construction' => 'folding'],
             ],
             [
+                'name' => 'Boxes with Lid (Flower Types)',
+                'slug' => 'boxes-with-lid-flower-types',
+                'style' => 'flower-lid-base',
+                'construction' => 'folding',
+                // Scalloped flower-petal lid over a double-wall base tray, Manufacture size
+                // (Pacdora 163020: 3.9606 in cube, 350g white; corrugated disabled there).
+                'default_params' => ['style' => 'flower-lid-base', 'length' => 100.6, 'width' => 100.6, 'depth' => 100.6, 'thickness' => 0.5, 'unit' => 'mm', 'construction' => 'folding'],
+            ],
+            [
                 'name' => 'Easy Flip Top Box',
                 'slug' => 'easy-flip-top-box',
                 'style' => 'flip-top-easy',

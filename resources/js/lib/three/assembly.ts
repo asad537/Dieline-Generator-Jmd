@@ -135,6 +135,10 @@ export function buildAssembly(style: BoxStyle | undefined, result: DielineResult
         const [base, lid] = lidOverBaseAssembly(result, p, board, ROLL_LID_STEPS, 2 * board);
         return [{ ...fillLid(base, lid, smoothStep(ROLL_LID_STEPS.close, p)), plainEdges: true }, { ...lid, plainEdges: true }];
     }
+    if (style === 'flower-lid-base' && result.parts.includes('lid') && result.parts.includes('base')) {
+        const [base, lid] = lidOverBaseAssembly(result, p, board, FLOWER_LID_STEPS, 0.05);
+        return [{ ...base, plainEdges: true }, { ...lid, plainEdges: true }];
+    }
     if (style === 'lock-lid-base' && result.parts.includes('lid') && result.parts.includes('base')) {
         const [base, lid] = lidOverBaseAssembly(result, p, board, ROLL_LID_STEPS, 0.05);
         // The fresh 160024 E-flute trays use the ordinary exposed-cut test.
@@ -540,6 +544,7 @@ type LidSteps = { lidFold: Step; stand: Step; baseFold: Step; over: Step; close:
 export const HEX_LID_STEPS: LidSteps = { lidFold: [0, 0.36], stand: [0.36, 0.44], baseFold: [0.44, 0.82], over: [0.82, 0.94], close: [0.94, 1] };
 
 /** Board game box with lid: in Pacdora's 3D (160160) its lid and base fold side by side, then the lid turns over in one go. */
+export const FLOWER_LID_STEPS: LidSteps = { lidFold: [0, 0.55], stand: [0.55, 0.62], baseFold: [0, 0.62], over: [0.62, 0.9], close: [0.9, 1] };
 export const ROLL_LID_STEPS: LidSteps = { lidFold: [0, 0.76], stand: [0.76, 0.76], baseFold: [0, 0.76], over: [0.76, 0.93], close: [0.93, 1] };
 
 const smoothStep = ([a, b]: Step, p: number) => {

@@ -49,6 +49,7 @@ it('supports the original styles, the 15 added ones (styles-extra.test.ts) and t
         'flip-top-easy',
         'flip-top-gift',
         'flip-top-insert',
+        'flower-lid-base',
         'folder',
         'four-corner-tray',
         'full-overlap',

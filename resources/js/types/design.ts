@@ -71,6 +71,7 @@ export type BoxStyle =
     | 'flip-top-insert'
     | 'gift-sleeve'
     | 'lock-lid-base'
+    | 'flower-lid-base'
     | 'flip-top-easy'
     | 'octagon-flip-top'
     | 'hanging-display'
@@ -230,7 +231,7 @@ export type ExtendedCartonFlapKey =
     | 'baseRadius' | 'baseRaise'
     | 'innerGap' | 'innerFoot' | 'innerRadius' | 'outerRadius' | 'tongueRise' | 'tongueShoulder' | 'tongueTip' | 'slotLength' | 'slotHeight' | 'slitLength' | 'secondOffset'
     | 'doorInnerTurnIn' | 'doorOuterTurnIn' | 'doorInnerEar' | 'doorOuterEar' | 'doorConnectionFlap'
-    | 'ampouleSlots';
+    | 'ampouleSlots' | 'petalDepth' | 'petalRadius';
 
 export type FlapKey = FlapKeyBase | ReferenceFlapKey | ExtendedCartonFlapKey;
 

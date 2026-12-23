@@ -93,6 +93,7 @@ const STOCK: Partial<Record<BoxStyle, Stock>> = {
     'hex-lid-base': { allKraft: true, flutes: TO_F }, // 161080
     'roll-lid-base': { flutes: TO_A }, // 160160
     'lock-lid-base': { flutes: TO_A }, // 160024
+    'flower-lid-base': { white: 350, allKraft: true, flutes: [] }, // 163020: no white 400g, corrugated disabled
     'flip-cover-151070': { flutes: TO_A }, // 151070
 
     // Mailers and shipping boxes

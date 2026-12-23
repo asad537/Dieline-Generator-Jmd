@@ -17,6 +17,7 @@ import { generateHexLidBase } from './styles/hex-lid-base';
 import { generateGiftSleeve } from './styles/gift-sleeve';
 import { generateRollLidBase } from './styles/roll-lid-base';
 import { generateLockLidBase } from './styles/lock-lid-base';
+import { generateFlowerLidBase } from './styles/flower-lid-base';
 import { generateFlipTopEasy } from './styles/flip-top-easy';
 import { generateOctagonFlipTop, matchesOctagon158080 } from './styles/octagon-flip-top';
 import { generateHangingDisplay } from './styles/hanging-display';
@@ -139,6 +140,7 @@ const GENERATORS: Partial<Record<BoxStyle, Generator>> = {
     'hex-lid-base': generateHexLidBase,
     'roll-lid-base': generateRollLidBase,
     'lock-lid-base': generateLockLidBase,
+    'flower-lid-base': generateFlowerLidBase,
     'flip-top-easy': generateFlipTopEasy,
     'octagon-flip-top': generateOctagonFlipTop,
     'hanging-display': generateHangingDisplay,
