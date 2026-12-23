@@ -84,6 +84,7 @@ class Product extends Model
         'envelope' => 'Envelope',
         'folder' => 'Presentation Folder',
         'insert' => 'Box Insert',
+        'tree-holiday' => 'Tree-shaped Holiday Box',
     ];
 
     /**

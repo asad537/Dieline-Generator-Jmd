@@ -93,6 +93,7 @@ const STOCK: Partial<Record<BoxStyle, Stock>> = {
     'hex-lid-base': { allKraft: true, flutes: TO_F }, // 161080
     'roll-lid-base': { flutes: TO_A }, // 160160
     'lock-lid-base': { flutes: TO_A }, // 160024
+    'tree-holiday': { allKraft: true, flutes: [...TO_A, ...DOUBLE_WALL, 'ac', 'aa'] }, // 181600: every category/flute listed; only white, kraft 190-350 and N verified selectable
     'flip-cover-151070': { flutes: TO_A }, // 151070
 
     // Mailers and shipping boxes

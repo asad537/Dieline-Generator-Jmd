@@ -87,6 +87,7 @@ export type BoxStyle =
     | 'roll-lid-base'
     | 'envelope'
     | 'folder'
+    | 'tree-holiday'
     | 'insert';
 
 /** How the bottom of a carton closes: tuck flap, 1-2-3 snap lock, or pre-glued auto (crash) lock. */
@@ -230,7 +231,8 @@ export type ExtendedCartonFlapKey =
     | 'baseRadius' | 'baseRaise'
     | 'innerGap' | 'innerFoot' | 'innerRadius' | 'outerRadius' | 'tongueRise' | 'tongueShoulder' | 'tongueTip' | 'slotLength' | 'slotHeight' | 'slitLength' | 'secondOffset'
     | 'doorInnerTurnIn' | 'doorOuterTurnIn' | 'doorInnerEar' | 'doorOuterEar' | 'doorConnectionFlap'
-    | 'ampouleSlots';
+    | 'ampouleSlots'
+    | 'treeL1' | 'treeLidGlueAngle' | 'treeSlopeFlap1' | 'treeSlopeFlap2';
 
 export type FlapKey = FlapKeyBase | ReferenceFlapKey | ExtendedCartonFlapKey;
 

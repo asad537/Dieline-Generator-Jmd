@@ -44,6 +44,7 @@ const TRAYS: BoxStyle[] = [
     'insert-tuck', // the same
     'insert-support', // the same
     'mailer', // a mailer made of paperboard (its construction says folding)
+    'tree-holiday', // 181600: paperboard or flute, as listed on Pacdora
 ];
 const PAPERS: BoxStyle[] = ['shopping-bag', 'envelope'];
 

@@ -1488,6 +1488,26 @@ export function flapSpec(params: Pick<BoxParams, 'style' | 'options'>): FlapSpec
                     take('bleed', 3, 0, 15);
                 },
             };
+        case 'tree-holiday':
+            return {
+                groups: () => [
+                    { key: 'treeL1', size: 'treeL1', label: 'Body height (L1)', code: 'L1', more: [{ key: 'lidDepth', label: 'Lid height' }] },
+                    { key: 'glue', size: 'glue', label: 'Body and lid glue flap', more: [{ key: 'glueAngle', label: 'Side panel glue flap angle' }, { key: 'treeLidGlueAngle', label: 'Lid glue flap angle' }] },
+                    { key: 'treeSlopeFlap1', size: 'treeSlopeFlap1', label: 'First sloping-edge glue flap', more: [{ key: 'treeSlopeFlap2', label: 'Second sloping-edge glue flap' }] },
+                    BLEED,
+                ],
+                solve(params, take) {
+                    const { D } = dims(params);
+                    take('treeL1', D, 5, 300);
+                    take('lidDepth', 30, 5, 300);
+                    take('glue', 15, 3, 60);
+                    take('glueAngle', 15, 0, 45);
+                    take('treeLidGlueAngle', 15, 0, 45);
+                    take('treeSlopeFlap1', 15, 2, 60);
+                    take('treeSlopeFlap2', 15, 2, 60);
+                    take('bleed', 5, 0, 15);
+                },
+            };
         case 'house-gift':
             return {
                 groups: () => [

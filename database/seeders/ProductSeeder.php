@@ -369,6 +369,14 @@ class ProductSeeder extends Seeder
                 'default_params' => ['style' => 'lock-lid-base', 'length' => 302, 'width' => 302, 'depth' => 251, 'thickness' => 1.5, 'unit' => 'mm', 'construction' => 'folding'],
             ],
             [
+                'name' => 'Tree-shaped Holiday Box',
+                'slug' => 'tree-shaped-holiday-box',
+                'style' => 'tree-holiday',
+                'construction' => 'folding',
+                // Two pieces (body and lid), tree panels plus perimeter band, Manufacture (Pacdora 181600: 180 x 200 x 60 mm, 350g white).
+                'default_params' => ['style' => 'tree-holiday', 'length' => 180, 'width' => 200, 'depth' => 60, 'thickness' => 0.5, 'unit' => 'mm', 'construction' => 'folding'],
+            ],
+            [
                 'name' => 'Easy Flip Top Box',
                 'slug' => 'easy-flip-top-box',
                 'style' => 'flip-top-easy',

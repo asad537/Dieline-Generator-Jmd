@@ -80,6 +80,7 @@ const presets: Record<string, Preset> = {
     'easy-flip-top-box': { id: 152210, style: 'flip-top-easy', size: [100.6, 150.6, 101.1], material: 'white-350g', thickness: .5 },
     'lock-flip-top-152020': { id: 152020, style: 'flip-top', options: { lockFlipTop: true }, size: [151.6, 100.6, 60.6], material: 'white-350g', thickness: .5 },
     'straight-tuck': { id: 102600, style: 'straight-tuck', size: [120, 60, 160], material: 'white-350g', thickness: .5 },
+    'tree-shaped-holiday-box': { id: 181600, style: 'tree-holiday', size: [180, 200, 60], material: 'white-350g', thickness: .5 },
 };
 
 export function editorCatalogueMeasurement(params: BoxParams, slug: string) {
@@ -374,8 +375,8 @@ export function catalogueMeasurement(params: BoxParams, slug: string) {
         || Object.entries(expected).some(([k,v]) => v !== options[k as keyof typeof options])) return;
     const [length, width, depth] = preset.size;
     const next: BoxParams = { ...params, length, width, depth, thickness: preset.thickness };
-    if ([220012, 102622, 245031, 246060, 151070, 100025, 112047, 112910, 102630, 10201104, 156221, 161015, 156216, 121082, 110900, 110890, 111070, 111080, 110810, 152020, 152210].includes(preset.id)) next.flapSizes = { standard: true };
-    if ([156216, 156221, 245031, 246060, 102630, 10201104, 112910, 112047, 100025, 100242, 152210, 152020].includes(preset.id)) next.measuredPaperPreset = true;
+    if ([220012, 102622, 245031, 246060, 151070, 100025, 112047, 112910, 102630, 10201104, 156221, 161015, 156216, 121082, 110900, 110890, 111070, 111080, 110810, 152020, 152210, 181600].includes(preset.id)) next.flapSizes = { standard: true };
+    if ([156216, 156221, 245031, 246060, 102630, 10201104, 112910, 112047, 100025, 100242, 152210, 152020, 181600].includes(preset.id)) next.measuredPaperPreset = true;
     if (preset.id === 16001002) {
         if (params.construction !== 'folding' || params.length !== length || params.width !== width || params.depth !== depth || params.thickness !== preset.thickness) return;
         next.measuredPaperPreset = true;
@@ -434,6 +435,7 @@ export function isManufactureTemplate(params: BoxParams, material?: string) {
     if (isCream10201103(params)) return true;
     if (isDivider311050(params)) return true;
     if (params.style === 'house-gift' && params.measuredPaperPreset && params.flapSizes?.standard) return true;
+    if (params.style === 'tree-holiday' && params.measuredPaperPreset && params.flapSizes?.standard) return true;
     if (params.style === 'hex-lid-base' && params.measuredPaperPreset && params.flapSizes?.standard) return true;
     if (params.style === 'octagon-flip-top') {
         return matchesOctagon158080(material ? { ...params, measuredEditorStock: material } : params);
@@ -622,6 +624,13 @@ export function catalogueCaliper(p: BoxParams, slug: string, library?: number | 
         && ['white-custom', 'kraft-custom', 'art-custom'].includes(slug)) return .5;
     // The custom white selector in 16001002 starts at 0.5 mm even from E-flute.
     if (p.style === 'lid-base' && p.options?.perfumeLid && p.measuredPaperPreset && slug === 'white-custom') return .5;
+    // 181600: custom paper starts at 0.5, art custom at 0.2, N-flute is locked at 0.8 mm.
+    if (p.style === 'tree-holiday' && p.measuredPaperPreset && p.flapSizes?.standard) {
+        if (slug === 'white-custom' || slug === 'kraft-custom') return .5;
+        if (slug === 'art-custom') return .2;
+        if (slug === 'corrugated-n') return .8;
+        if (slug === 'corrugated-custom') return 1.5;
+    }
     if (p.style === 'octagon-flip-top') return octagon158080Caliper(p, slug);
     const stock = slug === 'corrugated-n' ? 1 : slug === 'corrugated-f' ? 1.2 : slug === 'corrugated-be' ? 4 : undefined;
     if (stock === undefined) return library;

@@ -62,6 +62,7 @@ import { generateLidBase } from './styles/two-piece';
 import { generateFefco0300 } from './styles/fefco0300';
 import { generateFefco0331 } from './styles/fefco0331';
 import { generatePerfumeLid } from './styles/perfume-lid';
+import { generateTreeHoliday } from './styles/tree-holiday';
 
 export * from './boxKind';
 export * from './flaps';
@@ -152,6 +153,7 @@ const GENERATORS: Partial<Record<BoxStyle, Generator>> = {
     envelope: generateEnvelope,
     folder: generateFolder,
     insert: generateInsert,
+    'tree-holiday': generateTreeHoliday,
 };
 
 // Default product params are reused by the style-card previews and the active editor. Reuse
