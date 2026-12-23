@@ -349,6 +349,26 @@ export function pickBasicDimensions(result: DielineResult, side: BoxSide, params
     const pool = (primary.length ? primary : measured).sort((a, b) => b.area - a.area);
 
     const byId = new Map(measured.map((m) => [m.panel.id, m]));
+    // Flower lid (163020): Pacdora marks the manufacture size with blue arrows inside the lid top
+    // and inside the base floor. The floor itself is cut 5 mm larger, so its arrows span the
+    // asked-for size centred in the panel rather than the panel's own 105.6 mm at defaults.
+    if (params?.style === 'flower-lid-base') {
+        const lid = byId.get('lid-top'), base = byId.get('base');
+        if (lid && base) {
+            const [length, width] = [toMm(params.length, params.unit), toMm(params.width, params.unit)];
+            const common = { color: '#008cff', placement: 'inside' as const, fontSizeMm: Math.min(lid.width, lid.height) * 0.1 };
+            const across = (m: PanelBox, span: number, at: number): DimensionSpec => {
+                const x1 = m.minX + (m.width - span) / 2, y = m.minY + m.height * at;
+                return { ...common, orientation: 'horizontal', x1, x2: x1 + span, y1: y, y2: y, valueMm: span };
+            };
+            const down = (m: PanelBox, span: number, at: number): DimensionSpec => {
+                const y1 = m.minY + (m.height - span) / 2, x = m.minX + m.width * at;
+                return { ...common, orientation: 'vertical', x1: x, x2: x, y1, y2: y1 + span, valueMm: span };
+            };
+            const lidX = side === 'inside' ? 0.25 : 0.75, baseX = side === 'inside' ? 0.75 : 0.25;
+            return [across(lid, length, 0.75), down(lid, width, lidX), across(base, length, 0.25), down(base, width, baseX)];
+        }
+    }
     if (params?.style === 'four-corner-tray' && params.measuredPaperPreset && params.unit === 'mm'
         && params.length === 305 && params.width === 202 && params.depth === 61 && result.dxfBleed) {
         const base = byId.get('base');

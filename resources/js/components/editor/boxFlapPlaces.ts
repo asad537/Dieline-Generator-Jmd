@@ -1004,6 +1004,26 @@ function stylePlaces(result: DielineResult, params: BoxParams, font: number, hal
                 bleed: () => bleedPlace(foot.maxX, 1, mm.bleed, foot.midY, half('bleed'), font),
             };
         }
+        case 'flower-lid-base': {
+            // Lid left, base right (163020): petal sizes on the lid, corner flap and gap on the base.
+            const [top, backPetal, frontPetal, cornerFlap, base] = ['lid-top', 'lid-petal-back', 'lid-petal-front', 'base-corner-front-left', 'base'].map(part);
+            const lidRight = part('lid-petal-right');
+            const baseLeft = Math.min(...result.panels.filter((q) => q.part === 'base').map((q) => bounds([q.polygon]).minX));
+            // The lobe radius the generator actually cuts (clamped to the petal span and depth).
+            const r = Math.max(1, Math.min(mm.petalRadius, top.width / 4, mm.petalDepth * 0.6));
+            const lobeCentre = p(top.minX + top.width * 0.75, backPetal.maxY - (mm.petalDepth - r));
+            const cornerX = cornerFlap.maxX - font * 0.8;
+            return {
+                petalDepth: () => down('petalDepth', top.midX, frontPetal.minY, frontPetal.maxY),
+                petalRadius: () => across(lobeCentre.x, lobeCentre.x + r, lobeCentre.y),
+                cornerFlap: () => ({
+                    at: p(cornerX - half('cornerFlap') - font * 0.6, base.maxY + mm.cornerFlap / 2),
+                    line: { a: p(cornerX, base.maxY), b: p(cornerX, base.maxY + mm.cornerFlap) },
+                }),
+                partGap: () => across(lidRight.maxX, baseLeft, top.midY),
+                bleed: () => bleedPlace(part('base-tip-front').maxX, 1, mm.bleed, part('base-tip-front').midY, half('bleed'), font),
+            };
+        }
         case 'popcorn': {
             const [front, side, back, flap] = ['front', 'side-right', 'back', 'bottom-front'].map(part);
             const glueFlap = panels.get('glue')!.polygon;

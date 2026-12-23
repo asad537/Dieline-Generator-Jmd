@@ -701,12 +701,14 @@ export function flapFields(params: BoxParams): Record<FlapKey, { value: number; 
         fieldKeys.filter((key) => limits[key]).map((key) => {
             if ((params.style === 'flip-cover-151070' && isCount(key)) || key === 'ampouleSlots') return [key, { ...limits[key], value: flaps[key], unit: '' }];
             const min = inwards(key, limits[key].min, Math.ceil);
+            const max = Math.max(min, inwards(key, limits[key].max, Math.floor));
             return [
                 key,
                 {
-                    value: measuredSlot && key === 'slot' ? flaps.slot : showFlap(key, flaps[key], params.unit),
+                    // Display rounding must not push the shown value outside its shown limits.
+                    value: measuredSlot && key === 'slot' ? flaps.slot : clamp(showFlap(key, flaps[key], params.unit), min, max),
                     min,
-                    max: Math.max(min, inwards(key, limits[key].max, Math.floor)),
+                    max,
                     unit: isAngle(key) ? '°' : params.unit,
                 },
             ];

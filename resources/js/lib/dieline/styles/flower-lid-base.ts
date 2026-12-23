@@ -18,19 +18,28 @@ import { dims, hinge } from './parts';
  *   the walls.
  *
  * Thickness (per-template, measured): at the 100.6 mm cube factory size in Manufacture mode the
- * design area shrinks 2 mm per mm of board on both axes (818.8 x 497.0 at t=0.5, 819.48 x 497.68
- * at t=0.16 (kraft calipers re-verified 2026-12-23; design-area sweep at the new calipers pending), 818.96 x 497.16 at t=0.42). That shrink is taken on the base outer flaps, (t-0.5) a
+ * design area shrinks 2 mm per mm of board on both axes (818.8 x 497.0 at t=0.5, 819.52 x 497.72
+ * at t=0.14 kraft-120g; full per-grade sweep 2026-12-23 in FLOWER_LID_CALIBRATION below, kraft
+ * calipers are the generic .14/.26/.33/.46). That shrink is taken on the base outer flaps, (t-0.5) a
  * side, so every grade changes the cut geometry. Corrugated board is greyed out for this template on
  * Pacdora (max board 0.5 mm) and white-400g is greyed; the picker mirrors that.
  */
 export const FLOWER_LID_CALIBRATION = {
     /** Exact design areas (mm) at 100.6^3 Manufacture, browser-observed 2026-12-23. */
     designArea: [
-        { stock: 'kraft-120g', t: 0.16, width: 819.48, height: 497.68 },
-        { stock: 'kraft-190g', t: 0.25, width: 819.3, height: 497.5 },
-        { stock: 'kraft-250g', t: 0.37, width: 819.06, height: 497.26 },
+        { stock: 'white-210g', t: 0.27, width: 819.26, height: 497.46 },
+        { stock: 'white-250g', t: 0.35, width: 819.1, height: 497.3 },
         { stock: 'white-300g', t: 0.42, width: 818.96, height: 497.16 },
         { stock: 'white-350g', t: 0.5, width: 818.8, height: 497.0 },
+        { stock: 'white-custom', t: 0.5, width: 818.8, height: 497.0 },
+        { stock: 'kraft-120g', t: 0.14, width: 819.52, height: 497.72 },
+        { stock: 'kraft-190g', t: 0.26, width: 819.28, height: 497.48 },
+        { stock: 'kraft-250g', t: 0.33, width: 819.14, height: 497.34 },
+        { stock: 'kraft-350g', t: 0.46, width: 818.88, height: 497.08 },
+        { stock: 'kraft-custom', t: 0.5, width: 818.8, height: 497.0 },
+        { stock: 'art-200g', t: 0.2, width: 819.4, height: 497.6 },
+        { stock: 'art-350g', t: 0.32, width: 819.16, height: 497.36 },
+        { stock: 'art-custom', t: 0.2, width: 819.4, height: 497.6 },
     ],
     /** Design area = base - 2t on both axes at factory size. */
     shrinkPerMm: 2,
@@ -126,7 +135,8 @@ function lidPanels(L: number, W: number, depth: number, radius: number): Panel[]
             hinge: hinge(s.a, s.b),
             parentId: 'lid-top',
             foldAngle: 90,
-            // Petals close in sequence so neighbours overlap instead of colliding.
+            // Petals fold down the four sides in sequence (Pacdora closed 3D: plain top, no
+            // interlock on top), so neighbours overlap at the corners instead of colliding.
             foldStage: [STAGES.petal[0] + i * 0.08, Math.min(1, STAGES.petal[1] - (3 - i) * 0.02)],
             stackLayer: i,
             side: 'outside',

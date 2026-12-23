@@ -487,6 +487,12 @@ export function thicknessRange(params: BoxParams | null, material: string): Thic
         if (material === 'white-custom' || material === 'kraft-custom') return { min: .1, max: .8, fixed: false };
         if (material === 'art-custom') return { min: .1, max: .5, fixed: false };
     }
+    if (params?.style === 'flower-lid-base' && params.measuredPaperPreset) {
+        // Pacdora 163020 (design-area sweep 2026-12-23): every custom stock ranges 0.1-0.5 mm
+        // (white/kraft custom start .5, art custom starts .2); 0.5 is the box's thickest board,
+        // so fixed grades stay editable only inside the same 0.1-0.5 window, not locked.
+        if (/^(white|kraft|art)-/.test(material)) return { min: .1, max: .5, fixed: false };
+    }
     if (params?.style === 'octagon-flip-top') {
         const t = octagon158080Caliper(params, material);
         if (t !== undefined) return { min: t, max: t, fixed: true };

@@ -136,13 +136,39 @@ export function buildAssembly(style: BoxStyle | undefined, result: DielineResult
         return [{ ...fillLid(base, lid, smoothStep(ROLL_LID_STEPS.close, p)), plainEdges: true }, { ...lid, plainEdges: true }];
     }
     if (style === 'flower-lid-base' && result.parts.includes('lid') && result.parts.includes('base')) {
-        // The petal skirt is deeper than the base wall (100.6 vs 90.6 at defaults): closed, the
-        // lid top stands that difference over the rim and the petal tips reach the ground.
+        // Pacdora's closed 3D (verified 2026-12-23): no petal interlock on top. The lid top is a
+        // plain square and the four flower extensions fold DOWN the four sides for the full
+        // height as a deep wrap over the base, corner fans pleating round the vertical corners,
+        // scalloped free edge toward the bottom, base tray hidden inside. The petal skirt is
+        // deeper than the base wall (100.6 vs 90.6 at defaults), so the lid top stands that
+        // difference over the rim and the petal tips reach the ground.
         const lidH = foldedBounds(cachedPart(result, 'lid').panels, 1).getSize(new Vector3()).y;
         const baseH = foldedBounds(cachedPart(result, 'base').panels, 1).getSize(new Vector3()).y;
         const [base, lid] = lidOverBaseAssembly(result, p, board, FLOWER_LID_STEPS, Math.max(0.05, lidH - baseH - 0.05));
         const lift = p > 0.3 && p < FLOWER_LID_STEPS.baseFold[1] ? 15 * Math.sin(Math.PI * (p - 0.3) / (FLOWER_LID_STEPS.baseFold[1] - 0.3)) : 0;
-        return [{ ...base, plainEdges: true, position: [base.position[0], base.position[1] + lift, base.position[2]] }, { ...lid, plainEdges: true }];
+        // The base tray's floor (105.6 at defaults) is wider than the lid top (100.6), so at
+        // true size the folded petals would sink inside the base walls and disappear. As with
+        // fillLid, ease the (hidden) base in to fit inside the petal wrap as the lid closes,
+        // keeping its centre, so the petals stay outside it like Pacdora's render.
+        const top = lid.result.panels.find((panel) => panel.id === 'lid-top');
+        const baseBox = foldedBounds(base.result.panels, 1);
+        const baseSize = baseBox.getSize(new Vector3());
+        const baseCentre = baseBox.getCenter(new Vector3());
+        const topSize = top ? bounds([top.polygon]) : { width: baseSize.x, height: baseSize.z };
+        const closed = smoothStep(FLOWER_LID_STEPS.close, p);
+        const fit = (inside: number, own: number) => 1 + (Math.min(1, (inside - 2 * board) / own) - 1) * closed;
+        const sx = fit(topSize.width, baseSize.x);
+        const sz = fit(topSize.height, baseSize.z);
+        const tucked: AssemblyPiece = {
+            ...base,
+            scale: [sx, 1, sz],
+            position: [
+                base.position[0] + baseCentre.x * (1 - sx),
+                base.position[1] + lift,
+                base.position[2] + baseCentre.z * (1 - sz),
+            ],
+        };
+        return [{ ...tucked, plainEdges: true }, { ...lid, plainEdges: true }];
     }
     if (style === 'lock-lid-base' && result.parts.includes('lid') && result.parts.includes('base')) {
         const [base, lid] = lidOverBaseAssembly(result, p, board, ROLL_LID_STEPS, 0.05);

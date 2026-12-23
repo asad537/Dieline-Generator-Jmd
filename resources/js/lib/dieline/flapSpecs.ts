@@ -901,7 +901,8 @@ const hexLidBase: FlapSpec = {
 
 const flowerLidBase: FlapSpec = {
     groups: () => [
-        { key: 'petalDepth', label: 'Flower petal depth', size: 'petalDepth', more: [{ key: 'petalRadius', label: 'Petal lobe radius' }] },
+        only('petalDepth', 'Flower petal depth'),
+        only('petalRadius', 'Petal lobe radius'),
         only('cornerFlap', 'Base corner flaps'),
         only('partGap', 'Space between lid & base'),
         BLEED,

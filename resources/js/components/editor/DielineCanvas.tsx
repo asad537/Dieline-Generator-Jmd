@@ -965,7 +965,7 @@ export default function DielineCanvas({
             ...mark,
             text: source.kind === 'parametric' && /^-?\d+(?:\.\d+)?$/.test(mark.text) && mark.key !== 'trayLongLocks' && mark.key !== 'trayShortLocks'
                 ? `${mark.text} ${source.params.unit}` : mark.text,
-        })), result, !!readMarks, !!flapParams && ['fefco-0217', 'fefco-0300', 'fefco-0331'].includes(flapParams.style));
+        })), result, !!readMarks, !!flapParams && ['fefco-0217', 'fefco-0300', 'fefco-0331', 'flower-lid-base'].includes(flapParams.style));
         flapLabels.current = readMarks ? [] : flaps.boxes;
         flapParts.current = flaps.parts;
         hintFlapMark(flaps.parts, useEditorStore.getState().flapHint);

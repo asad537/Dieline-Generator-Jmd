@@ -30,6 +30,7 @@ const BOXES: [string, BoxParams][] = [
     ['auto bottom', box('auto-bottom', 100, 60, 140, 0.4)],
     ['bakery', box('hinged-lid-tray', 200, 150, 51, 0.5, { window: true })],
     ['hanging window', box('reverse-tuck', 100, 40, 140, 0.4, { hangTab: true, window: true })],
+    ['flower lid 163020', box('flower-lid-base', 100.6, 100.6, 100.6, 0.5)],
 ];
 const inches = (p: BoxParams): BoxParams => {
     const to = (v: number) => Math.round((v / 25.4) * 10000) / 10000;
@@ -79,5 +80,34 @@ describe.each(BOXES)('numbers on the dieline: %s', (_name, mm) => {
             const [out, inside] = (['outside', 'inside'] as const).map((side) => flapMarks(result, mm, side, g.key)[0]);
             expect(inside.at.x).toBeCloseTo(result.overallSize.width - out.at.x, 1);
         }
+    });
+});
+
+describe('flower lid 163020 flap details labels', () => {
+    it('shows petal depth/radius, corner flap, gap and bleed with arrows spanning the set sizes', () => {
+        const p = box('flower-lid-base', 100.6, 100.6, 100.6, 0.5);
+        const marks = flapMarks(generateDieline(p), p, 'outside', null);
+        expect(marks.map((m) => [m.key, m.text])).toEqual([
+            ['petalDepth', '100.6 mm'], ['petalRadius', 'R 25.1 mm'], ['cornerFlap', '41.5 mm'],
+            ['partGap', '20 mm'], ['bleed', '3 mm'],
+        ]);
+        const span = (key: string) => {
+            const m = marks.find((q) => q.key === key)!;
+            return Math.hypot(m.line!.b.x - m.line!.a.x, m.line!.b.y - m.line!.a.y);
+        };
+        expect(span('petalDepth')).toBeCloseTo(100.6, 4);
+        expect(span('petalRadius')).toBeCloseTo(25.15, 4);
+        expect(span('cornerFlap')).toBeCloseTo(41.5, 4);
+        expect(span('partGap')).toBeCloseTo(20, 4);
+        expect(span('bleed')).toBeCloseTo(3, 4);
+        // Changing a flap size in Details moves its label arrow with the geometry.
+        const changed = { ...p, flapSizes: { petalDepth: 80, partGap: 35 } };
+        const moved = flapMarks(generateDieline(changed), changed, 'outside', null);
+        const movedSpan = (key: string) => {
+            const m = moved.find((q) => q.key === key)!;
+            return Math.hypot(m.line!.b.x - m.line!.a.x, m.line!.b.y - m.line!.a.y);
+        };
+        expect(movedSpan('petalDepth')).toBeCloseTo(80, 4);
+        expect(movedSpan('partGap')).toBeCloseTo(35, 4);
     });
 });

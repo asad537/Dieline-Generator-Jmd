@@ -18,6 +18,38 @@ describe('dielineAnnotations', () => {
         const specs = pickBasicDimensions(result, 'outside');
         expect(specs.map((spec) => Math.round(spec.valueMm))).toEqual([220, 100, 70]);
     });
+    it('marks 163020 flower lid and base inside their panels with Pacdora blue 100.6 mm arrows', () => {
+        const params: BoxParams = { style: 'flower-lid-base', length: 100.6, width: 100.6, depth: 100.6, thickness: 0.5, unit: 'mm', construction: 'folding' };
+        const result = generateDieline(params);
+        const panel = (id: string) => result.panels.find((p) => p.id === id)!;
+        const box = (id: string) => {
+            const pts = panel(id).polygon;
+            return { minX: Math.min(...pts.map((p) => p.x)), maxX: Math.max(...pts.map((p) => p.x)), minY: Math.min(...pts.map((p) => p.y)), maxY: Math.max(...pts.map((p) => p.y)) };
+        };
+        for (const side of ['outside', 'inside'] as const) {
+            const specs = pickBasicDimensions(result, side, params);
+            expect(specs).toHaveLength(4);
+            expect(specs.map((s) => [s.orientation, s.valueMm, s.color, s.placement])).toEqual([
+                ['horizontal', 100.6, '#008cff', 'inside'],
+                ['vertical', 100.6, '#008cff', 'inside'],
+                ['horizontal', 100.6, '#008cff', 'inside'],
+                ['vertical', 100.6, '#008cff', 'inside'],
+            ]);
+            // Each arrow lies inside its panel (lid top first, then base floor) and spans 100.6 mm,
+            // even though the base floor itself is cut 105.6 mm square.
+            const panels = [box('lid-top'), box('lid-top'), box('base'), box('base')];
+            specs.forEach((s, i) => {
+                const b = panels[i];
+                const [minX, maxX] = side === 'inside' ? [result.overallSize.width - b.maxX, result.overallSize.width - b.minX] : [b.minX, b.maxX];
+                expect(s.x1).toBeGreaterThanOrEqual(minX - 0.001);
+                expect(s.x2).toBeLessThanOrEqual(maxX + 0.001);
+                expect(s.y1).toBeGreaterThanOrEqual(b.minY - 0.001);
+                expect(s.y2).toBeLessThanOrEqual(b.maxY + 0.001);
+                expect(Math.abs(s.x2 - s.x1) + Math.abs(s.y2 - s.y1)).toBeCloseTo(100.6, 5);
+            });
+        }
+    });
+
     it('formats dimensions cleanly in mm and inches', () => {
         expect(formatDimension(220, 'mm')).toBe('220 mm');
         expect(formatDimension(5.56, 'mm')).toBe('5.56 mm');

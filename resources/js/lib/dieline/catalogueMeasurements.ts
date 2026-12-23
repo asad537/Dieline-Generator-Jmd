@@ -471,9 +471,8 @@ export function catalogueCaliper(p: BoxParams, slug: string, library?: number | 
     if (p.style === 'flower-lid-base' && p.measuredPaperPreset) {
         if (slug === 'white-custom' || slug === 'kraft-custom') return .5;
         if (slug === 'art-custom') return .2;
-        // Pacdora 163020 kraft calipers (greyed sweep 2026-12-23), thicker than the library defaults.
-        const kraft: Record<string, number> = { 'kraft-120g': .16, 'kraft-190g': .25, 'kraft-250g': .37, 'kraft-350g': .5 };
-        if (slug in kraft) return kraft[slug];
+        // Kraft calipers are the generic library ones (120g .14, 190g .26, 250g .33, 350g .46),
+        // confirmed by the 163020 design-area sweep 2026-12-23; no template override.
     }
     // 189020 starts a new custom corrugated selection at 1.5 mm even from paper.
     if (p.style === 'fish-hang' && p.fishHangStock && slug === 'corrugated-custom') return 1.5;

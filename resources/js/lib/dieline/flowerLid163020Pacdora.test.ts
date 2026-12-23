@@ -5,7 +5,7 @@ import { dielineToDxf } from '../export/dxf';
 import { buildPrintPdf } from '../export/pdf';
 import { dielineToSvg } from '../export/svg';
 import { buildAssembly } from '../three/assembly';
-import { foldedBounds } from '../three/foldShape';
+import { foldShape, foldedBounds } from '../three/foldShape';
 import { bounds } from './geometry';
 import { svgPathToPolylines } from './svgPath';
 import { catalogueMeasurement, drawingForMaterial } from './catalogueMeasurements';
@@ -49,8 +49,10 @@ it('163020 design area matches the Pacdora DXF cut bounds at defaults', { timeou
     expect(reference.height).toBeCloseTo(497.0, 1);
     expect(sheet.overallSize.width).toBeCloseTo(reference.width, 1);
     expect(sheet.overallSize.height).toBeCloseTo(reference.height, 1);
-    // Exact browser design areas at the five recorded thicknesses.
-    for (const [t, w, h] of [[0.16, 819.48, 497.68], [0.25, 819.3, 497.5], [0.37, 819.06, 497.26], [0.42, 818.96, 497.16], [0.5, 818.8, 497.0]] as const) {
+    // Exact swept Pacdora design areas at every enabled grade's thickness.
+    for (const [t, w, h] of [[0.27, 819.26, 497.46], [0.35, 819.1, 497.3], [0.42, 818.96, 497.16], [0.5, 818.8, 497.0],
+        [0.14, 819.52, 497.72], [0.26, 819.28, 497.48], [0.33, 819.14, 497.34], [0.46, 818.88, 497.08],
+        [0.2, 819.4, 497.6], [0.32, 819.16, 497.36]] as const) {
         const result = generateDieline({ ...fresh, thickness: t });
         expect(result.overallSize.width).toBeCloseTo(w, 2);
         expect(result.overallSize.height).toBeCloseTo(h, 2);
@@ -176,4 +178,31 @@ it('163020 3D assembly folds petals over the base at open, partial and shut', { 
     expect(lidBox.max.z - lidBox.min.z).toBeLessThan(106);
     expect(lid.position[1] + lidBox.min.y).toBeCloseTo(0.5, 0);
     expect(lid.position[1] + lidBox.max.y).toBeCloseTo(101.1, 0);
+    // Pacdora closed 3D: plain square top, petals folded DOWN the four sides over the base
+    // (no interlock on top), scalloped edge toward the bottom, base hidden inside the wrap.
+    const world = (piece: typeof lid, id: string) => {
+        const panel = piece.result.panels.find((p) => p.id === id)!;
+        const shape = foldShape(piece.result.panels, piece.fold);
+        return panel.polygon.map((pt) => {
+            const v = shape.place(id, pt).point;
+            const s = piece.scale ?? [1, 1, 1];
+            return v.set(v.x * s[0], v.y * s[1], v.z * s[2]).applyQuaternion(piece.orientation)
+                .add({ x: piece.position[0], y: piece.position[1], z: piece.position[2] } as never);
+        });
+    };
+    const topPts = world(lid, 'lid-top');
+    expect(Math.max(...topPts.map((v) => v.y)) - Math.min(...topPts.map((v) => v.y))).toBeLessThan(0.01);
+    expect(topPts[0].y).toBeCloseTo(101.1, 0);
+    const baseHalfX = Math.max(...world(base, 'base').map((v) => Math.abs(v.x)));
+    const baseHalfZ = Math.max(...world(base, 'base').map((v) => Math.abs(v.z)));
+    for (const [id, axis, half] of [['lid-petal-front', 'z', baseHalfZ], ['lid-petal-back', 'z', baseHalfZ], ['lid-petal-right', 'x', baseHalfX], ['lid-petal-left', 'x', baseHalfX]] as const) {
+        const pts = world(lid, id);
+        // Vertical side plane outside the base, spanning nearly the full height.
+        expect(Math.min(...pts.map((v) => Math.abs(v[axis]))), id).toBeGreaterThan(half);
+        expect(Math.max(...pts.map((v) => v.y)), id).toBeCloseTo(101.1, 0);
+        expect(Math.min(...pts.map((v) => v.y)), id).toBeLessThan(2);
+    }
+    // Closed cube: footprint about the 100.6 top (corner pleats bulge a little), height 101.1.
+    expect(lidBox.max.x - lidBox.min.x).toBeLessThan(105);
+    expect(lidBox.max.z - lidBox.min.z).toBeLessThan(105);
 });
