@@ -1505,7 +1505,7 @@ export function flapSpec(params: Pick<BoxParams, 'style' | 'options'>): FlapSpec
                     take('treeLidGlueAngle', 15, 0, 45);
                     take('treeSlopeFlap1', 15, 2, 60);
                     take('treeSlopeFlap2', 15, 2, 60);
-                    take('bleed', 5, 0, 15);
+                    take('bleed', 3, 0, 15); // Details shows 5 mm, but the DXF bleed outline is offset 3 mm from the cut
                 },
             };
         case 'house-gift':

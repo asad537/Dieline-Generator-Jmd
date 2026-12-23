@@ -1,6 +1,6 @@
 import type { BoxParams, DielineResult, Panel, Pt } from '../../../types/design';
 import { resolveFlaps } from '../flaps';
-import { pt, rect, round } from '../geometry';
+import { polygonsToPath, pt, rect, round, union } from '../geometry';
 import { buildDielineResult } from '../result';
 import { dims, hinge } from './parts';
 
@@ -91,8 +91,10 @@ function piecePanels(piece: Piece, o: { glue: number; t: number; x0: number; yTr
         pt(x + B / 2, o.yTreeBase - H),
         pt(x + B, o.yTreeBase),
         pt(x + (B + notchOpen) / 2, o.yTreeBase),
-        pt(x + (B + notchTop) / 2, o.yTreeBase - notchDepth),
-        pt(x + (B - notchTop) / 2, o.yTreeBase - notchDepth),
+        // The trunk protrudes below the tree base line (DXF: body trunk
+        // 30 mm below the 200 mm slope base, lid 31 below its 202 base).
+        pt(x + (B + notchTop) / 2, o.yTreeBase + notchDepth),
+        pt(x + (B - notchTop) / 2, o.yTreeBase + notchDepth),
         pt(x + (B - notchOpen) / 2, o.yTreeBase),
     ];
     // Front and back tree panels, side by side as on the DXF sheet
@@ -105,10 +107,12 @@ function piecePanels(piece: Piece, o: { glue: number; t: number; x0: number; yTr
     const slope = Math.hypot(B / 2, H);
     const leg = (B - notchOpen) / 2;
     const trunkSide = Math.hypot((notchTop - notchOpen) / 2, notchDepth);
-    // DXF crease positions are truncated to 0.01 mm; do the same so the
-    // sheet width is the measured 715.24 mm, not 715.253.
+    // DXF crease positions: slope widths rounded to 0.01 mm, trunk-side
+    // widths truncated, so creases land exactly on the DXF positions and
+    // the sheet width is the measured 715.24 mm.
     const trunc = (w: number) => Math.floor(w * 100) / 100;
-    const widths = [trunc(slope), leg, trunc(trunkSide), notchTop, trunc(trunkSide), leg, trunc(slope)];
+    const round2 = (w: number) => Math.round(w * 100) / 100;
+    const widths = [round2(slope), leg, trunc(trunkSide), notchTop, trunc(trunkSide), leg, round2(slope)];
     const names = ['Slope Left', 'Bottom Left', 'Trunk Left', 'Trunk Top', 'Trunk Right', 'Bottom Right', 'Slope Right'];
     // Band top edge sits below the tree base: DXF gap is 60 mm body / 61 lid
     // (tree base to band top), i.e. the body depth, so the sloping flaps and
@@ -153,7 +157,7 @@ function piecePanels(piece: Piece, o: { glue: number; t: number; x0: number; yTr
     // 60 mm body band and 4.02 on the 30 mm lid band, i.e. glue * tan(15deg)).
     const inset = Math.min(piece.band / 2 - 0.5, o.glue * Math.tan((piece.glueAngle * Math.PI) / 180));
     panels.push({
-        id: `${prefix}glue`,
+        id: `${prefix}glue-flap`,
         name: `${label} Glue Flap`,
         polygon: [pt(xs[0], bandTop), pt(xs[0] - o.glue, bandTop + inset), pt(xs[0] - o.glue, bandTop + piece.band - inset), pt(xs[0], bandTop + piece.band)],
         parentId: `${prefix}band-0`,
@@ -170,20 +174,29 @@ function piecePanels(piece: Piece, o: { glue: number; t: number; x0: number; yTr
     piece.flaps.forEach(([bl, br, tl, tr], i) => {
         const yTop = bandTop - piece.slopeFlap;
         const insetT = Math.max(0, clear);
-        panels.push({
-            id: `${prefix}slope-flap-${i}`,
-            name: `${label} Sloping Glue Flap ${i + 1}`,
-            polygon: [
-                pt(o.x0 + bl * scaleX, bandTop),
-                pt(o.x0 + (tl + insetT) * scaleX, yTop),
-                pt(o.x0 + (tr - insetT) * scaleX, yTop),
-                pt(o.x0 + br * scaleX, bandTop),
-            ],
-            parentId: `${prefix}band-${[0, 1, 3, 5, 6][i]}`,
-            hinge: hinge(pt(o.x0 + bl * scaleX, bandTop), pt(o.x0 + br * scaleX, bandTop)),
-            foldAngle: 90,
-            foldStage: [0.7, 1],
-            ...same,
+        // DXF cuts a vertical slit through flaps 2 and 4 at the band crease
+        // inside them (body x 294.32 / 427.5, lid 296.55 / 433.69), splitting
+        // each into two flaps so it can fold around the trunk corner.
+        const slit = i === 1 ? xs[2] - o.x0 : i === 3 ? xs[5] - o.x0 : null;
+        const spans: [number, number, number, number][] = slit === null
+            ? [[bl, br, tl, tr]]
+            : [[bl, slit / scaleX, tl, slit / scaleX], [slit / scaleX, br, slit / scaleX, tr]];
+        spans.forEach(([sbl, sbr, stl, str], j) => {
+            panels.push({
+                id: `${prefix}slope-flap-${i}${spans.length > 1 ? `-${j}` : ''}`,
+                name: `${label} Sloping Glue Flap ${i + 1}${spans.length > 1 ? ` (${j + 1}/2)` : ''}`,
+                polygon: [
+                    pt(o.x0 + sbl * scaleX, bandTop),
+                    pt(o.x0 + (stl + (j === 0 ? insetT : 0)) * scaleX, yTop),
+                    pt(o.x0 + (str - (j === spans.length - 1 ? insetT : 0)) * scaleX, yTop),
+                    pt(o.x0 + sbr * scaleX, bandTop),
+                ],
+                parentId: `${prefix}band-${[0, 1, 3, 5, 6][i]}`,
+                hinge: hinge(pt(o.x0 + sbl * scaleX, bandTop), pt(o.x0 + sbr * scaleX, bandTop)),
+                foldAngle: 90,
+                foldStage: [0.7, 1],
+                ...same,
+            });
         });
     });
     return panels;
@@ -222,5 +235,36 @@ export function generateTreeHoliday(params: BoxParams): DielineResult {
         },
     });
     if (params.measuredPaperPreset && params.flapSizes?.standard) result.dxfBleed = true;
+    // Pacdora's bleed outline is a mitred offset of the cut outline (the tree
+    // apex bleed comes to a point 7.3 mm past the cut at 3 mm bleed), where
+    // the generic offset clips sharp corners. Rebuild it mitred, per piece.
+    if (f.bleed > 0) {
+        const miter = (polygon: Pt[], d: number): Pt[] => {
+            const area2 = polygon.reduce((sum, q, i) => {
+                const n = polygon[(i + 1) % polygon.length];
+                return sum + q.x * n.y - n.x * q.y;
+            }, 0);
+            const sign = area2 >= 0 ? 1 : -1;
+            const lines = polygon.map((q, i) => {
+                const n = polygon[(i + 1) % polygon.length];
+                const dx = n.x - q.x;
+                const dy = n.y - q.y;
+                const len = Math.hypot(dx, dy) || 1;
+                // Outward normal for the polygon's winding.
+                const nx = (sign * dy) / len;
+                const ny = (-sign * dx) / len;
+                return { px: q.x + nx * d, py: q.y + ny * d, dx: dx / len, dy: dy / len };
+            });
+            return lines.map((line, i) => {
+                const prev = lines[(i + lines.length - 1) % lines.length];
+                const denom = prev.dx * line.dy - prev.dy * line.dx;
+                if (Math.abs(denom) < 1e-9) return pt(line.px, line.py);
+                const t = ((line.px - prev.px) * line.dy - (line.py - prev.py) * line.dx) / denom;
+                return pt(prev.px + prev.dx * t, prev.py + prev.dy * t);
+            });
+        };
+        const outline = union([...body, ...lid].map((panel) => panel.polygon));
+        result.bleedPath = polygonsToPath(outline.map((polygon) => miter(polygon, f.bleed)));
+    }
     return result;
 }

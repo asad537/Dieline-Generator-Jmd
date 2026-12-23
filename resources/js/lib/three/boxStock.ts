@@ -93,7 +93,7 @@ const STOCK: Partial<Record<BoxStyle, Stock>> = {
     'hex-lid-base': { allKraft: true, flutes: TO_F }, // 161080
     'roll-lid-base': { flutes: TO_A }, // 160160
     'lock-lid-base': { flutes: TO_A }, // 160024
-    'tree-holiday': { allKraft: true, flutes: [...TO_A, ...DOUBLE_WALL, 'ac', 'aa'] }, // 181600: every category/flute listed; only white, kraft 190-350 and N verified selectable
+    'tree-holiday': { flutes: ['n'] }, // 181600 verified 2026-12-23: white all on; kraft-120 and art-200 greyed; corrugated only N + custom on, every other flute greyed
     'flip-cover-151070': { flutes: TO_A }, // 151070
 
     // Mailers and shipping boxes
@@ -187,6 +187,11 @@ export function boxStock(params: StockParams, slug: string): 'on' | 'greyed' | '
     if (slug === 'kraft-120g' && params.style === 'double-snap-lock' && params.measuredPaperPreset
         && params.construction === 'folding' && params.unit === 'mm' && !params.options && !params.flapSizes
         && params.length === 306 && params.width === 201 && params.depth === 61) return 'greyed';
+    // 181600: art-200g is greyed on Pacdora (art-350g and art custom are on),
+    // and every corrugated flute past N is shown greyed, not hidden.
+    if (params.style === 'tree-holiday' && slug === 'art-200g') return 'greyed';
+    if (params.style === 'tree-holiday' && /^corrugated-/.test(slug)
+        && slug !== 'corrugated-n' && slug !== 'corrugated-custom') return 'greyed';
     const stock = stockOf(params);
     if (!stock) return null;
     if (NOT_THERE.includes(slug)) return 'none';

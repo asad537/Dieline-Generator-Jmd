@@ -128,7 +128,7 @@ export function buildAssembly(style: BoxStyle | undefined, result: DielineResult
         return telescopicAssembly(result, p, board, false);
     }
     if (style === 'tree-holiday' && result.parts.includes('lid') && result.parts.includes('base')) {
-        return lidOverBaseAssembly(result, p, board, ROLL_LID_STEPS, 0.05);
+        return treeAssembly(result, p, board);
     }
     if (style === 'hex-lid-base' && result.parts.includes('lid') && result.parts.includes('base')) {
         return lidOverBaseAssembly(result, p, board, HEX_LID_STEPS, 0.05);
@@ -579,6 +579,103 @@ function fillPlainLid(base: AssemblyPiece, lid: AssemblyPiece, board: number, cl
     const room = foldedBounds(lid.result.panels, 1, none).getSize(new Vector3());
     const [sx, sz] = [room.x / (size.x + 2 * board), room.z / (size.z + 2 * board)].map((fit) => 1 + (fit - 1) * closed);
     return { ...base, scale: [sx, 1, sz], position: [-middle.x * sx, base.position[1], -middle.z * sz] };
+}
+
+/**
+ * Pacdora 181600 tree box: each piece is two tree-silhouette panels joined by a
+ * perimeter band whose panel widths are the tree outline segment lengths, so on
+ * the sheet the trees and band are separate roots and cannot fold as drawn.
+ * Preview only: rebuild each piece in a synthetic sheet where the band strip
+ * wraps the tree outline (hinges along the box depth) and the tree panels stand
+ * upright front and back; the lid cap (shallower band, tree 2 mm oversize)
+ * slides over the front half of the body. Glue/sloping flaps lie inside the
+ * closed box and are omitted from the preview. Artwork keeps sheet coordinates
+ * via textureBounds.
+ */
+function treeAssembly(result: DielineResult, p: number, board: number): AssemblyPiece[] {
+    const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+    const smooth = (t: number) => t * t * (3 - 2 * t);
+    const bandFold = smooth(clamp01(p / 0.7));
+    const lidClose = smooth(clamp01((p - 0.7) / 0.3));
+    const upright = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -Math.PI / 2);
+    const pieces: AssemblyPiece[] = [];
+
+    const buildPiece = (part: 'base' | 'lid', zCentre: number, zShift: number) => {
+        const source = sheetPart(result, part);
+        const prefix = part === 'lid' ? 'lid-' : '';
+        const front = source.panels.find((panel) => panel.id === `${prefix}tree-front`)!;
+        const back = source.panels.find((panel) => panel.id === `${prefix}tree-back`)!;
+        const bandPanels = source.panels.filter((panel) => panel.id.startsWith(`${prefix}band-`))
+            .sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
+        const treeBox = bounds([front.polygon]);
+        const B = treeBox.width;
+        const depth = bounds([bandPanels[0].polygon]).height;
+        // Tree outline, apex first, in local upright coordinates (x centred, y up).
+        const local = front.polygon.map((q) => ({ x: q.x - (treeBox.minX + B / 2), y: treeBox.maxY - q.y }));
+        // Outline in polygon order rotated to start at the apex:
+        // apex, bottom corner, notch, notch top, notch, bottom corner, apex.
+        const start = front.polygon.indexOf(front.polygon.reduce((a, q) => (q.y < a.y ? q : a), front.polygon[0]));
+        const ordered = [...local.slice(start), ...local.slice(0, start)];
+        const outline = [...ordered, ordered[0]];
+        const turnDeg = (i: number) => {
+            const a = outline[i], b = outline[i + 1], c = outline[i + 2];
+            const v1 = Math.atan2(b.y - a.y, b.x - a.x);
+            const v2 = Math.atan2(c.y - b.y, c.x - b.x);
+            let d = ((v2 - v1) * 180) / Math.PI;
+            while (d > 180) d -= 360;
+            while (d < -180) d += 360;
+            return d;
+        };
+        // Band strip in a synthetic sheet: x = box depth, y = along the outline.
+        let cum = 0;
+        const band: Panel[] = bandPanels.map((panel, i) => {
+            const w = bounds([panel.polygon]).width;
+            const y0 = cum;
+            cum += w;
+            return {
+                ...panel,
+                polygon: rect(0, y0, depth, w),
+                textureBounds: bounds([panel.polygon]),
+                parentId: i === 0 ? undefined : bandPanels[i - 1].id,
+                hinge: i === 0 ? undefined : { a: { x: 0, y: y0 }, b: { x: depth, y: y0 } },
+                foldAngle: i === 0 ? 0 : turnDeg(i - 1),
+                foldStage: [0, 1] as [number, number],
+            };
+        });
+        const slope = Math.atan2(outline[1].y - outline[0].y, outline[1].x - outline[0].x);
+        const bandOri = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), slope)
+            .multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI / 2));
+        const bandResult = { ...source, panels: band };
+        const bandBox = foldedBounds(band, 1, bandOri);
+        const bandCentre = bandBox.getCenter(new Vector3());
+        // Keep the unfolding strip resting on the ground at every slider share.
+        const bandNow = foldedBounds(band, bandFold, bandOri);
+        pieces.push({
+            key: `${part}-band`, surface: 'main', result: bandResult, fold: bandFold, orientation: bandOri,
+            position: [-bandCentre.x, board - bandNow.min.y, zCentre + zShift - bandCentre.z],
+        });
+        for (const [panel, z] of [[front, zCentre + depth / 2], [back, zCentre - depth / 2]] as const) {
+            const box = bounds([panel.polygon]);
+            const tree: Panel = {
+                ...panel,
+                polygon: panel.polygon.map((q) => ({ x: q.x - (box.minX + box.width / 2), y: box.maxY - q.y })),
+                textureBounds: box,
+                parentId: undefined, hinge: undefined, foldAngle: 0,
+            };
+            pieces.push({
+                key: panel.id, surface: 'main', result: { ...source, panels: [tree] }, fold: 1, orientation: upright,
+                // The trunk protrudes below the tree base line; rest it on the ground.
+                position: [0, board - Math.min(...tree.polygon.map((q) => q.y)), z + zShift],
+            });
+        }
+        return depth;
+    };
+
+    const bodyDepth = buildPiece('base', 0, 0);
+    // Lid cap over the front half of the body, sliding in from the front.
+    const lidDepth = bounds([sheetPart(result, 'lid').panels.find((panel) => panel.id === 'lid-band-0')!.polygon]).height;
+    buildPiece('lid', bodyDepth / 2 - lidDepth / 2 + board, (1 - lidClose) * 160);
+    return pieces;
 }
 
 /**

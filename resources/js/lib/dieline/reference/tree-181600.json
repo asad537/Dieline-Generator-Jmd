@@ -1,1 +1,215 @@
-{"defaultMaterial":"white-350g","defaultThicknessMm":0.5,"designAreaIn":[28.1591,24.7244],"designAreaMm":[715.24,628],"detailsMm":{"L1":60,"bleed":5,"firstSlopingEdgeGlueFlapLength":15,"lidGlueFlapAngleDeg":15,"lidHeight":30,"secondSlopingEdgeGlueFlapLength":15,"sharedGlueFlapWidth":15,"sidePanelGlueFlapAngleDeg":15},"dxfGeometryMm":{"bodyBandHeight":60,"bodyBandPanelWidths":[219.32,60,30.59,72,30.59,60,219.32],"bodyTreeBase":180,"bodyTreeHeight":200,"glueFlapWidth":15,"holes":0,"lidBandHeight":30,"lidBandPanelWidths":[221.55,60,31.57,74,31.57,60,221.55],"lidTreeBase":182,"lidTreeHeight":202,"partGap":15,"slots":0},"how":"Public configurator, no sign-in. DXF downloaded freely at defaults (no login/trial/payment): tree_shaped_holiday_box_7.0866_7.874_2.3622_in.dxf, INSUNITS=mm, layers cuts/folds/bleeds. The file contains the whole net twice, the second copy offset by (+30,+60) mm; the single-copy cut bounds are 715.24 x 628 mm, matching the editor design area. Normalized measurements below are from the first copy.","listedButUnverified":["kraft-120g (listed, selection not checked)","art-200g, art-350g, art-custom (listed, not selected)","corrugated custom, F, E, B, C, BE, A, BB, BC, AB, AC, AA, BCB, BAC, BAA, ACA, AAA (listed, selectability not checked)","inner/outer size modes (option list not exposed)","add-window options (not opened)","internal geometry at thicknesses other than 0.5 mm (only design area observed)"],"materialsSelectedDesignAreaFixed":[{"designAreaMm":[715.24,628],"material":"white-210g","t":0.27},{"designAreaMm":[715.24,628],"material":"white-250g","t":0.35},{"designAreaMm":[715.24,628],"material":"white-300g","t":0.42},{"designAreaMm":[715.24,628],"material":"white-350g","t":0.5},{"designAreaMm":[715.24,628],"material":"white-400g","t":0.55},{"designAreaMm":[715.24,628],"material":"white-custom","rangeMm":[0.2,0.8],"t":0.5},{"designAreaMm":[715.24,628],"material":"kraft-190g","t":0.26},{"designAreaMm":[715.24,628],"material":"kraft-250g","t":0.33},{"designAreaMm":[715.24,628],"material":"kraft-350g","t":0.46},{"designAreaMm":[715.24,628],"material":"kraft-custom","rangeMm":[0.2,0.8],"t":0.5},{"designAreaMm":[715.24,628],"material":"corrugated-n","rangeMm":[0.8,0.8],"t":0.8}],"observed":"2026-12-23","pacdoraId":181600,"sizeMm":[180,200,60],"sizeMode":"manufacture","url":"https://www.pacdora.com/dielines-detail/tree-shaped-holiday-box-dieline-181600"}
+{
+ "defaultMaterial": "white-350g",
+ "defaultThicknessMm": 0.5,
+ "designAreaIn": [
+  28.1591,
+  24.7244
+ ],
+ "designAreaMm": [
+  715.24,
+  628
+ ],
+ "detailsMm": {
+  "L1": 60,
+  "bleed": 5,
+  "firstSlopingEdgeGlueFlapLength": 15,
+  "lidGlueFlapAngleDeg": 15,
+  "lidHeight": 30,
+  "secondSlopingEdgeGlueFlapLength": 15,
+  "sharedGlueFlapWidth": 15,
+  "sidePanelGlueFlapAngleDeg": 15
+ },
+ "dxfGeometryMm": {
+  "bleedOffsetMm": 3,
+  "bodyBandHeight": 60,
+  "bodyBandPanelWidths": [
+   219.32,
+   60,
+   30.59,
+   72,
+   30.59,
+   60,
+   219.32
+  ],
+  "bodyTreeBase": 180,
+  "bodyTreeHeight": 200,
+  "glueFlapWidth": 15,
+  "holes": 0,
+  "lidBandHeight": 30,
+  "lidBandPanelWidths": [
+   221.55,
+   60,
+   31.57,
+   74,
+   31.57,
+   60,
+   221.55
+  ],
+  "lidTreeBase": 182,
+  "lidTreeHeight": 202,
+  "partGap": 15,
+  "slopeFlapSlitXMm": {
+   "body": [
+    294.32,
+    427.5
+   ],
+   "lid": [
+    296.55,
+    433.69
+   ]
+  },
+  "slots": 0,
+  "trunkProtrudesBelowBaseMm": {
+   "body": 30,
+   "lid": 31
+  }
+ },
+ "enabledVerified20261223": [
+  "white-210g",
+  "white-250g",
+  "white-300g",
+  "white-350g",
+  "white-400g",
+  "white-custom",
+  "kraft-190g",
+  "kraft-250g",
+  "kraft-350g",
+  "kraft-custom",
+  "art-350g",
+  "art-custom",
+  "corrugated-n",
+  "corrugated-custom"
+ ],
+ "greyedVerified20261223": [
+  "kraft-120g",
+  "art-200g",
+  "corrugated-f",
+  "corrugated-e",
+  "corrugated-b",
+  "corrugated-c",
+  "corrugated-be",
+  "corrugated-a",
+  "corrugated-bb",
+  "corrugated-bc",
+  "corrugated-ab",
+  "corrugated-ac",
+  "corrugated-aa"
+ ],
+ "how": "Public configurator, no sign-in. DXF downloaded freely at defaults (no login/trial/payment): tree_shaped_holiday_box_7.0866_7.874_2.3622_in.dxf, INSUNITS=mm, layers cuts/folds/bleeds. The file contains the whole net twice, the second copy offset by (+30,+60) mm; the single-copy cut bounds are 715.24 x 628 mm, matching the editor design area. Normalized measurements below are from the first copy.",
+ "listedButUnverified": [
+  "inner/outer size modes (option list not exposed)",
+  "add-window options (not opened)",
+  "internal geometry at thicknesses other than 0.5 mm (only design area observed)"
+ ],
+ "materialsSelectedDesignAreaFixed": [
+  {
+   "designAreaMm": [
+    715.24,
+    628
+   ],
+   "material": "white-210g",
+   "t": 0.27
+  },
+  {
+   "designAreaMm": [
+    715.24,
+    628
+   ],
+   "material": "white-250g",
+   "t": 0.35
+  },
+  {
+   "designAreaMm": [
+    715.24,
+    628
+   ],
+   "material": "white-300g",
+   "t": 0.42
+  },
+  {
+   "designAreaMm": [
+    715.24,
+    628
+   ],
+   "material": "white-350g",
+   "t": 0.5
+  },
+  {
+   "designAreaMm": [
+    715.24,
+    628
+   ],
+   "material": "white-400g",
+   "t": 0.55
+  },
+  {
+   "designAreaMm": [
+    715.24,
+    628
+   ],
+   "material": "white-custom",
+   "rangeMm": [
+    0.2,
+    0.8
+   ],
+   "t": 0.5
+  },
+  {
+   "designAreaMm": [
+    715.24,
+    628
+   ],
+   "material": "kraft-190g",
+   "t": 0.26
+  },
+  {
+   "designAreaMm": [
+    715.24,
+    628
+   ],
+   "material": "kraft-250g",
+   "t": 0.33
+  },
+  {
+   "designAreaMm": [
+    715.24,
+    628
+   ],
+   "material": "kraft-350g",
+   "t": 0.46
+  },
+  {
+   "designAreaMm": [
+    715.24,
+    628
+   ],
+   "material": "kraft-custom",
+   "rangeMm": [
+    0.2,
+    0.8
+   ],
+   "t": 0.5
+  },
+  {
+   "designAreaMm": [
+    715.24,
+    628
+   ],
+   "material": "corrugated-n",
+   "rangeMm": [
+    0.8,
+    0.8
+   ],
+   "t": 0.8
+  }
+ ],
+ "observed": "2026-12-23",
+ "pacdoraId": 181600,
+ "sizeMm": [
+  180,
+  200,
+  60
+ ],
+ "sizeMode": "manufacture",
+ "url": "https://www.pacdora.com/dielines-detail/tree-shaped-holiday-box-dieline-181600"
+}
