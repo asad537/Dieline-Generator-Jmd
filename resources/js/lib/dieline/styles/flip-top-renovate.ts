@@ -8,14 +8,15 @@ import { clamp, dims, hinge } from './parts';
  * Reference evidence, 2026-12-23, public page + free DXF download at defaults
  * (no login): Manufacture 150 x 60 x 60 mm on 350g white (t = 0.5).
  * The DXF (mm, layers cuts/folds/bleeds) contains two identical sheets offset
- * by (30, 60); one sheet's cut bounds are 385.0 x 399.35 mm, matching the
+ * by (30, 60); one sheet's cut bounds are 385.0 x 399.353 mm, matching the
  * page's design area 15.1575 x 15.7226 in. Layout read from that sheet:
- * a separate sleeve strip (glue 13 + four ~62.25 panels, band width 90) and
- * a main blank: tip flap 13, lid panel 84.85 with three 30 x 36.74 oval
- * holes and diamond side flaps, four 60 panels (the third carrying wing
- * flaps 59.5 wide with diagonal gusset creases), trapezoidal bottom flap
- * 61.5. Internal panel splits below follow those coordinates; anything not
- * in the DXF/page data is local reconstruction, not verified parity.
+ * a separate sleeve strip (band width 90, panels 62/62.5/62/62 + glue
+ * trapezoid 13) and a main blank: tip trapezoid 13, lid panel 84.853 with
+ * three 30 x 36.742 oval holes and diamond side flaps reaching 42.426,
+ * walls 60/60 with 9.5 side tabs and edge slots, base row 61 carrying
+ * 69.5 wing/gusset flaps with diagonal creases, wall 60, stepped bottom
+ * flap 60.5. Panel polygons below are the DXF coordinates (x-30,
+ * 462.353-y) at factory size, scaled parametrically for other sizes.
  *
  * Thickness calibration: exact design areas observed on the page at fixed
  * Manufacture 150 x 60 x 60 (inches converted to mm). Width shrinks as board
@@ -26,17 +27,17 @@ import { clamp, dims, hinge } from './parts';
 export const RENOVATE_157080_CALIBRATION = {
     // [thickness mm, design-area width mm, design-area height mm]
     points: [
-        [0.2, 385.6, 398.45], // art 200g
-        [0.27, 385.46, 398.66], // white 210g
-        [0.32, 385.34, 399.01], // art 350g
-        [0.5, 385.0, 399.35], // white/kraft 350g, white/kraft custom
-        [1.0, 384.0, 400.85], // corrugated N
-        [1.2, 387.6, 401.45], // corrugated F
+        [0.2, 385.6, 398.453], // art 200g
+        [0.27, 385.46, 398.663], // white 210g
+        [0.32, 385.34, 399.013], // art 350g
+        [0.5, 385.0, 399.353], // white/kraft 350g, white/kraft custom
+        [1.0, 384.0, 400.853], // corrugated N
+        [1.2, 387.6, 401.453], // corrugated F
     ] as const,
     /** Design-area offset from the t = 0.5 sheet, interpolated between points. */
     offset(t: number): { width: number; height: number } {
         const pts = RENOVATE_157080_CALIBRATION.points;
-        const at = (i: number) => ({ width: pts[i][1] - 385.0, height: pts[i][2] - 399.35 });
+        const at = (i: number) => ({ width: pts[i][1] - 385.0, height: pts[i][2] - 399.353 });
         if (t <= pts[0][0]) {
             const s = (t - pts[0][0]) / (pts[1][0] - pts[0][0]);
             const a = at(0), b = at(1);
@@ -62,12 +63,12 @@ export const RENOVATE_157080_CALIBRATION = {
 export function renovateFlapSpecs(params: BoxParams) {
     const { L, W, D } = dims(params);
     return {
-        wing: [Math.max(10, W - 0.5), 5, Math.max(10, W * 1.5)],
-        lid: [D + 24.85, Math.max(10, D * 0.5), D * 2 + 40],
+        wing: [Math.max(10, W + 9.5), 5, Math.max(10, W * 1.5)],
+        lid: [D + 24.853, Math.max(10, D * 0.5), D * 2 + 40],
         tip: [13, 0, 60],
         sleeveBand: [Math.max(20, L * 0.6), 10, Math.max(20, L)],
         sleeveGlue: [13, 0, 40],
-        spacing: [16, 0, 80],
+        spacing: [6, 0, 80],
         bleed: [3, 0, 10],
     } as const;
 }
@@ -97,92 +98,123 @@ export function generateFlipTopRenovate(params: BoxParams) {
     const spacing = take('spacing', 'partGap');
     const bleed = take('bleed', 'bleed');
 
-    // Main blank column; right margin 10 at factory size closes the sheet.
+    // Main blank column; DXF column x 165.5..315.5, sleeve x 0..90, gap 6.
     const colX = sleeveBand + spacing + wing;
     const colR = colX + L;
-    const rightMargin = 10;
-    // Stack, top to bottom: tip, lid (oval holes), wall, wall, base (wings),
-    // wall, bottom flap. Panel heights alternate depth/width like the DXF.
+    const sx = L / 150; // DXF insets scale with length
+    // Stack, top to bottom (DXF rows): tip 13, lid 84.853, wall 60, wall 60,
+    // base 61, wall 60, stepped bottom flap 60.5 at factory size.
     const yTip = 0;
     const yLid = yTip + tip;
     const yWall1 = yLid + lidH;
     const yWall2 = yWall1 + D;
     const yBase = yWall2 + W;
-    const yWall3 = yBase + D;
+    const yWall3 = yBase + D + 1;
     const yBottom = yWall3 + W;
-    const sheetH = yBottom + D + 1.5;
+    const sheetH = yBottom + D + 0.5;
 
     const panels: Panel[] = [];
     const box = { side: 'outside' as const, part: 'tray' as const };
-    // Base panel (root) with wing flaps + diagonal gussets.
+    // Base panel (root) with wing/gusset flaps. DXF wing outline (left):
+    // (165.5,218.853)(96,218.853)(96,276.802)(106,277.853)(106,279.353)
+    // (165,338.353)(165.5,338.353); folds: diagonal (106,277.353)-
+    // (164.5,218.853), horizontal y278.353, diagonal (135.25,308.603)-
+    // (165.5,278.353); notch slit x106..106.75, y241.353..256.353.
     panels.push({
-        id: 'base', name: 'Base', polygon: rect(colX, yBase, L, D),
+        id: 'base', name: 'Base', polygon: rect(colX, yBase, L, D + 1),
         foldAngle: 0, ...box,
     });
     for (const dir of [-1, 1] as const) {
         const name = dir < 0 ? 'left' : 'right';
         const edgeX = dir < 0 ? colX : colR;
         const outerX = edgeX + dir * wing;
-        // Wing: rectangle split by the diagonal gusset crease (DXF diagonals
-        // run corner to corner of the wing's inner square).
-        const g = Math.min(wing, D);
+        const notchX = edgeX + dir * (wing - 10 * sx);
+        const gussetY = yWall3 - 0.5;
         panels.push({
             id: `wing-${name}`, name: `Wing ${name}`,
-            polygon: [pt(edgeX, yBase), pt(outerX, yBase), pt(outerX, yBase + D), pt(edgeX, yBase + D)],
-            hinge: hinge(pt(edgeX, yBase), pt(edgeX, yBase + D)),
+            polygon: [
+                pt(edgeX, yBase + 1), pt(outerX, yBase + 1), pt(outerX, gussetY - 1.551),
+                pt(notchX, gussetY - 0.5), pt(notchX, gussetY + 1),
+                pt(edgeX + dir * 0.5, yBottom - 0.5), pt(edgeX, yBottom - 0.5),
+            ],
+            hinge: hinge(pt(edgeX, yBase), pt(edgeX, yWall3)),
             parentId: 'base', foldAngle: 90, foldStage: [0.1, 0.4],
-            creases: [{ a: pt(edgeX, yBase + (dir < 0 ? D : 0)), b: pt(edgeX + dir * g, yBase + (dir < 0 ? D - g : g)) }],
+            creases: [
+                { a: pt(notchX, gussetY - 1), b: pt(edgeX - dir * 1, yBase + 1) },
+                { a: pt(notchX, gussetY), b: pt(edgeX, gussetY) },
+                { a: pt(edgeX + dir * 30.25 * sx, gussetY + 30.25), b: pt(edgeX, gussetY) },
+            ],
+            slits: [
+                { a: pt(notchX, yBase + 37.5), b: pt(notchX + dir * 0.75, yBase + 37.5) },
+                { a: pt(notchX + dir * 0.75, yBase + 37.5), b: pt(notchX + dir * 0.75, yBase + 22.5) },
+                { a: pt(notchX + dir * 0.75, yBase + 22.5), b: pt(notchX, yBase + 22.5) },
+            ],
             ...box,
         });
-        // Small end tab on each wing (DXF notched tabs at wing ends).
-        panels.push({
-            id: `wing-tab-${name}`, name: `Wing tab ${name}`,
-            polygon: [pt(outerX, yBase + D * 0.35), pt(outerX + dir * 10, yBase + D * 0.5), pt(outerX, yBase + D * 0.65)],
-            hinge: hinge(pt(outerX, yBase + D * 0.35), pt(outerX, yBase + D * 0.65)),
-            parentId: `wing-${name}`, foldAngle: 90, foldStage: [0.4, 0.55], ...box,
-        });
     }
-    // Wall below base + trapezoidal bottom flap.
+    // Wall below base + stepped bottom flap (DXF outline, insets x-scaled).
     panels.push({
         id: 'wall-front', name: 'Front wall', polygon: rect(colX, yWall3, L, W),
         hinge: hinge(pt(colX, yWall3), pt(colR, yWall3)),
         parentId: 'base', foldAngle: 90, foldStage: [0.1, 0.4], ...box,
     });
-    const trapInset = Math.min(30, L * 0.2);
+    const step = (v: number) => v * sx;
     panels.push({
         id: 'bottom-flap', name: 'Bottom flap',
-        polygon: [pt(colX, yBottom), pt(colR, yBottom), pt(colR - trapInset, sheetH), pt(colX + trapInset, sheetH)],
+        polygon: [
+            pt(colX + step(0.5), yBottom), pt(colX + step(1.718), yBottom + 24.25),
+            pt(colX + step(0.5), yBottom + 24.25), pt(colX + step(0.5), yBottom + 37.75),
+            pt(colX + step(2.426), yBottom + 37.75), pt(colX + step(3.618), sheetH),
+            pt(colR - step(3.618), sheetH), pt(colR - step(2.426), yBottom + 37.75),
+            pt(colR - step(0.5), yBottom + 37.75), pt(colR - step(0.5), yBottom + 24.25),
+            pt(colR - step(1.718), yBottom + 24.25), pt(colR - step(0.5), yBottom),
+        ],
         hinge: hinge(pt(colX, yBottom), pt(colR, yBottom)),
         parentId: 'wall-front', foldAngle: 90, foldStage: [0.55, 0.75], ...box,
     });
-    // Walls above base, then lid panel with three oval holes + diamond flaps.
+    // Walls above base with 9.5 side tabs and edge slots (DXF cuts at
+    // x165.25..166.5, 21 tall, centred in each wall row).
+    const wallSlits = (y0: number, h: number) => [-1, 1].flatMap((dir) => {
+        const edgeX = dir < 0 ? colX : colR;
+        const cy = y0 + h / 2;
+        return [
+            { a: pt(edgeX + dir * 1, cy - 10.5), b: pt(edgeX - dir * 0.25, cy - 10) },
+            { a: pt(edgeX - dir * 0.25, cy - 10), b: pt(edgeX - dir * 0.25, cy + 10) },
+            { a: pt(edgeX - dir * 0.25, cy + 10), b: pt(edgeX + dir * 1, cy + 10.5) },
+        ];
+    });
     panels.push({
         id: 'wall-back', name: 'Back wall', polygon: rect(colX, yWall2, L, W),
         hinge: hinge(pt(colX, yBase), pt(colR, yBase)),
-        parentId: 'base', foldAngle: 90, foldStage: [0.1, 0.4], ...box,
+        parentId: 'base', foldAngle: 90, foldStage: [0.1, 0.4],
+        slits: wallSlits(yWall2, W), ...box,
     });
     panels.push({
         id: 'wall-top', name: 'Top wall', polygon: rect(colX, yWall1, L, D),
         hinge: hinge(pt(colX, yWall2), pt(colR, yWall2)),
-        parentId: 'wall-back', foldAngle: 90, foldStage: [0.4, 0.6], ...box,
+        parentId: 'wall-back', foldAngle: 90, foldStage: [0.4, 0.6],
+        slits: wallSlits(yWall1, D), ...box,
     });
-    // Pointed side tabs on the two middle walls (DXF diamond tabs).
     for (const [wall, y0, h] of [['wall-back', yWall2, W], ['wall-top', yWall1, D]] as const) {
         for (const dir of [-1, 1] as const) {
             const edgeX = dir < 0 ? colX : colR;
+            const tabW = 9.5 * sx;
             panels.push({
                 id: `${wall}-tab-${dir < 0 ? 'left' : 'right'}`, name: 'Side tab',
-                polygon: [pt(edgeX, y0 + 2), pt(edgeX + dir * 30, y0 + h / 2), pt(edgeX, y0 + h - 2)],
-                hinge: hinge(pt(edgeX, y0 + 2), pt(edgeX, y0 + h - 2)),
+                polygon: [
+                    pt(edgeX, y0), pt(edgeX + dir * tabW, y0 + 10),
+                    pt(edgeX + dir * tabW, y0 + h - 10.207), pt(edgeX, y0 + h),
+                ],
+                hinge: hinge(pt(edgeX, y0), pt(edgeX, y0 + h)),
                 parentId: wall, foldAngle: 90, foldStage: [0.5, 0.7], ...box,
             });
         }
     }
-    const holeRy = Math.min(18.37, lidH * 0.3);
-    const holes = [0.2, 0.5, 0.8].map((f) =>
-        ellipse(colX + L * f, yLid + lidH / 2, Math.min(15, L * 0.12), holeRy));
+    // Lid with three oval holes: DXF ellipse centres 30/75/120 from the
+    // column edge, rx 15, ry 18.371, centred in the lid row.
+    const holes = [30, 75, 120].map((cx) =>
+        ellipse(colX + cx * sx, yLid + lidH / 2, 15 * sx, Math.min(18.371, lidH * 0.45)));
     if (params.options?.window) {
-        // Window option (unchecked on Pacdora): centred window in the lid.
         holes.push(rect(colX + L * 0.35, yLid + lidH * 0.3, L * 0.3, lidH * 0.4));
     }
     panels.push({
@@ -190,19 +222,38 @@ export function generateFlipTopRenovate(params: BoxParams) {
         hinge: hinge(pt(colX, yWall1), pt(colR, yWall1)),
         parentId: 'wall-top', foldAngle: 90, foldStage: [0.6, 0.9], ...box,
     });
+    // Diamond lid flaps: DXF outline points (left, from lid top corner),
+    // x offsets from the column edge, y as a fraction of the lid row.
+    // Rounded r3 corners are sampled by the intermediate points.
+    const diamond: [number, number][] = [
+        [0, 84.853], [-13.906, 70.947], [-14.142, 72.125], [-19.546, 75.471],
+        [-23.247, 75.041], [-32.615, 65.673], [-33.044, 61.973],
+        [-29.698, 56.569], [-28.52, 56.333], [-42.426, 42.427],
+        [-28.52, 28.52], [-29.698, 28.284], [-33.044, 22.88],
+        [-32.615, 19.18], [-23.247, 9.812], [-19.546, 9.383],
+        [-14.142, 12.728], [-13.906, 13.907], [0, 0],
+    ];
     for (const dir of [-1, 1] as const) {
         const edgeX = dir < 0 ? colX : colR;
-        const cy = yLid + lidH / 2;
-        const hh = Math.min(28, lidH * 0.33);
+        // dx is negative (outward for the left flap); mirror for the right.
+        const polygon = diamond.map(([dx, dy]) =>
+            pt(edgeX + (dir < 0 ? dx * sx : -dx * sx), yLid + dy * lidH / 84.853));
         panels.push({
             id: `lid-flap-${dir < 0 ? 'left' : 'right'}`, name: 'Lid side flap',
-            polygon: [pt(edgeX, cy - hh), pt(edgeX + dir * 28.5, cy), pt(edgeX, cy + hh)],
-            hinge: hinge(pt(edgeX, cy - hh), pt(edgeX, cy + hh)),
-            parentId: 'lid', foldAngle: 90, foldStage: [0.75, 0.95], ...box,
+            polygon,
+            hinge: hinge(pt(edgeX, yLid), pt(edgeX, yWall1)),
+            parentId: 'lid', foldAngle: 90, foldStage: [0.75, 0.95],
+            creases: [
+                { a: pt(edgeX + (dir < 0 ? -13.789 : 13.789) * sx, yLid + 70.357 * lidH / 84.853),
+                  b: pt(edgeX + (dir < 0 ? -27.931 : 27.931) * sx, yLid + 56.215 * lidH / 84.853) },
+                { a: pt(edgeX + (dir < 0 ? -27.931 : 27.931) * sx, yLid + 28.638 * lidH / 84.853),
+                  b: pt(edgeX + (dir < 0 ? -13.789 : 13.789) * sx, yLid + 14.496 * lidH / 84.853) },
+            ],
+            ...box,
         });
     }
     if (tip > 0) {
-        const inset = Math.min(20, L * 0.13);
+        const inset = 3.483 * sx;
         panels.push({
             id: 'tip-flap', name: 'Tip flap',
             polygon: [pt(colX, yLid), pt(colR, yLid), pt(colR - inset, yTip), pt(colX + inset, yTip)],
@@ -211,35 +262,35 @@ export function generateFlipTopRenovate(params: BoxParams) {
         });
     }
 
-    // Separate sleeve strip: glue + four panels wrapping width x depth.
-    // Panel reach grows with board thickness so the sleeve still fits.
-    const sleevePanel = (W + D) / 2 + 2.25 + t;
-    const sleeveH = sleeveGlue + 4 * sleevePanel;
-    const sleeveY = Math.max(0, (sheetH - sleeveH) / 2);
+    // Separate sleeve strip (DXF x 0..90, y 34.603..296.103): panels
+    // 62/62.5/62/62 then a glue trapezoid 13 with 3.483 insets.
+    const sleevePanel = (W + D) / 2 + 1.5 + t;
+    const sleeveHeights = [sleevePanel, sleevePanel + 0.5, sleevePanel, sleevePanel];
+    const sleeveH = sleeveGlue + sleeveHeights.reduce((a, b) => a + b, 0);
+    const sleeveY = Math.max(0, (sheetH - sleeveH) * 0.251);
     const sleeve = { side: 'outside' as const, part: 'sleeve' as const };
     let sy = sleeveY;
-    if (sleeveGlue > 0) {
-        panels.push({
-            id: 'sleeve-glue', name: 'Sleeve glue flap', polygon: rect(0, sy, sleeveBand, sleeveGlue),
-            hinge: hinge(pt(0, sy + sleeveGlue), pt(sleeveBand, sy + sleeveGlue)),
-            parentId: 'sleeve-1', foldAngle: 90, foldStage: [0.7, 0.9], ...sleeve,
-        });
-        sy += sleeveGlue;
-    }
     for (let i = 0; i < 4; i++) {
         panels.push({
             id: `sleeve-${i + 1}`, name: `Sleeve panel ${i + 1}`,
-            polygon: rect(0, sy, sleeveBand, sleevePanel),
+            polygon: rect(0, sy, sleeveBand, sleeveHeights[i]),
             ...(i > 0 ? {
                 hinge: hinge(pt(0, sy), pt(sleeveBand, sy)),
                 parentId: `sleeve-${i}`, foldAngle: 90, foldStage: [0.2 + i * 0.15, 0.45 + i * 0.15] as [number, number],
             } : { foldAngle: 0 }),
             ...sleeve,
         });
-        sy += sleevePanel;
+        sy += sleeveHeights[i];
     }
-    // Right margin spacer is implicit: wing tab reaches colR + wing + 10.
-    void rightMargin;
+    if (sleeveGlue > 0) {
+        const inset = 3.483 * sleeveBand / 90;
+        panels.push({
+            id: 'sleeve-glue', name: 'Sleeve glue flap',
+            polygon: [pt(0, sy), pt(sleeveBand, sy), pt(sleeveBand - inset, sy + sleeveGlue), pt(inset, sy + sleeveGlue)],
+            hinge: hinge(pt(0, sy), pt(sleeveBand, sy)),
+            parentId: 'sleeve-4', foldAngle: 90, foldStage: [0.7, 0.9], ...sleeve,
+        });
+    }
 
     return { ...buildDielineResult(panels, {
         bleed,

@@ -145,6 +145,9 @@ export function buildAssembly(style: BoxStyle | undefined, result: DielineResult
     if (style === 'rigid-tube' && result.parts.includes('tube') && result.parts.includes('neck')) {
         return tubeAssembly(result, p, board);
     }
+    if (style === 'flip-top-renovate' && result.parts.includes('tray') && result.parts.includes('sleeve')) {
+        return renovateAssembly(result, p, board);
+    }
     if ((style === 'drawer' || style === 'gift-sleeve') && result.parts.includes('drawer') && result.parts.includes('sleeve')) {
         return foldingDrawerAssembly(result, p, board);
     }
@@ -638,6 +641,36 @@ export const DRAWER_STEPS = { trayEnd: 0.62, sleeveFold: [0.3, 0.66], slide: [0.
  * gussets, then the inner walls front, ends, back) while the sleeve folds into a tube beside it on
  * the right; then the sleeve slides along the length over the drawer until it covers it.
  */
+/**
+ * 157080 Packaging Renovate: main flip-lid blank folds into the box and the
+ * separate sleeve strip folds into a tube whose axis runs along the box
+ * length, wrapping the closed box. Progress folds both pieces; the sleeve
+ * slides in along +x as it closes instead of the generic drawer slide.
+ */
+function renovateAssembly(result: DielineResult, p: number, board: number): AssemblyPiece[] {
+    const none = new Quaternion();
+    const surface = result.combinedSheet ? { surface: 'main' } : {};
+    const tray = cachedPart(result, 'tray');
+    const sleeve = cachedPart(result, 'sleeve');
+    const trayPos = centred(tray, none, board);
+    const sleevePos = centred(sleeve, none, board);
+    // Align the sleeve tube centre with the folded box centre (y/z), so the
+    // band wraps the box body rather than sitting on the floor beside it.
+    const trayBox = foldedBounds(tray.panels, 1, none);
+    const sleeveBox = foldedBounds(sleeve.panels, 1, none);
+    const trayCentre = trayBox.getCenter(new Vector3());
+    const sleeveCentre = sleeveBox.getCenter(new Vector3());
+    sleevePos[1] += (trayPos[1] + trayCentre.y) - (sleevePos[1] + sleeveCentre.y);
+    sleevePos[2] += (trayPos[2] + trayCentre.z) - (sleevePos[2] + sleeveCentre.z);
+    const trayLength = trayBox.max.x - trayBox.min.x;
+    const sleeveBand = sleeveBox.max.x - sleeveBox.min.x;
+    const slide = (1 - p) * (trayLength / 2 + sleeveBand / 2 + 30);
+    return [
+        { key: 'tray', ...surface, result: tray, fold: p, orientation: none, position: trayPos },
+        { key: 'sleeve', ...surface, result: sleeve, fold: p, orientation: none, position: [sleevePos[0] + slide, sleevePos[1], sleevePos[2]] },
+    ];
+}
+
 function foldingDrawerAssembly(result: DielineResult, p: number, board: number): AssemblyPiece[] {
     const none = new Quaternion();
     const surface = result.combinedSheet ? { surface: 'main' } : {};

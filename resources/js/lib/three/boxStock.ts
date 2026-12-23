@@ -81,9 +81,9 @@ const STOCK: Partial<Record<BoxStyle, Stock>> = {
     'inserts-dividers': { flutes: TO_A, allKraft: true }, // 310260
     'flip-top-insert': { flutes: TO_A }, // 150170
     'flip-top-easy': { flutes: TO_B }, // 152210
-    // 157080: white/kraft/art grades listed (kraft-120 greyed, see boxStock);
-    // corrugated N/F verified, thicker flutes listed-but-unverified.
-    'flip-top-renovate': { allKraft: true, flutes: [...TO_A, ...DOUBLE_WALL, 'ac', 'aa', 'bcb', 'bac', 'baa', 'aca', 'aaa'] },
+    // 157080 (cloud-verified 2026-12-23): white/art all on, kraft-120 greyed;
+    // corrugated N/F/E/B/custom on, C/BE/A and multiwall greyed (see boxStock).
+    'flip-top-renovate': { allKraft: true, flutes: TO_B },
     'octagon-flip-top': { flutes: ['e'] }, // 158080 archived reference only
     display: { flutes: TO_A }, // 171002 at 250 × 150 × 120 mm
     'tuck-top-display': { flutes: ['n'] }, // 15130001
@@ -191,6 +191,8 @@ export function boxStock(params: StockParams, slug: string): 'on' | 'greyed' | '
         && params.length === 306 && params.width === 201 && params.depth === 61) return 'greyed';
     // 157080 lists 120g kraft (0.17 mm) greyed out, not selectable.
     if (slug === 'kraft-120g' && params.style === 'flip-top-renovate') return 'greyed';
+    // 157080 corrugated past B-flute (C/BE/A/multiwall) is listed greyed.
+    if (params.style === 'flip-top-renovate' && /^corrugated-(bb|bc|ab|ac|aa|bcb|bac|baa|aca|aaa)$/.test(slug)) return 'greyed';
     const stock = stockOf(params);
     if (!stock) return null;
     if (NOT_THERE.includes(slug)) return 'none';
@@ -255,7 +257,6 @@ export const CUSTOM_FLUTE_MIN = 0.8;
 export function boxMaxThickness(params: Pick<BoxParams, 'style' | 'options'>): number | null {
     if (params.style === 'octagon-flip-top') return measuredOctagonStock(params) ? 3 : 1.5;
     if (measuredTuckStock(params)) return 15;
-    if (params.style === 'flip-top-renovate') return 15;
     if (measuredCartonStock(params)) return 10;
     const flutes = stockOf(params)?.flutes ?? [];
     const top = FLUTE_ORDER.filter((f) => flutes.includes(f)).pop();

@@ -282,8 +282,8 @@ export function validateParams(params: BoxParams): string[] {
     // The 13 mm BAA profile also reaches a quarter of the 52 mm depth.
     // Require the exact stock, caliper, unedited flaps and Manufacture dimensions.
     const thickInsert = t > LIMITS.thickness.max && isTuck310190(params);
-    // 157080 lists corrugated grades; beyond F-flute selectability is unverified.
-    const renovateThick = params.style === 'flip-top-renovate' && t <= 15;
+    // 157080 corrugated is enabled only to B-flute (3 mm); past that greyed.
+    const renovateThick = params.style === 'flip-top-renovate' && t <= 3;
     if (measuredCartonStock(params) && params.measuredEditorStock === 'corrugated-bcb' && t !== 10) {
         errors.push('This carton requires 10 mm BCB-flute board.');
     } else if (!Number.isFinite(t) || (!thickInsert && !renovateThick && outside(t, LIMITS.thickness))) {
