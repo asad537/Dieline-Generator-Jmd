@@ -377,6 +377,14 @@ class ProductSeeder extends Seeder
                 'default_params' => ['style' => 'flip-top-easy', 'length' => 100.6, 'width' => 150.6, 'depth' => 101.1, 'thickness' => 0.5, 'unit' => 'mm', 'construction' => 'folding'],
             ],
             [
+                'name' => 'Packaging Renovate Box',
+                'slug' => 'packaging-renovate-box',
+                'style' => 'flip-top-renovate',
+                'construction' => 'folding',
+                // Pacdora 157080, Manufacture dimensions 150 x 60 x 60 mm on 350g white (public page + DXF, 2026-12-23).
+                'default_params' => ['style' => 'flip-top-renovate', 'length' => 150, 'width' => 60, 'depth' => 60, 'thickness' => 0.5, 'unit' => 'mm', 'construction' => 'folding'],
+            ],
+            [
                 'name' => 'Octagon Flip Top Box',
                 'slug' => 'octagon-flip-top',
                 'style' => 'octagon-flip-top',

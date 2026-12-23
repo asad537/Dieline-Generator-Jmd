@@ -33,6 +33,7 @@ const TRAYS: BoxStyle[] = [
     'roll-lid-base', // the same
     'lock-lid-base', // the same
     'flip-top-easy', // the same
+    'flip-top-renovate', // 157080: white, kraft, art and corrugated grades listed
     'cake-bag', // the same
     'cake-gable', // the same
     'tuck-top-display', // the same

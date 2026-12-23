@@ -17,6 +17,7 @@ import { generateHexLidBase } from './styles/hex-lid-base';
 import { generateGiftSleeve } from './styles/gift-sleeve';
 import { generateRollLidBase } from './styles/roll-lid-base';
 import { generateLockLidBase } from './styles/lock-lid-base';
+import { generateFlipTopRenovate } from './styles/flip-top-renovate';
 import { generateFlipTopEasy } from './styles/flip-top-easy';
 import { generateOctagonFlipTop, matchesOctagon158080 } from './styles/octagon-flip-top';
 import { generateHangingDisplay } from './styles/hanging-display';
@@ -140,6 +141,7 @@ const GENERATORS: Partial<Record<BoxStyle, Generator>> = {
     'roll-lid-base': generateRollLidBase,
     'lock-lid-base': generateLockLidBase,
     'flip-top-easy': generateFlipTopEasy,
+    'flip-top-renovate': generateFlipTopRenovate,
     'octagon-flip-top': generateOctagonFlipTop,
     'hanging-display': generateHangingDisplay,
     'hook-window': generateHookWindow,
@@ -177,6 +179,7 @@ export const STYLE_OPTIONS: Partial<Record<BoxStyle, (keyof BoxOptions)[]>> = {
     'shopping-bag': ['window'],
     polygon: ['sides', 'window'],
     envelope: ['window'],
+    'flip-top-renovate': ['window'],
     insert: ['holes'],
 };
 
@@ -279,11 +282,13 @@ export function validateParams(params: BoxParams): string[] {
     // The 13 mm BAA profile also reaches a quarter of the 52 mm depth.
     // Require the exact stock, caliper, unedited flaps and Manufacture dimensions.
     const thickInsert = t > LIMITS.thickness.max && isTuck310190(params);
+    // 157080 lists corrugated grades; beyond F-flute selectability is unverified.
+    const renovateThick = params.style === 'flip-top-renovate' && t <= 15;
     if (measuredCartonStock(params) && params.measuredEditorStock === 'corrugated-bcb' && t !== 10) {
         errors.push('This carton requires 10 mm BCB-flute board.');
-    } else if (!Number.isFinite(t) || (!thickInsert && outside(t, LIMITS.thickness))) {
+    } else if (!Number.isFinite(t) || (!thickInsert && !renovateThick && outside(t, LIMITS.thickness))) {
         errors.push(`Thickness must be between ${LIMITS.thickness.min} and ${LIMITS.thickness.max} mm.`);
-    } else if (!thickInsert && errors.length === 0 && t * 4 >= Math.min(toMm(params.width, params.unit), toMm(params.depth, params.unit))) {
+    } else if (!thickInsert && !renovateThick && errors.length === 0 && t * 4 >= Math.min(toMm(params.width, params.unit), toMm(params.depth, params.unit))) {
         errors.push('Board is too thick for this box size.');
     }
     if (params.style === 'octagon-flip-top' && !matchesOctagon158080(params)) {

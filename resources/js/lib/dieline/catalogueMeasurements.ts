@@ -78,6 +78,8 @@ const presets: Record<string, Preset> = {
     'tuck-auto-lock-bottom': { id: 111080, style: 'tuck-auto-lock-bottom', size: [200.6, 120.6, 250.3], material: 'white-350g', thickness: .5 },
     'tuck-tongue-inserts': { id: 110810, style: 'tuck-tongue-inserts', size: [302, 102, 153.5], material: 'corrugated-e', thickness: 1.5 },
     'easy-flip-top-box': { id: 152210, style: 'flip-top-easy', size: [100.6, 150.6, 101.1], material: 'white-350g', thickness: .5 },
+    // 157080, public page + free DXF 2026-12-23: Manufacture 150 x 60 x 60 on 350g white.
+    'packaging-renovate-box': { id: 157080, style: 'flip-top-renovate', size: [150, 60, 60], material: 'white-350g', thickness: .5 },
     'lock-flip-top-152020': { id: 152020, style: 'flip-top', options: { lockFlipTop: true }, size: [151.6, 100.6, 60.6], material: 'white-350g', thickness: .5 },
     'straight-tuck': { id: 102600, style: 'straight-tuck', size: [120, 60, 160], material: 'white-350g', thickness: .5 },
 };
@@ -374,8 +376,8 @@ export function catalogueMeasurement(params: BoxParams, slug: string) {
         || Object.entries(expected).some(([k,v]) => v !== options[k as keyof typeof options])) return;
     const [length, width, depth] = preset.size;
     const next: BoxParams = { ...params, length, width, depth, thickness: preset.thickness };
-    if ([220012, 102622, 245031, 246060, 151070, 100025, 112047, 112910, 102630, 10201104, 156221, 161015, 156216, 121082, 110900, 110890, 111070, 111080, 110810, 152020, 152210].includes(preset.id)) next.flapSizes = { standard: true };
-    if ([156216, 156221, 245031, 246060, 102630, 10201104, 112910, 112047, 100025, 100242, 152210, 152020].includes(preset.id)) next.measuredPaperPreset = true;
+    if ([220012, 102622, 245031, 246060, 151070, 100025, 112047, 112910, 102630, 10201104, 156221, 161015, 156216, 121082, 110900, 110890, 111070, 111080, 110810, 152020, 152210, 157080].includes(preset.id)) next.flapSizes = { standard: true };
+    if ([156216, 156221, 245031, 246060, 102630, 10201104, 112910, 112047, 100025, 100242, 152210, 152020, 157080].includes(preset.id)) next.measuredPaperPreset = true;
     if (preset.id === 16001002) {
         if (params.construction !== 'folding' || params.length !== length || params.width !== width || params.depth !== depth || params.thickness !== preset.thickness) return;
         next.measuredPaperPreset = true;
@@ -402,6 +404,7 @@ export function catalogueMeasurement(params: BoxParams, slug: string) {
 }
 
 export function isManufactureTemplate(params: BoxParams, material?: string) {
+    if (params.style === 'flip-top-renovate') return true; // 157080 defaults to Manufacture dimensions
     if (customMailerManufacture(params, material) || mailer150010Manufacture(params, material)) return true;
     if (display171002Stock(params, material)) return true;
     if (isInsert310016(params)) return true;
@@ -465,6 +468,19 @@ export function isManufactureTemplate(params: BoxParams, material?: string) {
 // Correct a new selection only. Leave existing custom calipers and the
 // admin's material library intact. See docs/pacdora-thickness-limits.md.
 export function catalogueCaliper(p: BoxParams, slug: string, library?: number | null) {
+    if (p.style === 'flip-top-renovate') {
+        // 157080 kraft calipers differ from local definitions (page, 2026-12-23):
+        // 120g 0.17 (greyed), 190g 0.3, 250g 0.4, 350g 0.5. Custom defaults
+        // observed: white/kraft 0.5, art 0.2; corrugated custom unverified.
+        const kraft: Record<string, number> = { 'kraft-120g': .17, 'kraft-190g': .3, 'kraft-250g': .4, 'kraft-350g': .5, 'kraft-custom': .5 };
+        if (kraft[slug] !== undefined) return kraft[slug];
+        if (slug === 'white-custom') return .5;
+        if (slug === 'art-custom') return .2;
+        if (slug === 'corrugated-custom') return 1.5;
+        if (slug === 'corrugated-n') return 1;
+        if (slug === 'corrugated-f') return 1.2;
+        if (slug === 'corrugated-be') return 4;
+    }
     // 189020 starts a new custom corrugated selection at 1.5 mm even from paper.
     if (p.style === 'fish-hang' && p.fishHangStock && slug === 'corrugated-custom') return 1.5;
     if (p.style === 'five-panel-folder') {
@@ -704,6 +720,7 @@ export function drawingForMaterial(params: BoxParams, stock: string): BoxParams 
     if (params.frontTab151120 && params.style === 'flip-top') return { ...params, measuredEditorStock: stock };
     if (params.pillow187000 && params.style === 'pillow') return { ...params, measuredEditorStock: stock };
     if (params.sleeve240012 && params.style === 'sleeve') return { ...params, measuredEditorStock: stock };
+    if (params.style === 'flip-top-renovate') return { ...params, measuredEditorStock: stock };
     if (params.drawer128030 && params.style === 'drawer') return { ...params, measuredEditorStock: stock };
     if (params.style === 'carry-handle' && !params.options?.window && params.flapSizes?.standard) {
         return { ...params, carryStock: stock };

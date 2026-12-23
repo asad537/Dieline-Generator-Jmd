@@ -73,6 +73,7 @@ class Product extends Model
         'roll-lid-base' => 'Double Wall Box with Lid',
         'lock-lid-base' => 'Locking Box with Lid',
         'flip-top-easy' => 'Easy Flip Top Box',
+        'flip-top-renovate' => 'Packaging Renovate Box',
         'octagon-flip-top' => 'Octagon Flip Top Box',
         'hanging-display' => 'Hanging Display Box',
         'hook-window' => 'Square Hanging Toy Box with Window',
@@ -106,6 +107,7 @@ class Product extends Model
         'shopping-bag' => ['window'],
         'polygon' => ['sides', 'window'],
         'envelope' => ['window'],
+        'flip-top-renovate' => ['window'],
         'insert' => ['holes'],
     ];
 
@@ -213,6 +215,7 @@ class Product extends Model
         'gift-sleeve-box' => ['gift'],
         'box-with-lid' => ['gift'],
         'easy-flip-top-box' => ['gift', 'retail'],
+        'packaging-renovate-box' => ['gift', 'retail'],
         'octagon-flip-top' => ['gift', 'retail'],
         'hanging-display-box' => ['gift'],
         'square-hanging-toy-box-with-window' => ['gift'],

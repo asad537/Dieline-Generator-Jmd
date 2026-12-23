@@ -19,6 +19,7 @@ import { bagFlapLimits } from './styles/bag';
 import { mailerFlapFields } from './mailerFlaps';
 import { fefco0300Values } from './styles/fefco0300';
 import { fefco0331Values } from './styles/fefco0331';
+import { renovateFlapSpecs } from './styles/flip-top-renovate';
 
 
 /**
@@ -256,6 +257,15 @@ const TUCK_KEYS: FlapKey[] = [
     'ampouleSlots',
 ] as FlapKey[];
 const TRAY_GROUPS: FlapGroup[] = [{ key: 'trayFlap', label: 'Tray flaps', size: 'trayFlap', more: [] }, { key: 'trayRim', label: 'Inner side rim', size: 'trayRim', more: [] }, { key: 'trayInnerInset', label: 'Inner side inset', size: 'trayInnerInset', more: [] }, { key: 'trayFoldOffset', label: 'Fold-line offset', size: 'trayFoldOffset', more: [] }, { key: 'bleed', label: 'Bleed', size: 'bleed', more: [] }];
+// Pacdora 157080 shows no flap controls; these local fields mirror the DXF
+// defaults and every one moves the dieline (verified in tests).
+const RENOVATE_GROUPS: FlapGroup[] = [
+    { key: 'renovateWing', label: 'Wing flaps', size: 'renovateWing', more: [] },
+    { key: 'renovateLid', label: 'Lid panel', size: 'renovateLid', more: [{ key: 'renovateTip', label: 'Tip flap' }] },
+    { key: 'renovateSleeve', label: 'Sleeve band', size: 'renovateSleeve', more: [{ key: 'renovateGlue', label: 'Sleeve glue flap' }] },
+    { key: 'partGap', label: 'Sleeve-to-box spacing', size: 'partGap', more: [] },
+    { key: 'bleed', label: 'Bleed', size: 'bleed', more: [] },
+];
 const SLEEVE_GROUPS: FlapGroup[] = [{ key: 'sleeveGlue', label: 'Glue flap', size: 'sleeveGlue', more: [{ key: 'sleeveGT', label: 'GT angle' }] }, { key: 'sleeveThumb', label: 'Thumb cut', size: 'sleeveThumb', more: [{ key: 'sleeveThumbOffset', label: 'Distance to crease' }] }, { key: 'bleed', label: 'Bleed', size: 'bleed', more: [] }];
 const fefcoReference = (codes: string[]): FlapField[] => codes.map((code) => ({ key: `fefco${code}` as FlapKey, label: `${code} (reference)`, readOnly: true }));
 const FEFCO_GROUPS: FlapGroup[] = [
@@ -301,6 +311,7 @@ export function flapGroups(params: BoxParams | null | undefined): FlapGroup[] {
     if (params.style === 'mailer') return MAILER_GROUPS;
     if (params.style === 'tray') return TRAY_GROUPS;
     if (params.style === 'sleeve') return SLEEVE_GROUPS;
+    if (params.style === 'flip-top-renovate') return RENOVATE_GROUPS;
     if (params.style === 'fefco-0217') return FEFCO_GROUPS;
     if (params.style === 'fefco-0300') return TELESCOPE_GROUPS;
     if (params.style === 'fefco-0331') return TELESCOPE_GROUPS.filter((group) => group.key !== 'telescopeFit');
@@ -637,6 +648,16 @@ export function flapFields(params: BoxParams): Record<FlapKey, { value: number; 
             fields[key as FlapKey] = { value, min: value, max: value, unit: params.unit };
         }
         return fields;
+    }
+    if (params.style === 'flip-top-renovate') {
+        const specs = renovateFlapSpecs(params);
+        const keys = { wing: 'renovateWing', lid: 'renovateLid', tip: 'renovateTip', sleeveBand: 'renovateSleeve', sleeveGlue: 'renovateGlue', spacing: 'partGap', bleed: 'bleed' } as const;
+        return Object.fromEntries(Object.entries(specs).map(([name, [fallback, min, max]]) => {
+            const k = keys[name as keyof typeof keys];
+            const value = params.flapSizes?.[k];
+            const mm = typeof value === 'number' && Number.isFinite(value) ? toMm(value, params.unit) : fallback;
+            return [k, { value: showFlap(k, Math.max(min, Math.min(max, mm)), params.unit), min: showFlap(k, min, params.unit), max: showFlap(k, max, params.unit), unit: params.unit }];
+        })) as Record<FlapKey, { value: number; min: number; max: number; unit: string }>;
     }
     if (params.style === 'sleeve') {
         const { L, D } = dims(params);
