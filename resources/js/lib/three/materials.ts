@@ -467,6 +467,25 @@ const COLOUR_RANGE: Record<string, readonly [number, number]> = { white: [0.2, 0
  * box's wrap, a custom colour, a material an admin has added): then only the editor's general limits hold.
  */
 export function thicknessRange(params: BoxParams | null, material: string): ThicknessRange | null {
+    // 157080: thickness is editable inside Pacdora's range for every enabled
+    // flute/custom grade (B-flute 2.5-3 mm on the page, 2026-12-23), even when
+    // the deployed material library names the stock with a caliper suffix
+    // (e.g. corrugated-b-275), which otherwise fell through to a locked
+    // fixed-thickness spec. Fixed paper weights keep their own caliper.
+    if (params?.style === 'flip-top-renovate') {
+        const slug = material.toLowerCase();
+        if (slug.includes('custom')) {
+            if (slug.includes('art')) return { min: 0.2, max: 0.5, fixed: false };
+            if (slug.includes('corrugated') || slug.includes('flute')) return { min: CUSTOM_FLUTE_MIN, max: 3, fixed: false };
+            return { min: 0.2, max: 0.8, fixed: false };
+        }
+        const flute = /(?:corrugated-|^)(n|f|e|b)(?:-flute|flute)?(?:-|$)/.exec(slug)?.[1]
+            ?? /^([nfeb])-flute/.exec(slug)?.[1];
+        if (flute && FLUTE_RANGE[flute]) {
+            const [min, max] = FLUTE_RANGE[flute];
+            return { min, max, fixed: false };
+        }
+    }
     if (params && measuredCartonStock(params)) {
         if (material === 'corrugated-aa') return { min: 9, max: 10, fixed: false };
         if (material === 'corrugated-bcb') return { min: 10, max: 10, fixed: true };

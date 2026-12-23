@@ -469,17 +469,19 @@ export function isManufactureTemplate(params: BoxParams, material?: string) {
 // admin's material library intact. See docs/pacdora-thickness-limits.md.
 export function catalogueCaliper(p: BoxParams, slug: string, library?: number | null) {
     if (p.style === 'flip-top-renovate') {
-        // 157080 kraft calipers differ from local definitions (page, 2026-12-23):
-        // 120g 0.17 (greyed), 190g 0.3, 250g 0.4, 350g 0.5. Custom defaults
-        // observed: white/kraft 0.5, art 0.2; corrugated custom unverified.
-        const kraft: Record<string, number> = { 'kraft-120g': .17, 'kraft-190g': .3, 'kraft-250g': .4, 'kraft-350g': .5, 'kraft-custom': .5 };
-        if (kraft[slug] !== undefined) return kraft[slug];
+        // 157080 authoritative sweep 2026-12-23: generic calipers selected
+        // on the page (kraft 190g 0.26, 250g 0.33, 350g 0.46; art 200g 0.2,
+        // 350g 0.32; N 1, F 1.2, E 1.5, B 3, corrugated custom 1.5).
+        // Earlier menu-label kraft calipers (0.3/0.4/0.5) were superseded.
+        const grades: Record<string, number> = {
+            'white-210g': .27, 'white-250g': .35, 'white-300g': .42, 'white-350g': .5, 'white-400g': .55,
+            'kraft-120g': .17, 'kraft-190g': .26, 'kraft-250g': .33, 'kraft-350g': .46, 'kraft-custom': .5,
+            'art-200g': .2, 'art-350g': .32, 'art-custom': .2,
+            'corrugated-n': 1, 'corrugated-f': 1.2, 'corrugated-e': 1.5, 'corrugated-b': 3,
+            'corrugated-custom': 1.5, 'corrugated-be': 4,
+        };
+        if (grades[slug] !== undefined) return grades[slug];
         if (slug === 'white-custom') return .5;
-        if (slug === 'art-custom') return .2;
-        if (slug === 'corrugated-custom') return 1.5;
-        if (slug === 'corrugated-n') return 1;
-        if (slug === 'corrugated-f') return 1.2;
-        if (slug === 'corrugated-be') return 4;
     }
     // 189020 starts a new custom corrugated selection at 1.5 mm even from paper.
     if (p.style === 'fish-hang' && p.fishHangStock && slug === 'corrugated-custom') return 1.5;

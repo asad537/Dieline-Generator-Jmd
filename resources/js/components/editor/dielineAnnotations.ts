@@ -349,6 +349,23 @@ export function pickBasicDimensions(result: DielineResult, side: BoxSide, params
     const pool = (primary.length ? primary : measured).sort((a, b) => b.area - a.area);
 
     const byId = new Map(measured.map((m) => [m.panel.id, m]));
+    // 157080 Packaging Renovate: Pacdora marks 150 across a main wall, 60 down it (width)
+    // and 60 down the top wall (depth), arrows inside the panels. Values follow custom sizes.
+    if (params?.style === 'flip-top-renovate') {
+        const front = byId.get('wall-front'), top = byId.get('wall-top');
+        if (front && top) {
+            const [length, width, depth] = [params.length, params.width, params.depth].map((v) => toMm(v, params.unit));
+            const common = { color: BASIC_DIM_COLOR, placement: 'inside' as const, fontSizeMm: Math.min(front.width, front.height) * 0.14 };
+            const y = front.minY + front.height * 0.75;
+            const frontX = front.minX + front.width * (side === 'inside' ? 0.25 : 0.75);
+            const topX = top.minX + top.width * (side === 'inside' ? 0.75 : 0.25);
+            return [
+                { ...common, x1: front.minX, x2: front.minX + length, y1: y, y2: y, valueMm: length, orientation: 'horizontal' },
+                { ...common, x1: frontX, x2: frontX, y1: front.minY, y2: front.minY + width, valueMm: width, orientation: 'vertical' },
+                { ...common, x1: topX, x2: topX, y1: top.minY, y2: top.minY + depth, valueMm: depth, orientation: 'vertical' },
+            ];
+        }
+    }
     if (params?.style === 'four-corner-tray' && params.measuredPaperPreset && params.unit === 'mm'
         && params.length === 305 && params.width === 202 && params.depth === 61 && result.dxfBleed) {
         const base = byId.get('base');

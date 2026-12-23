@@ -12,15 +12,18 @@
   (glue 13 + four ~62.25 panels, band 90) and main blank (tip 13, lid 84.85
   with three 30 x 36.74 oval holes + diamond side flaps, four 60 panels,
   wing flaps 59.5 with diagonal gussets, trapezoidal bottom flap 61.5).
-- Exact design areas (mm) at fixed Manufacture size: art200 t0.2
-  385.60x398.45; white210 t0.27 385.46x398.66; art350 t0.32 385.34x399.01;
-  white/kraft350 t0.5 385.0x399.35; corrugated N t1.0 384.0x400.85;
-  F t1.2 387.6x401.45. Calibration in
-  `styles/flip-top-renovate.ts` RENOVATE_157080_CALIBRATION.
-- Kraft calipers on this template: 120g 0.17 (greyed, not selectable),
-  190g 0.3, 250g 0.4, 350g 0.5. White/kraft custom start 0.5, art custom
-  0.2 (range 0.2-0.5), white custom range 0.2-0.8.
-- Unverified: exact design areas white250/300/400 and kraft190/250;
-  corrugated E/B/custom/C/BE/A/BB/BC/AB/AC/AA/BCB/BAC/BAA/ACA/AAA
-  selectability and areas; window options; Inside/Outer mode geometry.
-  Interpolated/extrapolated values are not marked matched.
+- Exact design areas (mm), authoritative sweep 2026-12-23, every enabled
+  grade at fixed Manufacture size: white210 t0.27 385.46x398.66, 250 t0.35
+  385.3x398.9, 300 t0.42 385.16x399.11, 350/custom t0.5 385x399.35, 400
+  t0.55 384.9x399.5; kraft190 t0.26 385.48x398.63, 250 t0.33 385.34x398.84,
+  350 t0.46 385.08x399.23; art200 t0.2 385.6x398.45, 350 t0.32
+  385.36x398.81; corrugated N t1 384x400.85, F t1.2 387.6x401.45, E/custom
+  t1.5 387x402.35, B t3 384x406.85. Calibration in
+  `styles/flip-top-renovate.ts` RENOVATE_157080_CALIBRATION; edited
+  thicknesses between points are interpolated, not measured.
+- Calipers selected on the page are generic: kraft 190g 0.26, 250g 0.33,
+  350g 0.46 (120g greyed, menu label 0.17); art 200g 0.2, 350g 0.32.
+  White/kraft custom start 0.5, art custom 0.2 (range 0.2-0.5), white
+  custom range 0.2-0.8.
+- Unverified: window options; Inside/Outer mode geometry; internal
+  geometry at non-default calipers beyond the recorded design areas.

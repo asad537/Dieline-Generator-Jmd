@@ -641,33 +641,171 @@ export const DRAWER_STEPS = { trayEnd: 0.62, sleeveFold: [0.3, 0.66], slide: [0.
  * gussets, then the inner walls front, ends, back) while the sleeve folds into a tube beside it on
  * the right; then the sleeve slides along the length over the drawer until it covers it.
  */
+/** Clip a sheet polygon to the half-plane a*x + b*y <= c (for 3D-only panel splits). */
+function clipHalfPlane(polygon: Pt[], a: number, b: number, c: number): Pt[] {
+    const out: Pt[] = [];
+    for (let i = 0; i < polygon.length; i++) {
+        const cur = polygon[i];
+        const prev = polygon[(i + polygon.length - 1) % polygon.length];
+        const dCur = a * cur.x + b * cur.y - c;
+        const dPrev = a * prev.x + b * prev.y - c;
+        if ((dCur <= 0) !== (dPrev <= 0)) {
+            const t = dPrev / (dPrev - dCur);
+            out.push({ x: prev.x + (cur.x - prev.x) * t, y: prev.y + (cur.y - prev.y) * t });
+        }
+        if (dCur <= 0) out.push(cur);
+    }
+    return out;
+}
+
 /**
  * 157080 Packaging Renovate: main flip-lid blank folds into the box and the
  * separate sleeve strip folds into a tube whose axis runs along the box
  * length, wrapping the closed box. Progress folds both pieces; the sleeve
  * slides in along +x as it closes instead of the generic drawer slide.
+ *
+ * Closed form (Pacdora 3D, checked 2026-12-23): a horizontal long prism,
+ * 150 x 60 x 60 at factory size, sleeve flush at one end covering the
+ * majority of the length, a short exposed end with diagonal flap seams,
+ * and the lid's oval holes concealed under the sleeve / on the back face.
+ * The flat blank's wing gussets and the lid's extra length cannot fold as
+ * single rigid plates (the wing would stick a full wall-depth past the
+ * front, the lid a quarter-depth below the base), so for 3D only those
+ * panels are split on their existing creases: the wing tail folds back
+ * flat over the end face along the horizontal gusset crease (its diagonal
+ * edge is the exposed end's diagonal seam), the wing's outer strip turns
+ * over the top, and the lid length beyond the front wall tucks under the
+ * base. The 2D dieline is untouched.
  */
 function renovateAssembly(result: DielineResult, p: number, board: number): AssemblyPiece[] {
-    const none = new Quaternion();
     const surface = result.combinedSheet ? { surface: 'main' } : {};
-    const tray = cachedPart(result, 'tray');
+    const trayPart = cachedPart(result, 'tray');
     const sleeve = cachedPart(result, 'sleeve');
-    const trayPos = centred(tray, none, board);
-    const sleevePos = centred(sleeve, none, board);
+    // Yaw half a turn so the plain front wall faces the camera and the
+    // oval-holed lid face is at the back, under the sleeve, as on Pacdora.
+    const orientation = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI);
+
+    const front = trayPart.panels.find((panel) => panel.id === 'wall-front');
+    const frontH = front ? bounds([front.polygon]).height : 60;
+    const lidPanel = trayPart.panels.find((panel) => panel.id === 'lid');
+    const lidBounds = lidPanel ? bounds([lidPanel.polygon]) : null;
+    // Sheet y where the lid has covered the front wall; beyond it tucks under.
+    const lidSplitY = lidBounds ? lidBounds.maxY - frontH : 0;
+    const lidTucks = !!lidBounds && lidSplitY > lidBounds.minY + 0.01;
+
+    const panels: Panel[] = [];
+    for (const panel of trayPart.panels) {
+        const textureBounds = panel.textureBounds ?? bounds([panel.polygon]);
+        if (panel.id === 'wing-left' || panel.id === 'wing-right') {
+            const gusset = panel.creases?.find((crease) => Math.abs(crease.a.y - crease.b.y) < 0.01);
+            const splitY = gusset ? gusset.a.y : panel.hinge!.b.y;
+            const edgeX = panel.hinge!.a.x;
+            const dir = bounds([panel.polygon]).minX + bounds([panel.polygon]).width / 2 > edgeX ? 1 : -1;
+            const stripX = edgeX + dir * frontH;
+            const main = clipHalfPlane(panel.polygon, 0, 1, splitY);
+            const core = clipHalfPlane(main, dir, 0, dir * stripX);
+            const strip = clipHalfPlane(main, -dir, 0, -dir * stripX);
+            const tail = clipHalfPlane(panel.polygon, 0, -1, -splitY);
+            panels.push({ ...panel, polygon: core, textureBounds, creases: undefined });
+            if (strip.length >= 3) {
+                const stripBounds = bounds([strip]);
+                panels.push({
+                    ...panel, id: `${panel.id}-top`, name: `${panel.name} top strip`,
+                    polygon: strip, textureBounds, creases: undefined, slits: undefined,
+                    parentId: panel.id, foldAngle: 90, foldStage: [0.4, 0.7],
+                    hinge: { a: { x: stripX, y: stripBounds.minY }, b: { x: stripX, y: stripBounds.maxY } },
+                });
+            }
+            if (tail.length >= 3) {
+                const tailBounds = bounds([tail]);
+                panels.push({
+                    ...panel, id: `${panel.id}-tail`, name: `${panel.name} gusset tail`,
+                    polygon: tail, textureBounds, creases: undefined, slits: undefined,
+                    parentId: panel.id, foldAngle: 180, foldStage: [0.35, 0.65],
+                    hinge: { a: { x: tailBounds.minX, y: splitY }, b: { x: tailBounds.maxX, y: splitY } },
+                });
+            }
+        } else if (panel.id === 'lid' && lidTucks) {
+            const main = clipHalfPlane(panel.polygon, 0, -1, -lidSplitY);
+            const lower = clipHalfPlane(panel.polygon, 0, 1, lidSplitY);
+            // An oval hole crosses the tuck line by a fraction of a mm; clip
+            // each hole to its piece so neither piece carries a hole edge
+            // past its own outline.
+            const clippedHoles = (a: number, b: number, c: number) => panel.holes
+                ?.map((hole) => clipHalfPlane(hole, a, b, c))
+                .filter((hole) => hole.length >= 3);
+            panels.push({
+                ...panel, polygon: main, textureBounds,
+                holes: clippedHoles(0, -1, -lidSplitY),
+            });
+            panels.push({
+                ...panel, id: 'lid-lower', name: 'Lid tuck-under', polygon: lower, textureBounds,
+                holes: clippedHoles(0, 1, lidSplitY),
+                parentId: 'lid', foldAngle: 90, foldStage: [0.8, 1],
+                hinge: { a: { x: lidBounds!.minX, y: lidSplitY }, b: { x: lidBounds!.maxX, y: lidSplitY } },
+            });
+        } else if ((panel.id === 'lid-flap-left' || panel.id === 'lid-flap-right') && lidTucks) {
+            const edgeX = panel.hinge!.a.x;
+            const upper = clipHalfPlane(panel.polygon, 0, -1, -lidSplitY);
+            const lower = clipHalfPlane(panel.polygon, 0, 1, lidSplitY);
+            if (upper.length >= 3) {
+                panels.push({
+                    ...panel, polygon: upper, textureBounds, creases: undefined,
+                    hinge: { a: { x: edgeX, y: lidSplitY }, b: { x: edgeX, y: lidBounds!.maxY } },
+                });
+            }
+            if (lower.length >= 3) {
+                panels.push({
+                    ...panel, id: `${panel.id}-lower`, polygon: lower, textureBounds, creases: undefined,
+                    parentId: 'lid-lower',
+                    hinge: { a: { x: edgeX, y: lidBounds!.minY }, b: { x: edgeX, y: lidSplitY } },
+                });
+            }
+        } else if (panel.id === 'tip-flap' && lidTucks) {
+            panels.push({ ...panel, parentId: 'lid-lower' });
+        } else {
+            panels.push(panel);
+        }
+    }
+    const tray = { ...trayPart, panels };
+
+    const trayPos = centred(tray, orientation, board);
+    const sleevePos = centred(sleeve, orientation, board);
     // Align the sleeve tube centre with the folded box centre (y/z), so the
     // band wraps the box body rather than sitting on the floor beside it.
-    const trayBox = foldedBounds(tray.panels, 1, none);
-    const sleeveBox = foldedBounds(sleeve.panels, 1, none);
+    const trayBox = foldedBounds(tray.panels, 1, orientation);
+    const sleeveBox = foldedBounds(sleeve.panels, 1, orientation);
     const trayCentre = trayBox.getCenter(new Vector3());
     const sleeveCentre = sleeveBox.getCenter(new Vector3());
     sleevePos[1] += (trayPos[1] + trayCentre.y) - (sleevePos[1] + sleeveCentre.y);
     sleevePos[2] += (trayPos[2] + trayCentre.z) - (sleevePos[2] + sleeveCentre.z);
     const trayLength = trayBox.max.x - trayBox.min.x;
     const sleeveBand = sleeveBox.max.x - sleeveBox.min.x;
+    // Flush with the left end, covering the majority of the length; the
+    // exposed remainder is the short end with the diagonal flap seams.
+    sleevePos[0] -= Math.max(0, (trayLength - sleeveBand) / 2);
+    // The sleeve tube is a little larger than the box cross-section, so
+    // centred on the box it would dip below the floor; rest the whole
+    // assembly on the sleeve instead, lifting the box inside it.
+    const lift = board - (sleevePos[1] + sleeveBox.min.y);
+    if (lift > 0) {
+        trayPos[1] += lift;
+        sleevePos[1] += lift;
+    }
     const slide = (1 - p) * (trayLength / 2 + sleeveBand / 2 + 30);
+    // Mid-fold the gusset tails and tuck-under swing below the closed
+    // footprint; rest the whole assembly on the floor throughout.
+    const currentMinY = Math.min(
+        foldedBounds(tray.panels, p, orientation).min.y + trayPos[1],
+        foldedBounds(sleeve.panels, p, orientation).min.y + sleevePos[1],
+    );
+    if (currentMinY < board) {
+        trayPos[1] += board - currentMinY;
+        sleevePos[1] += board - currentMinY;
+    }
     return [
-        { key: 'tray', ...surface, result: tray, fold: p, orientation: none, position: trayPos },
-        { key: 'sleeve', ...surface, result: sleeve, fold: p, orientation: none, position: [sleevePos[0] + slide, sleevePos[1], sleevePos[2]] },
+        { key: 'tray', ...surface, result: tray, fold: p, orientation, position: trayPos },
+        { key: 'sleeve', ...surface, result: sleeve, fold: p, orientation, position: [sleevePos[0] + slide, sleevePos[1], sleevePos[2]] },
     ];
 }
 

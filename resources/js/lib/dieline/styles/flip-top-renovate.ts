@@ -18,26 +18,39 @@ import { clamp, dims, hinge } from './parts';
  * flap 60.5. Panel polygons below are the DXF coordinates (x-30,
  * 462.353-y) at factory size, scaled parametrically for other sizes.
  *
- * Thickness calibration: exact design areas observed on the page at fixed
- * Manufacture 150 x 60 x 60 (inches converted to mm). Width shrinks as board
- * thickens through paperboard/N-flute, then jumps at F-flute; height grows.
- * Points not listed (white 250/300/400, kraft 190/250 exact areas, flutes
- * beyond F) were not retained/checked and are interpolated/extrapolated.
+ * Thickness calibration: authoritative design-area sweep 2026-12-23, every
+ * enabled grade selected one by one at fixed Manufacture 150 x 60 x 60.
+ * Width shrinks as paperboard thickens, drops at N-flute, jumps at F/E,
+ * then drops again at B-flute; height grows throughout. Edited thicknesses
+ * between recorded points are interpolated, not claimed measured.
  */
 export const RENOVATE_157080_CALIBRATION = {
     // [thickness mm, design-area width mm, design-area height mm]
     points: [
-        [0.2, 385.6, 398.453], // art 200g
-        [0.27, 385.46, 398.663], // white 210g
-        [0.32, 385.34, 399.013], // art 350g
-        [0.5, 385.0, 399.353], // white/kraft 350g, white/kraft custom
-        [1.0, 384.0, 400.853], // corrugated N
-        [1.2, 387.6, 401.453], // corrugated F
+        [0.2, 385.6, 398.45], // art 200g / art custom
+        [0.26, 385.48, 398.63], // kraft 190g
+        [0.27, 385.46, 398.66], // white 210g
+        [0.32, 385.36, 398.81], // art 350g
+        [0.33, 385.34, 398.84], // kraft 250g
+        [0.35, 385.3, 398.9], // white 250g
+        [0.42, 385.16, 399.11], // white 300g
+        [0.46, 385.08, 399.23], // kraft 350g
+        [0.5, 385.0, 399.35], // white 350g / white+kraft custom
+        [0.55, 384.9, 399.5], // white 400g
+        [1.0, 384.0, 400.85], // corrugated N
+        [1.2, 387.6, 401.45], // corrugated F
+        [1.5, 387.0, 402.35], // corrugated E / corrugated custom
+        [3.0, 384.0, 406.85], // corrugated B
     ] as const,
-    /** Design-area offset from the t = 0.5 sheet, interpolated between points. */
+    /**
+     * Design-area offset from the t = 0.5 sheet, interpolated between points.
+     * Sweep heights are Pacdora's 2-decimal display; the DXF sheet is
+     * 399.353 tall, so height offsets are taken from 399.35 and every
+     * recorded height reproduces exactly at display precision.
+     */
     offset(t: number): { width: number; height: number } {
         const pts = RENOVATE_157080_CALIBRATION.points;
-        const at = (i: number) => ({ width: pts[i][1] - 385.0, height: pts[i][2] - 399.353 });
+        const at = (i: number) => ({ width: pts[i][1] - 385.0, height: pts[i][2] - 399.35 });
         if (t <= pts[0][0]) {
             const s = (t - pts[0][0]) / (pts[1][0] - pts[0][0]);
             const a = at(0), b = at(1);
@@ -50,12 +63,8 @@ export const RENOVATE_157080_CALIBRATION = {
                 return { width: a.width + (b.width - a.width) * s, height: a.height + (b.height - a.height) * s };
             }
         }
-        // Beyond F-flute (unverified): continue the last slope, capped.
-        const extra = t - 1.2;
-        return {
-            width: Math.min(2.6 + 18 * extra, 60),
-            height: Math.min(2.1 + 3 * extra, 30),
-        };
+        // Past B-flute the template greys out (max 3 mm); hold the B point.
+        return at(pts.length - 1);
     },
 };
 

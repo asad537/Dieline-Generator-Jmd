@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { extractPart, generateDieline } from '../../lib/dieline';
+import { extractPart, generateDieline, sheetBoxes } from '../../lib/dieline';
 import type { BoxParams, BoxStyle } from '../../types/design';
 import { buildOverallDimensionSpecs, formatDimension, pickBasicDimensions } from './dielineAnnotations';
 
@@ -18,6 +18,50 @@ describe('dielineAnnotations', () => {
         const specs = pickBasicDimensions(result, 'outside');
         expect(specs.map((spec) => Math.round(spec.valueMm))).toEqual([220, 100, 70]);
     });
+    it('labels 157080 renovate 150/60/60 inside main panels, updating with custom size', () => {
+        for (const [length, width, depth] of [[150, 60, 60], [180, 80, 70]] as const) {
+            const params: BoxParams = { style: 'flip-top-renovate', length, width, depth, thickness: 0.5, unit: 'mm', construction: 'folding' };
+            const result = generateDieline(params);
+            for (const side of ['outside', 'inside'] as const) {
+                const specs = pickBasicDimensions(result, side, params);
+                expect(specs.map((s) => [s.orientation, s.valueMm, s.placement])).toEqual([
+                    ['horizontal', length, 'inside'],
+                    ['vertical', width, 'inside'],
+                    ['vertical', depth, 'inside'],
+                ]);
+                // Arrows lie inside the sheet/panels, spans equal the labelled size.
+                for (const s of specs) {
+                    expect(Math.hypot(s.x2 - s.x1, s.y2 - s.y1)).toBeCloseTo(s.valueMm, 6);
+                    expect(Math.min(s.x1, s.x2)).toBeGreaterThanOrEqual(0);
+                    expect(Math.max(s.x1, s.x2)).toBeLessThanOrEqual(result.overallSize.width);
+                }
+            }
+        }
+    });
+
+    it('157080 piece overall labels equal piece bounds on every enabled grade/flute', () => {
+        // Template calipers per enabled grade (kraft-120 and flutes past B greyed).
+        const calipers = [0.27, 0.35, 0.42, 0.5, 0.55, 0.3, 0.4, 0.2, 0.32, 1, 1.2, 1.5, 3];
+        for (const thickness of calipers) {
+            const params: BoxParams = { style: 'flip-top-renovate', length: 150, width: 60, depth: 60, thickness, unit: 'mm', construction: 'folding' };
+            const result = generateDieline(params);
+            const pieces = sheetBoxes(result);
+            expect(pieces.map((p) => p.part), `t=${thickness}`).toEqual(['sleeve', 'tray']);
+            const labels = buildOverallDimensionSpecs(result).map((s) => s.valueMm);
+            expect(labels, `t=${thickness}`).toEqual([
+                pieces[0].width, pieces[0].height, pieces[1].width, pieces[1].height,
+            ]);
+            // Sleeve band is the 90mm flap; box height is the sheet height.
+            expect(pieces[0].width).toBeCloseTo(90, 6);
+            expect(pieces[1].height).toBeCloseTo(result.overallSize.height, 6);
+            expect(pickBasicDimensions(result, 'outside', params).map((s) => s.valueMm)).toEqual([150, 60, 60]);
+        }
+        // User screenshot case, B-flute t=3: labels read Sleeve 90 x 271.5, Box 324 x 406.85.
+        const bFlute = generateDieline({ style: 'flip-top-renovate', length: 150, width: 60, depth: 60, thickness: 3, unit: 'mm', construction: 'folding' });
+        expect(buildOverallDimensionSpecs(bFlute).map((s) => Math.round(s.valueMm * 100) / 100))
+            .toEqual([90, 271.5, 324, 406.85]);
+    });
+
     it('formats dimensions cleanly in mm and inches', () => {
         expect(formatDimension(220, 'mm')).toBe('220 mm');
         expect(formatDimension(5.56, 'mm')).toBe('5.56 mm');
