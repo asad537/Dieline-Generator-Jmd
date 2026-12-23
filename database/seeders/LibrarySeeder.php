@@ -60,8 +60,11 @@ class LibrarySeeder extends Seeder
             // Kraft Paperboard
             'kraft-120g' => ['120g kraft paperboard(0.14mm)', 'board', ['group' => 'Kraft Paperboard', 'thicknessMm' => 0.14, 'sortOrder' => 60, 'outside' => '#c8a27a', 'inside' => '#b98f63', 'roughness' => 0.9, 'bumpScale' => 0.12, 'constructions' => ['paper', 'rigid']]],
             'kraft-190g' => ['190g kraft paperboard(0.26mm)', 'board', ['group' => 'Kraft Paperboard', 'thicknessMm' => 0.26, 'sortOrder' => 70, 'outside' => '#c8a27a', 'inside' => '#b98f63', 'roughness' => 0.91, 'bumpScale' => 0.14, 'constructions' => ['folding', 'tray']]],
+            'kraft-200g' => ['200g kraft paperboard', 'board', ['group' => 'Kraft Paperboard', 'thicknessMm' => 0.24, 'sortOrder' => 72, 'outside' => '#c8a27a', 'inside' => '#b98f63', 'roughness' => 0.91, 'bumpScale' => 0.14, 'constructions' => ['folding', 'tray']]],
             'kraft-250g' => ['250g kraft paperboard(0.33mm)', 'board', ['group' => 'Kraft Paperboard', 'thicknessMm' => 0.33, 'sortOrder' => 80, 'outside' => '#c8a27a', 'inside' => '#b98f63', 'roughness' => 0.92, 'bumpScale' => 0.14, 'constructions' => ['folding', 'tray']]],
             'kraft-350g' => ['350g kraft paperboard(0.46mm)', 'board', ['group' => 'Kraft Paperboard', 'thicknessMm' => 0.46, 'sortOrder' => 90, 'outside' => '#c8a27a', 'inside' => '#b98f63', 'roughness' => 0.93, 'bumpScale' => 0.15, 'constructions' => ['folding', 'tray']]],
+            'kraft-300g' => ['300g kraft paperboard', 'board', ['group' => 'Kraft Paperboard', 'thicknessMm' => 0.38, 'sortOrder' => 84, 'outside' => '#c8a27a', 'inside' => '#b98f63', 'roughness' => 0.92, 'bumpScale' => 0.14, 'constructions' => ['folding', 'tray']]],
+            'kraft-400g' => ['400g kraft paperboard', 'board', ['group' => 'Kraft Paperboard', 'thicknessMm' => 0.54, 'sortOrder' => 94, 'outside' => '#c8a27a', 'inside' => '#b98f63', 'roughness' => 0.93, 'bumpScale' => 0.15, 'constructions' => ['folding', 'tray']]],
             'kraft-custom' => ['Custom kraft paperboard', 'board', ['group' => 'Kraft Paperboard', 'customizable' => true, 'sortOrder' => 100, 'outside' => '#c8a27a', 'inside' => '#b98f63', 'roughness' => 0.92, 'bumpScale' => 0.14, 'constructions' => ['folding', 'tray', 'paper', 'rigid']]],
 
             // Art Paper

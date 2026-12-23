@@ -10,21 +10,36 @@ import { clamp, dims, hinge } from './parts';
  *
  * Reference evidence (2026-12-23, public page, no login): factory 164 × 164 × 270 mm
  * Manufacture, white-350g t=0.5. The free DXF download at those defaults contains two
- * offset copies of one net; a single copy's cut bounds are 680.5 × 529 mm, exactly the
- * editor Design area 26.7913 × 20.8268 in. Wall row: glue 25, panels 164/164/164/163.5
- * (last wall trimmed 0.5), height 270. Top: heart-tab lid flaps 82 deep + 62 heart on
- * panels 1/3, trapezoidal tuck flaps 103 deep on panels 2/4. Bottom closure 115 deep.
+ * one net (x 30…710.5, y 63…592 in DXF coordinates; sheet x = DXF x − 30,
+ * sheet y = 448 − DXF y); cut bounds are 680.5 × 529 mm, exactly the editor
+ * Design area 26.7913 × 20.8268 in. Wall row: glue 25 tapered 15°, panels
+ * 164/164/164/163.5 (last wall trimmed 0.5), height 270. Top: lid flaps 82 deep
+ * (0.5 relief at the root) + true heart tabs 62 deep on panels 1/3 — diagonal
+ * sides from a 41-wide base to r21 lobes centred ±20, dip 47.403 below the base —
+ * with a 3 × 40 centre slit; trapezoidal tuck flaps 103 deep on panels 2/4, shoulder
+ * 81 wide at 82 deep, two r4-cornered tip lobes split by a 2-wide slit running from
+ * the tip through the 82-deep tip crease to 52 deep. Bottom closure 115 deep:
+ * notched rectangles (55-wide, 33-deep, r8 notch) on panels 1/3 and mirrored
+ * diagonal trapezoids (76.5 deep) on panels 2/4. Creases: top hinges full width,
+ * bottom hinges inset 0.4, verticals stopping 0.2 short of the bottom, heart and
+ * tuck-tip hinges split by their slits. All read point-by-point from the DXF.
  * Fixture: resources/js/fixtures/dielines/tuck-lid-110090-164x164x270-white-350g-0.5mm-reference.dxf
  *
- * Thickness behaviour is per-template and unusual: the Design area stayed exactly
- * 680.5 × 529 mm for every grade checked (white 210–400g, kraft 190g) — manufacture
- * creases are fixed — while Inner shrank, Outer grew and Cut/Crease lengths moved.
- * So the outline bounds here never move with t; instead the relief inset, centre slit
+ * Thickness behaviour is per-template: the Design area stayed exactly
+ * 680.5 × 529 mm for the paper grades checked (white 210–400g) while Inner shrank,
+ * Outer grew and Cut/Crease lengths moved; at t=3 (B-flute) Pacdora shows
+ * 680 × 529 mm (user screenshot 2026-12-23) — the last wall trims further as
+ * board thickens (see tuckLid110090Trim; per-grade sweep pending, values between
+ * the two measured points are interpolated, not claimed exact).
+ * The relief inset, centre slit
  * and notch geometry move with t, keeping every thickness' cut path distinct.
  * Inner ≈ manufacture − (1.2t, 1.2t, 3.2t), Outer ≈ manufacture + 0.8t (fitted to the
- * editor Info values at t=0.27…0.55; see docs note). Corrugated/art selectability and
- * their exact geometry are unverified — the same fixed-crease model is applied and
- * documented as such, never marked matched.
+ * editor Info values at t=0.27…0.55; see docs note). Picker verified 2026-12-23:
+ * white all grades + Custom on; kraft 120g greyed, 200/250/300/350/400g + Custom on
+ * (calipers 0.15/0.24/0.28/0.38/0.44/0.54); art 200/350g + Custom on (0.19/0.39);
+ * corrugated N/F/E/B/C/BE + Custom on (0.64/0.8/1.58/2.75/3.6/3.9), A and every
+ * multiwall greyed. Exact geometry at those other calipers is unverified — the same
+ * fixed-crease model is applied and documented as such, never marked matched.
  */
 export const TUCK_LID_110090_REFERENCE = {
     id: 110090,
@@ -40,33 +55,55 @@ export const TUCK_LID_110090_REFERENCE = {
     ],
 } as const;
 
-/** Relief inset at flap roots: 0.5 mm at t=0.5 (DXF), moving with board, bounds fixed. */
+/**
+ * Last-wall trim by thickness: 0.5 mm through the paper grades (overall
+ * 680.5 mm wide, measured), 1.0 mm at t=3 (overall 680 mm, measured).
+ * Linear between those points; sweep table pending for the grades between.
+ */
+export function tuckLid110090Trim(t: number): number {
+    if (t <= 0.55) return 0.5;
+    return 0.5 + (0.5 * (t - 0.55)) / (3 - 0.55);
+}
+
+/** Relief inset at flap roots: 0.5 mm at t=0.5 (DXF), moving with board. */
 export function tuckLid110090Relief(t: number, base = 0.5): number {
     const delta = t <= 0.5 ? t - 0.5 : 1.2 * Math.log(1 + (t - 0.5));
     return Math.max(0.05, base + delta);
 }
 
-function heartTab(cx: number, baseY: number, height: number, panelWidth: number): Pt[] {
-    const s = panelWidth / 164;
-    const r = Math.max(2, (height * 21) / 62);
-    const cy = baseY - height + r;
-    const neck = Math.min(panelWidth * 0.45, 40.5 * s + height * 0.1);
-    const lobe = Math.min(panelWidth * 0.3, 20 * s + r * 0.2);
-    const arc = (centerX: number, from: number, to: number): Pt[] => {
-        const pts: Pt[] = [];
-        const steps = 14;
-        const angles = Array.from({ length: steps + 1 }, (_, i) => from + ((to - from) * i) / steps);
-        if (from < Math.PI * 1.5 && to > Math.PI * 1.5) angles.push(Math.PI * 1.5);
-        angles.sort((a, b) => a - b);
-        for (const a of angles) {
-            pts.push(pt(centerX + r * Math.cos(a), cy + r * Math.sin(a)));
-        }
-        return pts;
-    };
-    // Angles in sheet coordinates (y down): lobe tops are at -90°.
-    const left = arc(cx - lobe, Math.PI * 0.78, Math.PI * 1.92);
-    const right = arc(cx + lobe, Math.PI * 1.08, Math.PI * 2.22);
-    return [pt(cx - neck, baseY), ...left, ...right, pt(cx + neck, baseY)];
+/** Arc points in sheet coordinates; angles are DXF (y-up) degrees, so y flips. */
+function arcPts(cx: number, cy: number, rx: number, ry: number, fromDeg: number, toDeg: number, steps = 24): Pt[] {
+    const angles = Array.from({ length: steps + 1 }, (_, i) => fromDeg + ((toDeg - fromDeg) * i) / steps);
+    // Keep cardinal points exact (lobe tops, arc ends) instead of sampling past them.
+    for (const cardinal of [-360, -270, -180, -90, 0, 90, 180, 270]) {
+        if (cardinal > Math.min(fromDeg, toDeg) && cardinal < Math.max(fromDeg, toDeg)) angles.push(cardinal);
+    }
+    angles.sort((a, b) => (fromDeg <= toDeg ? a - b : b - a));
+    return angles.map((deg) => {
+        const a = (deg * Math.PI) / 180;
+        return pt(cx + rx * Math.cos(a), cy - ry * Math.sin(a));
+    });
+}
+
+/**
+ * The DXF heart, exact at factory size: base segment 41 wide at the lid edge,
+ * straight diagonal sides out to (∓37.904, −30.026), then r21 lobes centred
+ * (±20, −41) meeting at the centre dip (0, −47.403); lobe tops at −62.
+ * A true heart — pointed V at the base corners, not a rounded blob.
+ */
+function heartTab(cx: number, baseY: number, height: number, panelWidth: number, shift = 0): Pt[] {
+    const sx = panelWidth / 164;
+    const sy = height / 62;
+    const diag = 37.904 + shift;
+    const left = arcPts(cx - 20 * sx, baseY - 41 * sy, 21 * sx, 21 * sy, -148.4936894739361, -342.2472098380533);
+    const right = arcPts(cx + 20 * sx, baseY - 41 * sy, 21 * sx, 21 * sy, 162.24720983805332, -31.50631052606395);
+    return [
+        pt(cx - 20.5 * sx, baseY),
+        pt(cx - diag * sx, baseY - 30.026 * sy),
+        ...left.slice(1),
+        ...right.slice(1),
+        pt(cx + 20.5 * sx, baseY),
+    ];
 }
 
 export function tuckLid110090Panels(params: BoxParams): Panel[] {
@@ -76,7 +113,7 @@ export function tuckLid110090Panels(params: BoxParams): Panel[] {
     const slitWidth = Math.max(0.8, f.slotWidth + 0.8 * (t - 0.5));
     const slitLength = Math.max(4, f.slitLength + 2 * Math.log(1 + Math.max(0, t - 0.5)) + Math.min(0, t - 0.5));
     const glue = f.glue;
-    const widths = [L, W, L, Math.max(10, W - 0.5)];
+    const widths = [L, W, L, Math.max(10, W - tuckLid110090Trim(t))];
     const xs = [glue];
     for (const w of widths) xs.push(xs[xs.length - 1] + w);
     const ids = ['back', 'side-1', 'front', 'side-2'];
@@ -94,7 +131,7 @@ export function tuckLid110090Panels(params: BoxParams): Panel[] {
             id: ids[i],
             name: names[i],
             polygon: rect(xs[i], 0, widths[i], D),
-            ...(parents[i] ? { parentId: parents[i], hinge: hinge(pt(hingeX[i], 0), pt(hingeX[i], D)) } : {}),
+            ...(parents[i] ? { parentId: parents[i], hinge: hinge(pt(hingeX[i], 0), pt(hingeX[i], D - 0.2)) } : {}),
             foldAngle: parents[i] ? 90 : 0,
             foldStage: [0, 0.3],
             side: 'outside',
@@ -106,7 +143,7 @@ export function tuckLid110090Panels(params: BoxParams): Panel[] {
         id: 'glue',
         name: 'Glue Flap',
         polygon: [pt(0, taper), pt(glue, 0), pt(glue, D), pt(0, D - taper)],
-        hinge: hinge(pt(glue, 0), pt(glue, D)),
+        hinge: hinge(pt(glue, 0), pt(glue, D - 0.2)),
         parentId: 'back',
         foldAngle: 90,
         foldStage: [0.05, 0.35],
@@ -114,32 +151,42 @@ export function tuckLid110090Panels(params: BoxParams): Panel[] {
     });
 
     // Top closure: heart-tab lid flaps on panels 1/3, trapezoidal tuck flaps on 2/4.
+    // Every coordinate below is the DXF's at factory size (see header), scaled by
+    // panel width / flap depth for other sizes; `shift` carries the thickness
+    // relief so bounds stay fixed while the cut moves with t.
+    const shift = relief - 0.5;
     for (let i = 0; i < 4; i++) {
         const x = xs[i];
         const w = widths[i];
         const cx = x + w / 2;
+        const sx = Math.min(L, W) / 164;
         if (i % 2 === 0) {
             const depth = f.lidFlap;
+            const half = slitWidth / 2;
+            const slitEnd = -depth + slitLength;
             panels.push({
                 id: `lid-${ids[i]}`,
                 name: `Heart Lid ${i / 2 + 1}`,
-                polygon: rect(x + relief, -depth, w - 2 * relief, depth),
+                // Relief-inset rectangle; the centre slit is a notch in its top
+                // edge (3 wide, 40 long, r1.5 end), exactly as cut in the DXF.
+                polygon: [
+                    pt(x + relief, -relief), pt(x + relief, -depth), pt(cx - half, -depth),
+                    pt(cx - half, slitEnd),
+                    ...arcPts(cx, slitEnd, half, half, 180, 0, 12).slice(1),
+                    pt(cx + half, -depth), pt(x + w - relief, -depth), pt(x + w - relief, -relief),
+                ],
                 hinge: hinge(pt(x, 0), pt(x + w, 0)),
-                hingeGaps: [{ a: pt(x, 0), b: pt(x + relief, 0) }, { a: pt(cx - slitWidth / 2, 0), b: pt(cx + slitWidth / 2, 0) }, { a: pt(x + w - relief, 0), b: pt(x + w, 0) }],
                 parentId: ids[i],
                 foldAngle: 90,
                 foldStage: [0.55, 0.8],
                 side: 'outside',
-                slits: [
-                    { a: pt(cx - slitWidth / 2, -depth), b: pt(cx - slitWidth / 2, -depth + slitLength) },
-                    { a: pt(cx + slitWidth / 2, -depth), b: pt(cx + slitWidth / 2, -depth + slitLength) },
-                ],
             });
             panels.push({
                 id: `heart-${ids[i]}`,
                 name: `Heart Tab ${i / 2 + 1}`,
-                polygon: heartTab(cx, -depth, f.lidTab, w),
-                hinge: hinge(pt(cx - w * 0.25, -depth), pt(cx + w * 0.25, -depth)),
+                polygon: heartTab(cx, -depth, f.lidTab, w, shift),
+                hinge: hinge(pt(cx - 20.5 * sx, -depth), pt(cx + 20.5 * sx, -depth)),
+                hingeGaps: [{ a: pt(cx - half, -depth), b: pt(cx + half, -depth) }],
                 parentId: `lid-${ids[i]}`,
                 foldAngle: 0,
                 foldStage: [0.8, 1],
@@ -148,79 +195,109 @@ export function tuckLid110090Panels(params: BoxParams): Panel[] {
             });
         } else {
             const depth = f.tuck;
-            const shoulder = depth * (82 / 103);
-            const tipHalf = Math.min(w * 0.45, (w * 39) / 164 + relief);
-            const shoulderHalf = Math.min(w / 2 - relief, (w * 40.5) / 164 + relief);
+            const sy = depth / 103;
+            const shoulderY = -82 * sy;
+            const stepY = -82.5 * sy;
+            const tipSideY = -99 * sy;
+            const tipY = -depth;
+            // Slit: 2 wide at factory, from the tip through the tip crease
+            // (82 deep) to 52 deep, r1 end — not floating inside the flap.
+            const slitHalf = Math.max(0.4, slitWidth / 3);
+            const slitEndY = -(82 - Math.max(5, slitLength - 10)) * sy;
+            const sh = (40.5 + shift) * sx;
+            const lobe = (41 + shift) * sx;
+            const tipIn = (37 + shift) * sx;
+            const r4x = 4 * sx;
+            const r4y = 4 * sy;
             panels.push({
                 id: `tuck-${ids[i]}`,
                 name: `Tuck Flap ${i === 1 ? 1 : 2}`,
                 polygon: [
-                    pt(x + relief, 0),
-                    pt(cx - shoulderHalf, -shoulder),
-                    pt(cx - shoulderHalf, -depth + 4),
-                    pt(cx - tipHalf, -depth),
-                    pt(cx + tipHalf, -depth),
-                    pt(cx + shoulderHalf, -depth + 4),
-                    pt(cx + shoulderHalf, -shoulder),
-                    pt(x + w - relief, 0),
+                    pt(x, 0),
+                    pt(x + 0.447 * sx, -0.276 * sy),
+                    pt(cx - sh, shoulderY),
+                    pt(cx - lobe, stepY),
+                    pt(cx - lobe, tipSideY),
+                    ...arcPts(cx - tipIn, tipSideY, r4x, r4y, 180, 90, 8).slice(1),
+                    pt(cx - 5 * sx, tipY),
+                    ...arcPts(cx - 5 * sx, tipSideY, r4x, r4y, 90, 0, 8).slice(1),
+                    pt(cx - slitHalf, slitEndY),
+                    ...arcPts(cx, slitEndY, slitHalf, slitHalf, 180, 0, 8).slice(1),
+                    pt(cx + slitHalf, tipSideY),
+                    ...arcPts(cx + 5 * sx, tipSideY, r4x, r4y, 180, 90, 8).slice(1),
+                    pt(cx + tipIn, tipY),
+                    ...arcPts(cx + tipIn, tipSideY, r4x, r4y, 90, 0, 8).slice(1),
+                    pt(cx + lobe, stepY),
+                    pt(cx + sh, shoulderY),
+                    pt(x + w - 0.447 * sx, -0.276 * sy),
+                    pt(x + w, 0),
                 ],
                 hinge: hinge(pt(x, 0), pt(x + w, 0)),
-                hingeGaps: [{ a: pt(x, 0), b: pt(x + relief, 0) }, { a: pt(cx - slitWidth / 3, 0), b: pt(cx + slitWidth / 3, 0) }, { a: pt(x + w - relief, 0), b: pt(x + w, 0) }],
+                // The tip crease at 82 deep, split by the slit (DXF folds).
+                creases: [
+                    { a: pt(cx - sh, shoulderY), b: pt(cx - slitHalf, shoulderY) },
+                    { a: pt(cx + slitHalf, shoulderY), b: pt(cx + sh, shoulderY) },
+                ],
                 parentId: ids[i],
                 foldAngle: 90,
                 foldStage: [0.4, 0.65],
                 side: 'outside',
-                slits: [
-                    { a: pt(cx - slitWidth / 3, -depth + 4), b: pt(cx - slitWidth / 3, -depth + 4 + slitLength * 1.15) },
-                    { a: pt(cx + slitWidth / 3, -depth + 4), b: pt(cx + slitWidth / 3, -depth + 4 + slitLength * 1.15) },
-                ],
             });
         }
     }
 
-    // Bottom closure (115 deep at factory): notched rectangle, diagonal trapezoid,
-    // tipped rectangle, mirrored diagonal trapezoid — as read from the DXF.
+    // Bottom closure (115 deep at factory): notched rectangles on panels 1/3,
+    // mirrored diagonal trapezoids on 2/4 — as read from the DXF.
     const bottom = f.dust;
     const k = bottom / 115;
     for (let i = 0; i < 4; i++) {
         const x = xs[i];
         const w = widths[i];
         const cx = x + w / 2;
+        const sx = Math.min(L, W) / 164;
+        const rootY = D + 0.3 + shift;
         let polygon: Pt[];
-        if (i === 0) {
-            const notchHalf = Math.min(w * 0.4, (w * 27.5) / 164 + relief);
-            const notchDepth = 25 * k + Math.log(1 + Math.max(0, t - 0.5));
+        if (i % 2 === 0) {
+            const notchHalf = (27.5 + shift) * sx;
+            const notchY = D + 82 * k;
+            const r8x = 8 * sx;
+            const r8y = 8 * k;
             polygon = [
-                pt(x + relief, D), pt(x + relief, D + bottom), pt(cx - notchHalf, D + bottom),
-                pt(cx - notchHalf, D + bottom - notchDepth), pt(cx + notchHalf, D + bottom - notchDepth),
-                pt(cx + notchHalf, D + bottom), pt(x + w - relief, D + bottom), pt(x + w - relief, D),
-            ];
-        } else if (i === 2) {
-            const tipHalf = Math.min(w * 0.4, (w * 27.5) / 164 + relief);
-            polygon = [
-                pt(x + relief, D), pt(cx - tipHalf, D + bottom * (82 / 115)), pt(cx - tipHalf, D + bottom * (107 / 115)),
-                pt(cx + tipHalf, D + bottom * (107 / 115)), pt(cx + tipHalf, D + bottom * (82 / 115)), pt(x + w - relief, D),
+                pt(x + relief, rootY), pt(x + relief, D + bottom), pt(cx - notchHalf - r8x, D + bottom),
+                ...arcPts(cx - notchHalf - r8x, D + bottom - r8y, r8x, r8y, 270, 360, 8).slice(1),
+                pt(cx - notchHalf, notchY), pt(cx + notchHalf, notchY),
+                pt(cx + notchHalf, D + bottom - r8y),
+                ...arcPts(cx + notchHalf + r8x, D + bottom - r8y, r8x, r8y, 180, 270, 8).slice(1),
+                pt(x + w - relief, D + bottom), pt(x + w - relief, rootY),
             ];
         } else {
             const dir = i === 1 ? 1 : -1;
-            const near = dir > 0 ? x + relief : x + w - relief;
-            const far = dir > 0 ? x + w - relief : x + relief;
-            const stepX = cx + dir * ((w * 9) / 164 + relief);
+            const rootX = dir > 0 ? x + 0.4 : x + w;
+            const farX = dir > 0 ? x + w - relief : x + relief;
+            const diagX = cx + shift * sx;
             polygon = [
-                pt(near, D),
-                pt(cx, D + bottom * (54.5 / 115)),
-                pt(cx, D + bottom * (68.5 / 115)),
-                pt(stepX, D + bottom * (76.5 / 115)),
-                pt(far, D + bottom * (76.5 / 115)),
-                pt(far, D),
+                pt(rootX, D),
+                pt(diagX, D + 54.5 * k),
+                pt(diagX, D + 68.5 * k),
+                ...arcPts(diagX + dir * 8 * sx, D + 68.5 * k, 8 * sx, 8 * k, 180, 270, 8).slice(1),
+                pt(farX, D + 76.5 * k),
+                pt(farX, rootY),
             ];
+            if (dir < 0) polygon = [pt(rootX, D), pt(farX, rootY), pt(farX, D + 76.5 * k),
+                ...arcPts(diagX - 8 * sx, D + 68.5 * k, 8 * sx, 8 * k, -90, 0, 8).slice(1),
+                pt(diagX, D + 68.5 * k), pt(diagX, D + 54.5 * k)];
         }
         panels.push({
             id: `bottom-${ids[i]}`,
             name: `Bottom Flap ${i + 1}`,
             polygon,
             hinge: hinge(pt(x, D), pt(x + w, D)),
-            hingeGaps: [{ a: pt(x, D), b: pt(x + relief, D) }, { a: pt(x + w - relief, D), b: pt(x + w, D) }],
+            // DXF bottom creases are inset 0.4 at each end (last panel's right
+            // end runs to the sheet edge).
+            hingeGaps: [
+                { a: pt(x, D), b: pt(x + 0.4, D) },
+                ...(i < 3 ? [{ a: pt(x + w - 0.4, D), b: pt(x + w, D) }] : []),
+            ],
             parentId: ids[i],
             foldAngle: 90,
             foldStage: [0.3, 0.55],

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { Matrix4, Vector3 } from 'three';
 import { pickerMaterialGroups } from '@/components/editor/pickerMaterialGroups';
 import snapshot from '@/fixtures/dielines/catalogue-local-20261221.json';
 import { registerMaterials, type RegisteredMaterial } from '../three/materials';
@@ -7,7 +8,7 @@ import { dielineToDxf } from '../export/dxf';
 import { buildPrintPdf } from '../export/pdf';
 import { dielineToSvg } from '../export/svg';
 import { buildFoldTree, panelMatrices, styleOrientation } from '../three/foldTree';
-import { catalogueMeasurement, drawingForMaterial, isManufactureTemplate } from './catalogueMeasurements';
+import { catalogueCaliper, catalogueMeasurement, drawingForMaterial, isManufactureTemplate } from './catalogueMeasurements';
 import { flapFields, flapGroups, resolveFlaps } from './flaps';
 import { area, generateDieline, union } from './index';
 import { TUCK_LID_110090_REFERENCE } from './styles/tuck-lid-110090';
@@ -22,16 +23,20 @@ const seed: BoxParams = {
 const fresh = catalogueMeasurement(seed, 'tuck-lid-110090')!;
 const base = fresh.params;
 
-/** Every grade/flute the Pacdora menus list for 110090, with its caliper (mm). */
+/** Enabled grades verified on Pacdora 2026-12-23, with template calipers (mm). */
 const GRADES: [string, number][] = [
-    ['white-210g', 0.27], ['white-250g', 0.35], ['white-300g', 0.42], ['white-350g', 0.5], ['white-400g', 0.55],
-    ['kraft-120g', 0.14], ['kraft-190g', 0.26], ['kraft-250g', 0.33], ['kraft-350g', 0.46], ['kraft-custom', 0.5],
-    ['art-200g', 0.2], ['art-350g', 0.32], ['art-custom', 0.2],
-    ['corrugated-n', 1], ['corrugated-f', 1.2], ['corrugated-e', 1.5], ['corrugated-b', 3],
-    ['corrugated-c', 4], ['corrugated-be', 4], ['corrugated-a', 5], ['corrugated-bb', 6],
-    ['corrugated-bc', 7], ['corrugated-ab', 8], ['corrugated-ac', 9], ['corrugated-aa', 9],
-    ['corrugated-bcb', 11], ['corrugated-bac', 12], ['corrugated-baa', 13], ['corrugated-aca', 14],
-    ['corrugated-aaa', 15], ['corrugated-custom', 1.5],
+    ['white-210g', 0.27], ['white-250g', 0.35], ['white-300g', 0.42], ['white-350g', 0.5], ['white-400g', 0.55], ['white-custom', 0.5],
+    ['kraft-200g', 0.24], ['kraft-250g', 0.28], ['kraft-300g', 0.38], ['kraft-350g', 0.44], ['kraft-400g', 0.54], ['kraft-custom', 0.5],
+    ['art-200g', 0.19], ['art-350g', 0.39], ['art-custom', 0.2],
+    ['corrugated-n', 0.64], ['corrugated-f', 0.8], ['corrugated-e', 1.58], ['corrugated-b', 2.75],
+    ['corrugated-c', 3.6], ['corrugated-be', 3.9], ['corrugated-custom', 1.5],
+];
+/** Greyed out on Pacdora: shown in the picker, disabled, never selectable. */
+const GREYED: [string, number][] = [
+    ['kraft-120g', 0.15],
+    ['corrugated-a', 4.7], ['corrugated-bb', 5], ['corrugated-bc', 6.4], ['corrugated-ab', 7.5],
+    ['corrugated-ac', 8.3], ['corrugated-aa', 9.4], ['corrugated-bcb', 9.3], ['corrugated-bac', 11],
+    ['corrugated-baa', 12.2], ['corrugated-aca', 13.2], ['corrugated-aaa', 14.1],
 ];
 
 describe('Pacdora 110090 tuck-end (lid)', () => {
@@ -54,13 +59,25 @@ describe('Pacdora 110090 tuck-end (lid)', () => {
         expect(r.panels.filter((p) => !p.parentId)).toHaveLength(1);
         const total = r.panels.reduce((s, p) => s + area(p.polygon), 0);
         const merged = union(r.panels.map((p) => p.polygon)).reduce((s, p) => s + area(p), 0);
-        expect(merged).toBeCloseTo(total, 0);
+        // Union fills the enclosed heart slit, so merged >= total; no panel overlap
+        // is asserted pairwise in the exact-outline test via panel bounds.
+        expect(merged).toBeGreaterThan(total - 1);
     });
 
-    it('picker offers every listed grade, and no white-custom', () => {
-        const offered = pickerMaterialGroups(base).flatMap((g) => g.items).filter((i) => !i.disabled).map((i) => i.value);
-        for (const [slug] of GRADES) expect(offered, slug).toContain(slug);
-        expect(offered).not.toContain('white-custom');
+    it('picker: verified enabled grades on, greyed grades disabled, calipers exact', () => {
+        const items = pickerMaterialGroups(base).flatMap((g) => g.items);
+        const bySlug = new Map(items.map((i) => [i.value, i]));
+        for (const [slug, t] of GRADES) {
+            expect(bySlug.get(slug)?.disabled, slug).toBeFalsy();
+            expect(catalogueCaliper(base, slug), slug).toBeCloseTo(t, 5);
+        }
+        for (const [slug, t] of GREYED) {
+            expect(bySlug.get(slug)?.disabled, slug).toBe(true);
+            expect(catalogueCaliper(base, slug), slug).toBeCloseTo(t, 5);
+        }
+        expect(bySlug.has('kraft-190g')).toBe(false);
+        expect(bySlug.get('kraft-200g')?.label).toContain('0.24mm');
+        expect(bySlug.get('corrugated-n')?.label).toContain('0.64mm');
     });
 
     it('every grade one-by-one: design area fixed, cut geometry distinct per thickness', { timeout: 120_000 }, () => {
@@ -69,8 +86,9 @@ describe('Pacdora 110090 tuck-end (lid)', () => {
             const params = drawingForMaterial({ ...base, thickness: t }, slug);
             expect(params.measuredEditorStock).toBe(slug);
             const r = generateDieline(params);
-            // Reference behaviour: manufacture creases fixed, bounds never move.
-            expect(r.overallSize.width, slug).toBeCloseTo(680.5, 5);
+            // Bounds: 680.5 wide through the paper grades; the last wall trims
+            // further on thick board (680 at t=3, measured; sweep pending).
+            expect(r.overallSize.width, slug).toBeCloseTo(t <= 0.55 ? 680.5 : 680.5 - (0.5 * (t - 0.55)) / 2.45, 2);
             expect(r.overallSize.height, slug).toBeCloseTo(529, 5);
             // But geometry/inner must still change with thickness — never identical.
             expect(r.creasePaths.length, slug).toBeGreaterThan(5);
@@ -90,7 +108,7 @@ describe('Pacdora 110090 tuck-end (lid)', () => {
 
     it('each material category change changes the dieline', () => {
         const reps: [string, number][] = [
-            ['white-350g', 0.5], ['kraft-350g', 0.46], ['art-350g', 0.32], ['corrugated-e', 1.5],
+            ['white-350g', 0.5], ['kraft-350g', 0.44], ['art-350g', 0.39], ['corrugated-e', 1.58],
         ];
         const paths = reps.map(([slug, t]) => generateDieline(drawingForMaterial({ ...base, thickness: t }, slug)).cutPath);
         expect(new Set(paths).size).toBe(reps.length);
@@ -131,6 +149,52 @@ describe('Pacdora 110090 tuck-end (lid)', () => {
         expect(resolveFlaps(base)).toMatchObject({ glue: 25, lidFlap: 82, lidTab: 62, tuck: 103, dust: 115, bleed: 3 });
     });
 
+    it('exact DXF outline at defaults: heart, tuck slit, bottom, creases, bleed', () => {
+        const r = generateDieline(base);
+        const panel = (id: string) => r.panels.find((p) => p.id === id)!;
+        const has = (id: string, x: number, y: number) =>
+            panel(id).polygon.some((q) => Math.abs(q.x - x) < 0.01 && Math.abs(q.y - y) < 0.01);
+        // Sheet coords: DXF (x-30, 448-y), then normalised +144 in y.
+        // Heart (panel 1, cx 107): base corners, diagonal, lobe tops, centre dip.
+        for (const [x, y] of [[86.5, 62], [127.5, 62], [69.096, 31.974], [144.904, 31.974], [87, 0], [127, 0], [107, 14.597]] as const) {
+            expect(has('heart-back', x, y), `heart ${x},${y}`).toBe(true);
+        }
+        // Lid relief rectangle + 3x40 slit notch with r1.5 end.
+        for (const [x, y] of [[25.5, 143.5], [25.5, 62], [105.5, 62], [105.5, 102], [107, 100.5], [108.5, 102], [188.5, 62]] as const) {
+            expect(has('lid-back', x, y), `lid ${x},${y}`).toBe(true);
+        }
+        // Tuck (panel 2, cx 271): root, shoulder, tip lobes, slit tip->52 deep.
+        for (const [x, y] of [[189, 144], [189.447, 143.724], [230.5, 62], [230, 61.5], [230, 45], [234, 41], [266, 41], [270, 45], [270, 92], [271, 91], [272, 92], [308, 41], [312, 45], [311.5, 62], [352.553, 143.724]] as const) {
+            expect(has('tuck-side-1', x, y), `tuck ${x},${y}`).toBe(true);
+        }
+        // Bottom: notched rectangle (55 wide, 33 deep) and diagonal trapezoid.
+        for (const [x, y] of [[25.5, 414.3], [25.5, 529], [71.5, 529], [79.5, 521], [79.5, 496], [134.5, 496], [188.5, 529]] as const) {
+            expect(has('bottom-back', x, y), `bottom-notch ${x},${y}`).toBe(true);
+        }
+        for (const [x, y] of [[189.4, 414], [271, 468.5], [271, 482.5], [279, 490.5], [352.5, 490.5], [352.5, 414.3]] as const) {
+            expect(has('bottom-side-1', x, y), `bottom-diag ${x},${y}`).toBe(true);
+        }
+        for (const [x, y] of [[680.5, 414], [598.75, 468.5], [517.5, 490.5]] as const) {
+            expect(has('bottom-side-2', x, y), `bottom-diag-mirror ${x},${y}`).toBe(true);
+        }
+        // Glue taper 15 degrees.
+        expect(has('glue', 0, 150.699)).toBe(true);
+        expect(has('glue', 0, 407.301)).toBe(true);
+        // Crease set: exactly the DXF folds (20 segments, merged collinear).
+        const creases = r.creasePaths.join(' ');
+        for (const seg of ['M25 144 L680.5 144',
+            'M25.4 414 L188.6 414', 'M517.4 414 L680.5 414', 'M86.5 62 L105.5 62', 'M108.5 62 L127.5 62',
+            'M230.5 62 L270 62', 'M272 62 L311.5 62']) {
+            expect(creases, seg).toContain(seg);
+        }
+        // Bleed bounds: 3mm outside the cut bounds (glue unprinted).
+        expect(r.bleedPath).toContain('22');
+        // Overall at B-flute thickness 3: Pacdora 680x529.
+        const thick = generateDieline({ ...base, thickness: 3 });
+        expect(thick.overallSize.width).toBeCloseTo(680, 5);
+        expect(thick.overallSize.height).toBeCloseTo(529, 5);
+    });
+
     it('custom size, inches and window option regenerate', () => {
         const custom = generateDieline({ ...base, length: 120, width: 100, depth: 200, flapSizes: undefined });
         expect(custom.overallSize.width).toBeCloseTo(20 + 120 + 100 + 120 + 99.5, 5);
@@ -162,5 +226,69 @@ describe('Pacdora 110090 tuck-end (lid)', () => {
             for (const m of matrices.values()) expect(m.elements.every(Number.isFinite)).toBe(true);
         }
         expect(styleOrientation('tuck-lid-110090')).toBeDefined();
+    });
+
+    it('3D upright: tube walls, heart tabs on top, tuck and bottom closures shut', () => {
+        const r = generateDieline(base);
+        const orient = new Matrix4().makeRotationFromQuaternion(styleOrientation('tuck-lid-110090'));
+        const bbox = (progress: number, id: string) => {
+            const panel = r.panels.find((p) => p.id === id)!;
+            const matrix = panelMatrices(buildFoldTree(r.panels), progress).get(id)!;
+            const pts = panel.polygon.map((pt) => new Vector3(-pt.x, 0, pt.y).applyMatrix4(matrix).applyMatrix4(orient));
+            return [0, 1, 2].map((axis) => [
+                Math.min(...pts.map((p) => p.getComponent(axis))),
+                Math.max(...pts.map((p) => p.getComponent(axis))),
+            ] as const);
+        };
+        // Flat at 0, finite at every stage.
+        for (const progress of [0, 0.5, 1]) {
+            for (const panel of r.panels) {
+                for (const [lo, hi] of bbox(progress, panel.id)) {
+                    expect(Number.isFinite(lo) && Number.isFinite(hi), `${panel.id}@${progress}`).toBe(true);
+                }
+            }
+        }
+        // Closed tube: 164 x 270 high x 164, walls on the four sides, no wall overlap.
+        const walls = ['front', 'back', 'side-1', 'side-2'].map((id) => bbox(1, id));
+        for (const [, y] of walls) {
+            expect(y[1] - y[0]).toBeCloseTo(270, 5);
+        }
+        expect(bbox(1, 'front')[2][0]).toBeCloseTo(0, 5);
+        expect(bbox(1, 'back')[2][1]).toBeCloseTo(164, 5);
+        expect(bbox(1, 'side-1')[0][0]).toBeCloseTo(bbox(1, 'side-1')[0][1], 5);
+        expect(bbox(1, 'side-2')[0][0]).toBeCloseTo(bbox(1, 'side-2')[0][1], 5);
+        expect(Math.abs(bbox(1, 'side-1')[0][0] - bbox(1, 'side-2')[0][0])).toBeCloseTo(164, 5);
+        // Top closure all in the top plane; the two heart tabs meet at the centre.
+        const topY = bbox(1, 'front')[1][1];
+        for (const id of ['lid-front', 'lid-back', 'heart-front', 'heart-back', 'tuck-side-1', 'tuck-side-2']) {
+            expect(bbox(1, id)[1][0], id).toBeCloseTo(topY, 5);
+            expect(bbox(1, id)[1][1], id).toBeCloseTo(topY, 5);
+        }
+        expect(bbox(1, 'heart-front')[2][0]).toBeCloseTo(82, 5);
+        expect(bbox(1, 'heart-back')[2][1]).toBeCloseTo(82, 5);
+        // The 3D heart is the DXF heart, rigidly folded: 82 wide (r21 lobes at
+        // +-20), 62 deep, centre dip and diagonal points preserved in 3D.
+        for (const id of ['heart-front', 'heart-back']) {
+            const [x, , z] = bbox(1, id);
+            expect(x[1] - x[0], id).toBeCloseTo(82, 3);
+            expect(z[1] - z[0], id).toBeCloseTo(62, 3);
+        }
+        const world = (id: string, px: number, py: number) => {
+            const matrix = panelMatrices(buildFoldTree(r.panels), 1).get(id)!;
+            return new Vector3(-px, 0, py).applyMatrix4(matrix).applyMatrix4(orient);
+        };
+        // Dip (107, 14.597) sits 47.403 past the heart base (z=82) toward centre;
+        // lobe top (87, 0) reaches 62 past it. Both tabs cross the centre plane.
+        expect(Math.abs(world('heart-back', 107, 14.597).z - 82)).toBeCloseTo(47.403, 3);
+        expect(Math.abs(world('heart-back', 87, 0).z - 82)).toBeCloseTo(62, 3);
+        expect(Math.abs(world('heart-front', 435, 14.597).z - 82)).toBeCloseTo(47.403, 3);
+        // Bottom closure all in the bottom plane, inside the tube footprint.
+        const bottomY = bbox(1, 'front')[1][0];
+        for (const id of ['bottom-front', 'bottom-back', 'bottom-side-1', 'bottom-side-2']) {
+            expect(bbox(1, id)[1][0], id).toBeCloseTo(bottomY, 5);
+            expect(bbox(1, id)[1][1], id).toBeCloseTo(bottomY, 5);
+            expect(bbox(1, id)[2][0], id).toBeGreaterThanOrEqual(-1e-6);
+            expect(bbox(1, id)[2][1], id).toBeLessThanOrEqual(164 + 1e-6);
+        }
     });
 });

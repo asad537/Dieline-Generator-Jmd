@@ -466,6 +466,24 @@ export function isManufactureTemplate(params: BoxParams, material?: string) {
 // Correct a new selection only. Leave existing custom calipers and the
 // admin's material library intact. See docs/pacdora-thickness-limits.md.
 export function catalogueCaliper(p: BoxParams, slug: string, library?: number | null) {
+    // 110090 verified calipers 2026-12-23 (its kraft/art/flute grades differ
+    // from the library defaults; white grades match the library).
+    if (p.style === 'tuck-lid-110090') {
+        const calipers: Record<string, number> = {
+            'white-custom': 0.5, 'kraft-custom': 0.5, 'art-custom': 0.2, 'corrugated-custom': 1.5,
+            'white-210g': 0.27, 'white-250g': 0.35, 'white-300g': 0.42, 'white-350g': 0.5, 'white-400g': 0.55,
+            'kraft-120g': 0.15, 'kraft-200g': 0.24, 'kraft-250g': 0.28,
+            'kraft-300g': 0.38, 'kraft-350g': 0.44, 'kraft-400g': 0.54,
+            'art-200g': 0.19, 'art-350g': 0.39,
+            'corrugated-n': 0.64, 'corrugated-f': 0.8, 'corrugated-e': 1.58,
+            'corrugated-b': 2.75, 'corrugated-c': 3.6, 'corrugated-be': 3.9,
+            'corrugated-a': 4.7, 'corrugated-bb': 5, 'corrugated-bc': 6.4,
+            'corrugated-ab': 7.5, 'corrugated-ac': 8.3, 'corrugated-aa': 9.4,
+            'corrugated-bcb': 9.3, 'corrugated-bac': 11, 'corrugated-baa': 12.2,
+            'corrugated-aca': 13.2, 'corrugated-aaa': 14.1,
+        };
+        if (calipers[slug] !== undefined) return calipers[slug];
+    }
     // 189020 starts a new custom corrugated selection at 1.5 mm even from paper.
     if (p.style === 'fish-hang' && p.fishHangStock && slug === 'corrugated-custom') return 1.5;
     if (p.style === 'five-panel-folder') {

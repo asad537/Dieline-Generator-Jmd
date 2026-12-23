@@ -56,8 +56,8 @@ const STOCK: Partial<Record<BoxStyle, Stock>> = {
     'buttonhole-ampoule': { flutes: TO_F },
     'barbie-gift': { flutes: TO_B },
     'tuck-lid': { flutes: TO_B },
-    // 110090: menu lists every flute incl. triple-wall; selectability unverified (2026-12-23).
-    'tuck-lid-110090': { allKraft: true, flutes: [...TO_A, ...DOUBLE_WALL, 'ac', 'aa', 'bcb', 'bac', 'baa', 'aca', 'aaa'] },
+    // 110090 verified 2026-12-23: N/F/E/B/C/BE + Custom on; A + multiwall greyed.
+    'tuck-lid-110090': { allKraft: true, flutes: TO_BE },
     'tuck-roof-type': { flutes: TO_BE },
     'tuck-tongue-inserts': { flutes: TO_BE },
     'tuck-bottom-buckles': { flutes: TO_BE },
@@ -190,7 +190,14 @@ export function boxStock(params: StockParams, slug: string): 'on' | 'greyed' | '
         && params.length === 306 && params.width === 201 && params.depth === 61) return 'greyed';
     const stock = stockOf(params);
     if (!stock) return null;
-    if (params.style === 'tuck-lid-110090' && slug === 'white-custom') return 'none'; // 110090 white menu has no Custom
+    if (params.style === 'tuck-lid-110090') {
+        // Verified menu 2026-12-23: white Custom exists; kraft 120g greyed and
+        // 190g not listed (200/300/400g are); A + multiwall greyed, not hidden.
+        if (slug === 'kraft-120g') return 'greyed';
+        if (slug === 'kraft-190g') return 'none';
+        if (['kraft-200g', 'kraft-300g', 'kraft-400g'].includes(slug)) return 'on';
+        if (/^corrugated-(a|bb|bc|ab|ac|aa|bcb|bac|baa|aca|aaa)$/.test(slug)) return 'greyed';
+    }
     if (NOT_THERE.includes(slug)) return 'none';
     const when = (ok: boolean) => (ok ? 'on' : 'greyed');
 
