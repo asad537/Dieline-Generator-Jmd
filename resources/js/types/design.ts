@@ -59,6 +59,7 @@ export type BoxStyle =
     | 'tuck-tongue-inserts'
     | 'tuck-roof-type'
     | 'tuck-lid'
+    | 'tuck-lid-110090'
     | 'tuck-bottom-buckles'
     | 'tuck-auto-lock-bottom'
     | 'cake-bag'

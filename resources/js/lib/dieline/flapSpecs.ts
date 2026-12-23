@@ -1417,6 +1417,33 @@ const insertSupport: FlapSpec = {
 /* ------------------------------------------------------------------------------------------- */
 
 /** The box's own spec; undefined for the tuck end cartons (flaps.ts) and boxes without flap sizes. */
+/** Pacdora 110090 heart-tab lid: no Details controls exposed there; these are the DXF sizes. */
+const tuckLid110090: FlapSpec = {
+    groups: () => [
+        { key: 'lidFlap', label: 'Heart lid flap', size: 'lidFlap', more: [{ key: 'lidTab', label: 'Heart tab height' }] },
+        { key: 'tuck', label: 'Tuck flap', size: 'tuck', more: [] },
+        { key: 'dust', label: 'Bottom closure flap', size: 'dust', more: [] },
+        { key: 'slotWidth', label: 'Centre slit', size: 'slotWidth', more: [{ key: 'slitLength', label: 'Slit length' }] },
+        only('relief', 'Flap relief inset'),
+        PACDORA_GLUE,
+        BLEED,
+    ],
+    solve(params, take) {
+        const { L, W, D } = dims(params);
+        const m = Math.min(L, W);
+        take('lidFlap', m * 0.5, 5, Math.max(10, D));
+        take('lidTab', (m * 62) / 164, 5, Math.max(10, D * 0.6));
+        take('tuck', (m * 103) / 164, 5, Math.max(10, D));
+        take('dust', (m * 115) / 164, 5, Math.max(10, D));
+        take('slotWidth', 3, 0.5, Math.max(1, m * 0.1));
+        take('slitLength', 40, 2, Math.max(5, D * 0.5));
+        take('relief', 0.5, 0, Math.max(1, m * 0.05));
+        const glue = take('glue', Math.min(25, m * 0.2), 3, Math.max(5, m * 0.4));
+        take('glueAngle', 15, 0, endAngle(glue, D));
+        take('bleed', 3, 0, 15);
+    },
+};
+
 export function flapSpec(params: Pick<BoxParams, 'style' | 'options'>): FlapSpec | undefined {
     switch (params.style) {
         case 'tuck-auto-lock-bottom':
@@ -1579,6 +1606,8 @@ export function flapSpec(params: Pick<BoxParams, 'style' | 'options'>): FlapSpec
             return flipTopEasy;
         case 'gift-sleeve':
             return giftSleeve;
+        case 'tuck-lid-110090':
+            return tuckLid110090;
         case 'insert-support':
             return insertSupport;
         case 'hinged-lid-tray':

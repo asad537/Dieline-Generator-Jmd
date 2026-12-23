@@ -22,7 +22,7 @@ class AiDielineController extends Controller
         'seal-end', 'gable', 'auto-bottom', 'four-corner-tray',
         'rigid-lid-base', 'rigid-magnetic', 'rigid-drawer', 'rigid-shoulder', 'rigid-book', 'rigid-double-door', 'rigid-magnetic-gift', 'rigid-tube',
         'lid-base', 'self-lock-tray', 'hinged-lid-tray', 'drawer', 'carry-handle', 'flip-top',
-        'display', 'pillow', 'shopping-bag', 'polygon', 'popcorn', 'cord-gable', 'cake-gable', 'cake-bag', 'tuck-top-display', 'hanging-display', 'hook-window', 'fish-hang', 'insert-divider', 'insert-covered', 'insert-tuck', 'insert-support', 'cube', 'flip-top-gift', 'square-mailer', 'flip-top-insert', 'macaron', 'gift-sleeve', 'hex-lid-base', 'roll-lid-base', 'lock-lid-base', 'flip-top-easy', 'envelope', 'folder', 'insert',
+        'display', 'pillow', 'shopping-bag', 'polygon', 'popcorn', 'cord-gable', 'cake-gable', 'cake-bag', 'tuck-top-display', 'hanging-display', 'hook-window', 'fish-hang', 'insert-divider', 'insert-covered', 'insert-tuck', 'insert-support', 'cube', 'flip-top-gift', 'square-mailer', 'flip-top-insert', 'macaron', 'gift-sleeve', 'hex-lid-base', 'roll-lid-base', 'lock-lid-base', 'flip-top-easy', 'envelope', 'folder', 'insert', 'tuck-lid-110090',
     ];
 
     private const DIM_MIN = 20;

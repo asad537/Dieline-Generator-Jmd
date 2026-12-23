@@ -39,6 +39,7 @@ import { generateBarbieGift } from './styles/barbie-gift';
 import { generateTrayHandles } from './styles/tray-handles';
 import { generateHouseGift } from './styles/house-gift';
 import { generateGiftTuck } from './styles/gift-tuck';
+import { generateTuckLid110090 } from './styles/tuck-lid-110090';
 import { generatePillow } from './styles/pillow';
 import { generateHexagonTuckVariation, generatePolygon } from './styles/polygon';
 import { generatePopcorn } from './styles/popcorn';
@@ -134,6 +135,7 @@ const GENERATORS: Partial<Record<BoxStyle, Generator>> = {
     'tuck-tongue-inserts': generateGiftTuck,
     'tuck-roof-type': generateGiftTuck,
     'tuck-lid': generateGiftTuck,
+    'tuck-lid-110090': generateTuckLid110090,
     'tuck-bottom-buckles': generateGiftTuck,
     'tuck-auto-lock-bottom': generateGiftTuck,
     'hex-lid-base': generateHexLidBase,
@@ -177,6 +179,7 @@ export const STYLE_OPTIONS: Partial<Record<BoxStyle, (keyof BoxOptions)[]>> = {
     'shopping-bag': ['window'],
     polygon: ['sides', 'window'],
     envelope: ['window'],
+    'tuck-lid-110090': ['window'],
     insert: ['holes'],
 };
 
@@ -278,7 +281,7 @@ export function validateParams(params: BoxParams): string[] {
     // The measured 310190 multiwall sheets exceed the usual 10 mm limit.
     // The 13 mm BAA profile also reaches a quarter of the 52 mm depth.
     // Require the exact stock, caliper, unedited flaps and Manufacture dimensions.
-    const thickInsert = t > LIMITS.thickness.max && isTuck310190(params);
+    const thickInsert = t > LIMITS.thickness.max && (isTuck310190(params) || (params.style === 'tuck-lid-110090' && t <= 15));
     if (measuredCartonStock(params) && params.measuredEditorStock === 'corrugated-bcb' && t !== 10) {
         errors.push('This carton requires 10 mm BCB-flute board.');
     } else if (!Number.isFinite(t) || (!thickInsert && outside(t, LIMITS.thickness))) {

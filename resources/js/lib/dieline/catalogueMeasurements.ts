@@ -73,6 +73,7 @@ const presets: Record<string, Preset> = {
     envelope: { id: 245031, style: 'envelope', size: [180.2, 110.2, 20], material: 'art-custom', thickness: .2 },
     'presentation-folder': { id: 246060, style: 'folder', size: [228.6, 304.8, 102], material: 'white-300g', thickness: .42 },
     'tuck-lid': { id: 110900, style: 'tuck-lid', size: [120.6, 80.6, 161.1], material: 'white-350g', thickness: .5 },
+    'tuck-lid-110090': { id: 110090, style: 'tuck-lid-110090', size: [164, 164, 270], material: 'white-350g', thickness: .5 },
     'tuck-roof-type': { id: 110890, style: 'tuck-roof-type', size: [120.6, 60.6, 160.6], material: 'white-350g', thickness: .5 },
     'tuck-bottom-buckles': { id: 111070, style: 'tuck-bottom-buckles', size: [200.6, 120.6, 250.3], material: 'white-350g', thickness: .5 },
     'tuck-auto-lock-bottom': { id: 111080, style: 'tuck-auto-lock-bottom', size: [200.6, 120.6, 250.3], material: 'white-350g', thickness: .5 },
@@ -374,7 +375,7 @@ export function catalogueMeasurement(params: BoxParams, slug: string) {
         || Object.entries(expected).some(([k,v]) => v !== options[k as keyof typeof options])) return;
     const [length, width, depth] = preset.size;
     const next: BoxParams = { ...params, length, width, depth, thickness: preset.thickness };
-    if ([220012, 102622, 245031, 246060, 151070, 100025, 112047, 112910, 102630, 10201104, 156221, 161015, 156216, 121082, 110900, 110890, 111070, 111080, 110810, 152020, 152210].includes(preset.id)) next.flapSizes = { standard: true };
+    if ([220012, 102622, 245031, 246060, 151070, 100025, 112047, 112910, 102630, 10201104, 156221, 161015, 156216, 121082, 110900, 110090, 110890, 111070, 111080, 110810, 152020, 152210].includes(preset.id)) next.flapSizes = { standard: true };
     if ([156216, 156221, 245031, 246060, 102630, 10201104, 112910, 112047, 100025, 100242, 152210, 152020].includes(preset.id)) next.measuredPaperPreset = true;
     if (preset.id === 16001002) {
         if (params.construction !== 'folding' || params.length !== length || params.width !== width || params.depth !== depth || params.thickness !== preset.thickness) return;
@@ -442,7 +443,7 @@ export function isManufactureTemplate(params: BoxParams, material?: string) {
     if (params.style === 'rigid-drawer' && params.flapSizes?.standard) return true;
     if (params.rigidCoreProfile === 36001004 || params.rigidCoreProfile === 36101102 || params.rigidCoreProfile === 366010) return true;
     if (params.frontTab151120 || params.sealEndStock || params.cakeBagStock || params.fishHangStock || params.pillow187000 || params.sleeve240012) return true;
-    if (params.flapSizes?.standard && ['burger', 'cube', 'macaron', 'tuck-top-display', 'hexagon-tuck-variation', 'hook-window', 'popcorn', 'buttonhole-ampoule', 'barbie-gift', 'cord-gable', 'tuck-lid', 'tuck-roof-type', 'tuck-bottom-buckles', 'tuck-auto-lock-bottom', 'tuck-tongue-inserts'].includes(params.style)) return true;
+    if (params.flapSizes?.standard && ['burger', 'cube', 'macaron', 'tuck-top-display', 'hexagon-tuck-variation', 'hook-window', 'popcorn', 'buttonhole-ampoule', 'barbie-gift', 'cord-gable', 'tuck-lid', 'tuck-lid-110090', 'tuck-roof-type', 'tuck-bottom-buckles', 'tuck-auto-lock-bottom', 'tuck-tongue-inserts'].includes(params.style)) return true;
     if (params.style === 'reverse-tuck') {
         if (params.options?.bodyLotion && isLotion10001029(params, material)) return true;
         if (params.options?.partyFavor && params.measuredPaperPreset && params.flapSizes?.standard) return true;
@@ -708,7 +709,7 @@ export function drawingForMaterial(params: BoxParams, stock: string): BoxParams 
     if (params.style === 'carry-handle' && !params.options?.window && params.flapSizes?.standard) {
         return { ...params, carryStock: stock };
     }
-    if (params.flapSizes?.standard && (params.measuredPaperPreset || ['cube', 'macaron', 'tuck-top-display', 'burger', 'shopping-bag', 'flip-cover-151070', 'hook-window', 'tuck-tongue-inserts', 'tuck-lid', 'tuck-roof-type', 'tuck-bottom-buckles'].includes(params.style))) {
+    if (params.flapSizes?.standard && (params.measuredPaperPreset || ['cube', 'macaron', 'tuck-top-display', 'burger', 'shopping-bag', 'flip-cover-151070', 'hook-window', 'tuck-tongue-inserts', 'tuck-lid', 'tuck-lid-110090', 'tuck-roof-type', 'tuck-bottom-buckles'].includes(params.style))) {
         return { ...params, measuredEditorStock: stock };
     }
     if (params.sealEndStock !== undefined && params.style === 'seal-end') return { ...params, sealEndStock: stock };

@@ -56,6 +56,8 @@ const STOCK: Partial<Record<BoxStyle, Stock>> = {
     'buttonhole-ampoule': { flutes: TO_F },
     'barbie-gift': { flutes: TO_B },
     'tuck-lid': { flutes: TO_B },
+    // 110090: menu lists every flute incl. triple-wall; selectability unverified (2026-12-23).
+    'tuck-lid-110090': { allKraft: true, flutes: [...TO_A, ...DOUBLE_WALL, 'ac', 'aa', 'bcb', 'bac', 'baa', 'aca', 'aaa'] },
     'tuck-roof-type': { flutes: TO_BE },
     'tuck-tongue-inserts': { flutes: TO_BE },
     'tuck-bottom-buckles': { flutes: TO_BE },
@@ -188,6 +190,7 @@ export function boxStock(params: StockParams, slug: string): 'on' | 'greyed' | '
         && params.length === 306 && params.width === 201 && params.depth === 61) return 'greyed';
     const stock = stockOf(params);
     if (!stock) return null;
+    if (params.style === 'tuck-lid-110090' && slug === 'white-custom') return 'none'; // 110090 white menu has no Custom
     if (NOT_THERE.includes(slug)) return 'none';
     const when = (ok: boolean) => (ok ? 'on' : 'greyed');
 

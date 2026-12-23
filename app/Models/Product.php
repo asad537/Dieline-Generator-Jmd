@@ -56,6 +56,7 @@ class Product extends Model
         'tuck-tongue-inserts' => 'Custom Dimensions tuck end box variations tongue inserts',
         'tuck-roof-type' => 'Custom Dimensions tuck end box variations roof type',
         'tuck-lid' => 'Custom Dimensions tuck end box variations lid',
+        'tuck-lid-110090' => 'Custom Dimensions tuck end box variations lid 110090',
         'tuck-bottom-buckles' => 'Custom Dimensions tuck end box variations bottom buckles',
         'tuck-auto-lock-bottom' => 'Custom Dimensions tuck end box variations auto lock bottom',
         'popcorn' => 'Popcorn Box',
@@ -106,6 +107,7 @@ class Product extends Model
         'shopping-bag' => ['window'],
         'polygon' => ['sides', 'window'],
         'envelope' => ['window'],
+        'tuck-lid-110090' => ['window'],
         'insert' => ['holes'],
     ];
 
@@ -192,6 +194,7 @@ class Product extends Model
         'tuck-tongue-inserts' => ['gift'],
         'tuck-roof-type' => ['gift'],
         'tuck-lid' => ['gift'],
+        'tuck-lid-110090' => ['gift'],
         'tuck-bottom-buckles' => ['gift'],
         'tuck-auto-lock-bottom' => ['gift'],
         'square-double-opening-perfume-box' => ['gift'],

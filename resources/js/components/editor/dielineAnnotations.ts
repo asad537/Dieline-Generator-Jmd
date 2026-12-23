@@ -165,6 +165,7 @@ export function pickBasicDimensions(result: DielineResult, side: BoxSide, params
         'tuck-tongue-inserts': [2, .75, .25, 1, .75],
         'tuck-roof-type': [2, .67, .33, 2, .33],
         'tuck-lid': [0, .67, .33, 0, .33],
+        'tuck-lid-110090': [2, .67, .33, 2, .33],
         'tuck-bottom-buckles': [0, .75, .5, 2, .5],
         'tuck-auto-lock-bottom': [0, .25, .75, 1, .25],
     };
