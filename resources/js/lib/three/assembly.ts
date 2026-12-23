@@ -136,8 +136,13 @@ export function buildAssembly(style: BoxStyle | undefined, result: DielineResult
         return [{ ...fillLid(base, lid, smoothStep(ROLL_LID_STEPS.close, p)), plainEdges: true }, { ...lid, plainEdges: true }];
     }
     if (style === 'flower-lid-base' && result.parts.includes('lid') && result.parts.includes('base')) {
-        const [base, lid] = lidOverBaseAssembly(result, p, board, FLOWER_LID_STEPS, 0.05);
-        return [{ ...base, plainEdges: true }, { ...lid, plainEdges: true }];
+        // The petal skirt is deeper than the base wall (100.6 vs 90.6 at defaults): closed, the
+        // lid top stands that difference over the rim and the petal tips reach the ground.
+        const lidH = foldedBounds(cachedPart(result, 'lid').panels, 1).getSize(new Vector3()).y;
+        const baseH = foldedBounds(cachedPart(result, 'base').panels, 1).getSize(new Vector3()).y;
+        const [base, lid] = lidOverBaseAssembly(result, p, board, FLOWER_LID_STEPS, Math.max(0.05, lidH - baseH - 0.05));
+        const lift = p > 0.3 && p < FLOWER_LID_STEPS.baseFold[1] ? 15 * Math.sin(Math.PI * (p - 0.3) / (FLOWER_LID_STEPS.baseFold[1] - 0.3)) : 0;
+        return [{ ...base, plainEdges: true, position: [base.position[0], base.position[1] + lift, base.position[2]] }, { ...lid, plainEdges: true }];
     }
     if (style === 'lock-lid-base' && result.parts.includes('lid') && result.parts.includes('base')) {
         const [base, lid] = lidOverBaseAssembly(result, p, board, ROLL_LID_STEPS, 0.05);

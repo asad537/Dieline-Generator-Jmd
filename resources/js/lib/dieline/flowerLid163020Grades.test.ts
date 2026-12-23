@@ -16,7 +16,7 @@ const choices = pickerMaterialGroups(fresh).flatMap((g) => g.items).filter((i) =
 /** Every selectable grade on Pacdora 163020, with its board thickness. Corrugated is disabled there. */
 const GRADES: [string, number][] = [
     ['white-210g', 0.27], ['white-250g', 0.35], ['white-300g', 0.42], ['white-350g', 0.5], ['white-custom', 0.5],
-    ['kraft-120g', 0.14], ['kraft-190g', 0.26], ['kraft-250g', 0.33], ['kraft-350g', 0.46], ['kraft-custom', 0.5],
+    ['kraft-120g', 0.16], ['kraft-190g', 0.25], ['kraft-250g', 0.37], ['kraft-350g', 0.5], ['kraft-custom', 0.5],
     ['art-200g', 0.2], ['art-350g', 0.32], ['art-custom', 0.2],
 ];
 
@@ -54,7 +54,7 @@ it('163020 every category and every distinct thickness changes the geometry', { 
     }
     // One representative per category, changed one-by-one from the white-350g default.
     const base = generateDieline(drawingForMaterial(fresh, 'white-350g'));
-    for (const [name, t] of [['white-210g', 0.27], ['kraft-120g', 0.14], ['art-350g', 0.32]] as const) {
+    for (const [name, t] of [['white-210g', 0.27], ['kraft-120g', 0.16], ['art-350g', 0.32]] as const) {
         const changed = generateDieline(drawingForMaterial({ ...fresh, thickness: t }, name));
         expect(changed.cutPath, name).not.toBe(base.cutPath);
         expect(changed.creasePaths, name).not.toEqual(base.creasePaths);

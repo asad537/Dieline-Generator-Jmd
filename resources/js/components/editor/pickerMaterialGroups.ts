@@ -49,8 +49,8 @@ export function pickerMaterialGroups(params: BoxParams | null): MaterialGroup[] 
         : params?.style === 'hinged-lid-tray' && params.options?.window
           ? baseGroups.map((group) => ({ ...group, items: group.items.filter((item) => displayMaterials.has(item.value) && item.value !== 'corrugated-a').sort((a, b) => Number(!!a.customizable) - Number(!!b.customizable)) })).filter((group) => group.items.length > 0)
         : params?.style === 'flower-lid-base'
-          ? // Pacdora 163020: white stops at 350g (no 400g row), corrugated shown but all disabled.
-            baseGroups.map((group) => ({ ...group, items: group.items.filter((item) => item.value !== 'white-400g') })).filter((group) => group.items.length > 0)
+          ? // Pacdora 163020 (greyed verified 2026-12-23): white-400g shown greyed, corrugated all greyed.
+            baseGroups.map((group) => ({ ...group, items: group.items.map((item) => item.value === 'white-400g' ? { ...item, disabled: true } : item) })).filter((group) => group.items.length > 0)
         : params?.style === 'hex-lid-base' || params?.style === 'roll-lid-base' || params?.style === 'fefco-0300' || params?.style === 'fefco-0331'
           ? // Pacdora's lists for these boxes (161080, 160160): what is too thick or too thin for their double walls is shown greyed out, last.
             baseGroups

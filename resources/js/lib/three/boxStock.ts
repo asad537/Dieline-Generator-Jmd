@@ -93,7 +93,7 @@ const STOCK: Partial<Record<BoxStyle, Stock>> = {
     'hex-lid-base': { allKraft: true, flutes: TO_F }, // 161080
     'roll-lid-base': { flutes: TO_A }, // 160160
     'lock-lid-base': { flutes: TO_A }, // 160024
-    'flower-lid-base': { white: 350, allKraft: true, flutes: [] }, // 163020: no white 400g, corrugated disabled
+    'flower-lid-base': { white: 350, allKraft: true, flutes: [] }, // 163020: white-400g greyed, corrugated all greyed
     'flip-cover-151070': { flutes: TO_A }, // 151070
 
     // Mailers and shipping boxes
@@ -195,7 +195,7 @@ export function boxStock(params: StockParams, slug: string): 'on' | 'greyed' | '
     const doubleWall = /^corrugated-(bb|bc|ab|ac|aa|bcb|bac|baa|aca|aaa)$/.exec(slug)?.[1];
     if (doubleWall && DOUBLE_WALL.includes(doubleWall) && measuredFlipGiftStock(params)) return 'on';
     if (doubleWall && (publicRscSize(params) || publicHscSize(params)) && !stock.flutes.includes(doubleWall)) return 'greyed';
-    if (doubleWall) return stock.flutes.includes(doubleWall) ? 'on' : 'none';
+    if (doubleWall) return stock.flutes.includes(doubleWall) ? 'on' : params.style === 'flower-lid-base' ? 'greyed' : 'none';
     const flute = /^corrugated-(n|f|e|b|c|be|a|custom)$/.exec(slug)?.[1];
     if (flute) return when(flute === 'custom' ? stock.flutes.length > 0 : stock.flutes.includes(flute));
     const white = /^white-(210|250|300|350|400)g$/.exec(slug)?.[1];

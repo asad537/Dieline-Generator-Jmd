@@ -912,7 +912,7 @@ const flowerLidBase: FlapSpec = {
         // base corner flaps are 42 mm deep on the 100.6 mm cube.
         take('petalDepth', D, Math.max(10, D * 0.4), D * 1.5);
         take('petalRadius', Math.min(L, W) / 4, 2, Math.min(L, W) / 4);
-        take('cornerFlap', Math.min(42, D * 0.42), 5, Math.max(10, D * 0.8));
+        take('cornerFlap', Math.min(41.5, D * (41.5 / 100.6)), 5, Math.max(10, D * 0.8));
         take('partGap', 20, 10, 100);
         take('bleed', 3, 0, 10);
     },

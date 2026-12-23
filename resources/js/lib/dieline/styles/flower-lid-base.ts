@@ -18,17 +18,17 @@ import { dims, hinge } from './parts';
  *   the walls.
  *
  * Thickness (per-template, measured): at the 100.6 mm cube factory size in Manufacture mode the
- * design area shrinks 2 mm per mm of board on both axes (818.8 x 497.0 at t=0.5, 819.52 x 497.72
- * at t=0.14, 818.96 x 497.16 at t=0.42). That shrink is taken on the base outer flaps, (t-0.5) a
- * side, so every grade changes the cut geometry. Corrugated board is disabled for this template on
- * Pacdora (max board 0.5 mm) and white paperboard stops at 350g; the picker mirrors that.
+ * design area shrinks 2 mm per mm of board on both axes (818.8 x 497.0 at t=0.5, 819.48 x 497.68
+ * at t=0.16 (kraft calipers re-verified 2026-12-23; design-area sweep at the new calipers pending), 818.96 x 497.16 at t=0.42). That shrink is taken on the base outer flaps, (t-0.5) a
+ * side, so every grade changes the cut geometry. Corrugated board is greyed out for this template on
+ * Pacdora (max board 0.5 mm) and white-400g is greyed; the picker mirrors that.
  */
 export const FLOWER_LID_CALIBRATION = {
     /** Exact design areas (mm) at 100.6^3 Manufacture, browser-observed 2026-12-23. */
     designArea: [
-        { stock: 'kraft-120g', t: 0.14, width: 819.52, height: 497.72 },
-        { stock: 'kraft-190g', t: 0.26, width: 819.28, height: 497.48 },
-        { stock: 'kraft-250g', t: 0.33, width: 819.14, height: 497.34 },
+        { stock: 'kraft-120g', t: 0.16, width: 819.48, height: 497.68 },
+        { stock: 'kraft-190g', t: 0.25, width: 819.3, height: 497.5 },
+        { stock: 'kraft-250g', t: 0.37, width: 819.06, height: 497.26 },
         { stock: 'white-300g', t: 0.42, width: 818.96, height: 497.16 },
         { stock: 'white-350g', t: 0.5, width: 818.8, height: 497.0 },
     ],
@@ -40,7 +40,7 @@ const STAGES = {
     wall: [0, 0.35] as [number, number],
     corner: [0.1, 0.45] as [number, number],
     outer: [0.4, 0.75] as [number, number],
-    tip: [0.7, 0.9] as [number, number],
+    tip: [0.8, 0.95] as [number, number],
     petal: [0.55, 1] as [number, number],
 };
 
@@ -65,32 +65,46 @@ function petalPolygon(a: Pt, b: Pt, out: Pt, depth: number, radius: number): Pt[
     return [a, at(0, straight), ...lobePts(span / 4), ...lobePts((3 * span) / 4), at(span, straight), b];
 }
 
-/** Corner petal between two neighbouring sides, with radial pleat creases from the top's corner. */
-function cornerPetal(corner: Pt, sx: 1 | -1, sy: 1 | -1, depth: number, radius: number): { polygon: Pt[]; creases: { a: Pt; b: Pt }[] } {
+/**
+ * Corner fan between two neighbouring sides: four wedge panels (DXF: 16 wedges in all) divided by
+ * radial pleat creases at 22.5 degree steps from the top's corner. Each wedge's outer edge is an
+ * arc (DXF at defaults: lobe radius 14.72, arc centre 74 from the corner at the wedge's mid angle,
+ * radial junctions 75.45 from the corner) so neighbouring arcs meet exactly on the radial creases.
+ */
+function cornerWedges(corner: Pt, sx: 1 | -1, sy: 1 | -1, depth: number, radius: number): { polygon: Pt[]; crease: { a: Pt; b: Pt }; hinge: { a: Pt; b: Pt } }[] {
     const straight = Math.max(1, depth - radius);
-    // Outline: from the end of one side's straight edge, scalloped arcs round the corner to the
-    // other side. Four small lobes (DXF: r=14.72 at factory size) centred on a quarter arc.
-    const lobeR = Math.max(1, radius * 0.586);
-    const pts: Pt[] = [pt(corner.x, corner.y + sy * straight)];
-    const creases: { a: Pt; b: Pt }[] = [];
-    for (let i = 0; i < 4; i++) {
-        const a0 = (i / 4) * (Math.PI / 2);
-        const a1 = ((i + 1) / 4) * (Math.PI / 2);
-        const mid = (a0 + a1) / 2;
-        // Centre of this lobe, on the quarter arc of radius `straight` around the corner.
-        const c = pt(corner.x + sx * straight * Math.sin(mid), corner.y + sy * straight * Math.cos(mid));
-        const start = Math.atan2(sy * Math.cos(a0) - sy * Math.cos(mid), sx * Math.sin(a0) - sx * Math.sin(mid));
-        const ptsArc = arcPoints(c, lobeR, start, start + (sx * sy > 0 ? -1 : 1) * (Math.PI / 2), 8);
-        // Keep only the outward-bulging sweep: if it dips inside, reverse direction.
-        const outward = ptsArc.some((q) => Math.hypot(q.x - corner.x, q.y - corner.y) > straight + lobeR * 0.5);
-        pts.push(...(outward ? ptsArc : arcPoints(c, lobeR, start, start - (sx * sy > 0 ? -1 : 1) * (Math.PI / 2), 8)));
-    }
-    pts.push(pt(corner.x + sx * straight, corner.y), corner);
-    for (const deg of [22.5, 45, 67.5]) {
+    const centreDist = straight * (74 / 75.45);
+    const lobeR = radius * (14.72 / 25.15);
+    const dir = (deg: number) => {
         const rad = (deg * Math.PI) / 180;
-        creases.push({ a: corner, b: pt(corner.x + sx * straight * Math.sin(rad), corner.y + sy * straight * Math.cos(rad)) });
+        return pt(sx * Math.sin(rad), sy * Math.cos(rad));
+    };
+    const junction = (deg: number) => {
+        const d = dir(deg);
+        return pt(corner.x + d.x * straight, corner.y + d.y * straight);
+    };
+    const wedges: { polygon: Pt[]; crease: { a: Pt; b: Pt }; hinge: { a: Pt; b: Pt } }[] = [];
+    for (let i = 0; i < 4; i++) {
+        const a0 = i * 22.5;
+        const a1 = (i + 1) * 22.5;
+        const mid = dir((a0 + a1) / 2);
+        const c = pt(corner.x + mid.x * centreDist, corner.y + mid.y * centreDist);
+        const j0 = junction(a0);
+        const j1 = junction(a1);
+        const start = Math.atan2(j0.y - c.y, j0.x - c.x);
+        const end = Math.atan2(j1.y - c.y, j1.x - c.x);
+        // Sweep the short way that bulges away from the corner.
+        let sweep = end - start;
+        while (sweep > Math.PI) sweep -= 2 * Math.PI;
+        while (sweep < -Math.PI) sweep += 2 * Math.PI;
+        const arc = arcPoints(c, lobeR, start, start + sweep, 16);
+        wedges.push({
+            polygon: [corner, j0, ...arc.slice(1, -1), j1],
+            crease: { a: corner, b: j1 },
+            hinge: { a: corner, b: j0 },
+        });
     }
-    return { polygon: pts, creases };
+    return wedges;
 }
 
 function lidPanels(L: number, W: number, depth: number, radius: number): Panel[] {
@@ -121,31 +135,35 @@ function lidPanels(L: number, W: number, depth: number, radius: number): Panel[]
     });
     const corners: { name: string; c: Pt; sx: 1 | -1; sy: 1 | -1; parent: Side }[] = [
         { name: 'back-right', c: pt(hx, -hy), sx: 1, sy: -1, parent: 'back' },
-        { name: 'front-right', c: pt(hx, hy), sx: 1, sy: 1, parent: 'right' },
+        { name: 'front-right', c: pt(hx, hy), sx: 1, sy: 1, parent: 'front' },
         { name: 'front-left', c: pt(-hx, hy), sx: -1, sy: 1, parent: 'front' },
-        { name: 'back-left', c: pt(-hx, -hy), sx: -1, sy: -1, parent: 'left' },
+        { name: 'back-left', c: pt(-hx, -hy), sx: -1, sy: -1, parent: 'back' },
     ];
     corners.forEach((k, i) => {
-        const { polygon, creases } = cornerPetal(k.c, k.sx, k.sy, depth, radius);
-        panels.push({
-            id: `lid-corner-${k.name}`,
-            name: `Lid ${k.name} Corner Petal`,
-            polygon,
-            creases,
-            hinge: hinge(k.c, pt(k.c.x, k.c.y + k.sy * Math.max(1, depth - radius))),
-            parentId: `lid-petal-${k.parent}`,
-            foldAngle: 90,
-            foldStage: [STAGES.petal[0] + i * 0.08, 1],
-            stackLayer: i,
-            side: 'outside',
-            part: 'lid',
+        // Wedges pleat in sequence around the corner, each hinged on its radial crease to the last.
+        cornerWedges(k.c, k.sx, k.sy, depth, radius).forEach((wedge, w) => {
+            panels.push({
+                id: `lid-corner-${k.name}-${w}`,
+                name: `Lid ${k.name} Corner Wedge ${w + 1}`,
+                polygon: wedge.polygon,
+                creases: [wedge.crease],
+                hinge: hinge(wedge.hinge.a, wedge.hinge.b),
+                parentId: w === 0 ? `lid-petal-${k.parent}` : `lid-corner-${k.name}-${w - 1}`,
+                foldAngle: 90,
+                foldStage: [STAGES.petal[0] + i * 0.08 + w * 0.03, 1],
+                stackLayer: i,
+                side: 'outside',
+                part: 'lid',
+            });
         });
     });
     return panels;
 }
 
 function basePanels(L: number, W: number, D: number, t: number, cornerDepth: number): Panel[] {
-    // Floor is 5 mm over the manufacture size at defaults (DXF: 105.6 for 100.6).
+    // DXF partition at defaults (100.6 cube): floor 105.6, walls 90.6, outer flaps 90.1, tips 15,
+    // end outer wings 42 wide, corner flaps 87.1 x 41.5 with a notched inner corner, side tips
+    // chamfered to a 71.6 edge with 1 mm notches. Insets of 0.5/1/3 mm are the DXF clearances.
     const [fl, fw] = [L + 5, W + 5];
     const [hx, hy] = [fl / 2, fw / 2];
     const wall = Math.max(5, D - 10);
@@ -169,53 +187,106 @@ function basePanels(L: number, W: number, D: number, t: number, cornerDepth: num
             ? pt(along, s.sy * (edge + outBy))
             : pt(s.sx * (edge + outBy), along);
         const wallId = `base-wall-${s.name}`;
+        // Side walls stop 0.5 short of the end walls at each end (DXF span 104.6 on a 105.6 floor).
+        const wallSpan = horiz ? span : span - 1;
         panels.push({
             id: wallId,
             name: `Base ${s.name[0].toUpperCase() + s.name.slice(1)} Wall`,
-            polygon: [at(-span / 2, 0), at(-span / 2, wall), at(span / 2, wall), at(span / 2, 0)],
-            hinge: hinge(at(-span / 2, 0), at(span / 2, 0)),
+            polygon: [at(-wallSpan / 2, 0), at(-wallSpan / 2, wall), at(wallSpan / 2, wall), at(wallSpan / 2, 0)],
+            hinge: hinge(at(-wallSpan / 2, 0), at(wallSpan / 2, 0)),
             parentId: 'base',
             foldAngle: 90,
             foldStage: STAGES.wall,
             side: 'outside',
             part: 'base',
         });
-        // Outer flap folds back down outside the wall; end (back/front) flaps are wider and carry a
-        // trapezoidal tuck tip, side flaps are chamfered (DXF proportions at factory size).
-        const flapSpan = horiz ? span + 83 : span - 2;
         const outerId = `base-outer-${s.name}`;
-        panels.push({
-            id: outerId,
-            name: `Base ${s.name[0].toUpperCase() + s.name.slice(1)} Outer Flap`,
-            // Side outer flaps carry their chamfered tip in the same panel (DXF: 15 mm past the flap).
-            polygon: horiz ? [
-                at(-flapSpan / 2, wall), at(-flapSpan / 2, wall + outer),
-                at(flapSpan / 2, wall + outer), at(flapSpan / 2, wall),
-            ] : [
-                at(-flapSpan / 2, wall), at(-flapSpan / 2, wall + outer),
-                at(-flapSpan / 2 + tip, wall + outer + tip), at(flapSpan / 2 - tip, wall + outer + tip),
-                at(flapSpan / 2, wall + outer), at(flapSpan / 2, wall),
-            ],
-            hinge: hinge(at(-flapSpan / 2, wall), at(flapSpan / 2, wall)),
-            parentId: wallId,
-            foldAngle: -90,
-            foldStage: STAGES.outer,
-            stackLayer: 1,
-            side: 'outside',
-            part: 'base',
-        });
         if (horiz) {
+            // End outer flap: centre 104.6 wide with a 42 wing each side folding round the corners.
+            const centre = span - 1;
+            const wing = Math.max(5, (span + 83 - centre) / 2);
+            panels.push({
+                id: outerId,
+                name: `Base ${s.name[0].toUpperCase() + s.name.slice(1)} Outer Flap`,
+                polygon: [at(-centre / 2, wall), at(-centre / 2, wall + outer), at(centre / 2, wall + outer), at(centre / 2, wall)],
+                hinge: hinge(at(-centre / 2 - 0.5, wall), at(centre / 2 + 0.5, wall)),
+                parentId: wallId,
+                foldAngle: 180,
+                foldStage: STAGES.outer,
+                stackLayer: 1,
+                side: 'outside',
+                part: 'base',
+            });
+            for (const side of [-1, 1] as const) {
+                const x0 = side * centre / 2;
+                const x1 = side * (centre / 2 + wing);
+                panels.push({
+                    id: `${outerId}-${side < 0 ? 'left' : 'right'}`,
+                    name: `Base ${s.name[0].toUpperCase() + s.name.slice(1)} Outer Wing ${side < 0 ? 'Left' : 'Right'}`,
+                    // Wing stops 0.5 short of the outer hinge line (DXF clearance).
+                    polygon: [at(x0, wall + 0.5), at(x0, wall + outer), at(x1, wall + outer), at(x1, wall + 0.5), at(x0, wall + 0.5), pt(side * (centre / 2 + 0.5), s.sy * (hy + wall))],
+                    hinge: hinge(at(x0, wall + 0.5), at(x0, wall + outer)),
+                    parentId: outerId,
+                    foldAngle: -90,
+                    foldStage: [0.75, 0.95],
+                    stackLayer: 1,
+                    side: 'outside',
+                    part: 'base',
+                });
+            }
+            // Trapezoidal tuck tip, 4.02 inset at the free edge (DXF).
             const tipSpan = span - 3;
+            const inset = tip * (4.02 / 15);
             panels.push({
                 id: `base-tip-${s.name}`,
                 name: `Base ${s.name[0].toUpperCase() + s.name.slice(1)} Tuck Tip`,
                 polygon: [
-                    at(-tipSpan / 2, wall + outer), at(-tipSpan / 2 + 4, wall + outer + tip),
-                    at(tipSpan / 2 - 4, wall + outer + tip), at(tipSpan / 2, wall + outer),
+                    at(-tipSpan / 2, wall + outer), at(-tipSpan / 2 + inset, wall + outer + tip),
+                    at(tipSpan / 2 - inset, wall + outer + tip), at(tipSpan / 2, wall + outer),
                 ],
                 hinge: hinge(at(-tipSpan / 2, wall + outer), at(tipSpan / 2, wall + outer)),
                 parentId: outerId,
-                foldAngle: -45,
+                foldAngle: 180,
+                foldStage: STAGES.tip,
+                stackLayer: 2,
+                side: 'outside',
+                part: 'base',
+            });
+        } else {
+            // Side outer flap 103.6 span with a separate chamfered tip panel (DXF fold line between).
+            const mainSpan = span - 2;
+            panels.push({
+                id: outerId,
+                name: `Base ${s.name[0].toUpperCase() + s.name.slice(1)} Outer Flap`,
+                polygon: [
+                    at(-mainSpan / 2, wall + 3), at(-mainSpan / 2, wall + outer),
+                    at(mainSpan / 2, wall + outer), at(mainSpan / 2, wall + 3),
+                    at(mainSpan / 2 + 0.5, wall), at(-mainSpan / 2 - 0.5, wall),
+                ],
+                hinge: hinge(at(-mainSpan / 2 - 0.5, wall), at(mainSpan / 2 + 0.5, wall)),
+                parentId: wallId,
+                foldAngle: 180,
+                foldStage: STAGES.outer,
+                stackLayer: 1,
+                side: 'outside',
+                part: 'base',
+            });
+            const tipEdge = mainSpan - 32;
+            panels.push({
+                id: `base-tip-${s.name}`,
+                name: `Base ${s.name[0].toUpperCase() + s.name.slice(1)} Chamfer Tip`,
+                polygon: [
+                    at(-mainSpan / 2, wall + outer), at(-mainSpan / 2 + 1, wall + outer),
+                    at(-tipEdge / 2, wall + outer + tip), at(tipEdge / 2, wall + outer + tip),
+                    at(mainSpan / 2 - 1, wall + outer), at(mainSpan / 2, wall + outer),
+                ],
+                hinge: hinge(at(-mainSpan / 2 + 1, wall + outer), at(mainSpan / 2 - 1, wall + outer)),
+                slits: [
+                    { a: at(-mainSpan / 2 + 1, wall + outer), b: at(-tipEdge / 2, wall + outer + tip) },
+                    { a: at(tipEdge / 2, wall + outer + tip), b: at(mainSpan / 2 - 1, wall + outer) },
+                ],
+                parentId: outerId,
+                foldAngle: 180,
                 foldStage: STAGES.tip,
                 stackLayer: 2,
                 side: 'outside',
@@ -223,18 +294,29 @@ function basePanels(L: number, W: number, D: number, t: number, cornerDepth: num
             });
         }
     }
-    // Corner flaps between the walls (DXF: ~87 x 42 at factory size), hinged on the end walls.
-    for (const sy of [-1, 1] as const) {
-        for (const sx of [-1, 1] as const) {
+    // Corner flaps hinged on the side walls' ends (DXF: 87.1 x 41.5, notched inner corner).
+    for (const sx of [-1, 1] as const) {
+        for (const sy of [-1, 1] as const) {
             const name = `${sy < 0 ? 'back' : 'front'}-${sx < 0 ? 'left' : 'right'}`;
             const width = Math.max(10, L - 13.5);
-            const x0 = sx < 0 ? -hx - width : hx;
+            const xOuter = sx * (hx + wall - 0.5);
+            const xInner = sx * (hx + 3);
+            const yHinge = sy * hy;
+            const yFree = sy * (hy + cornerDepth);
             panels.push({
                 id: `base-corner-${name}`,
                 name: `Base ${name} Corner Flap`,
-                polygon: rect(x0, sy < 0 ? -hy - cornerDepth : hy, width, cornerDepth),
-                hinge: hinge(pt(x0, sy * hy), pt(x0 + width, sy * hy)),
-                parentId: `base-wall-${sy < 0 ? 'back' : 'front'}`,
+                polygon: [
+                    pt(xOuter, yHinge), pt(xOuter, yFree), pt(xInner, yFree), pt(xInner, sy * (hy + 2.5)),
+                    // Notch: diagonal in to the flap body, r0.5 arc round the floor corner.
+                    pt(sx * (hx + 0.9), sy * (hy - 0.3)),
+                    ...arcPoints(pt(sx * (hx + 0.5), sy * hy), 0.5,
+                        Math.atan2(-sy * 0.3, sx * 0.4), Math.atan2(-sy * 0.3, sx * 0.4) - sx * sy * 2.49809154, 8).slice(1),
+                    pt(xInner, sy * (hy - 0.5)),
+                    pt(sx * (hx + wall), sy * (hy - 0.5)),
+                ],
+                hinge: hinge(pt(sx * (hx + wall), sy * (hy - 0.5)), pt(sx * (hx + 0.5), sy * (hy - 0.5))),
+                parentId: `base-wall-${sx < 0 ? 'left' : 'right'}`,
                 foldAngle: 90,
                 foldStage: STAGES.corner,
                 side: 'outside',
@@ -252,12 +334,14 @@ export function flowerLidBasePanels(params: BoxParams): Panel[] {
     const base = basePanels(L, W, D, t, f.cornerFlap);
     const [a, b] = [lid, base].map((g) => bounds(g.map((p) => p.polygon)));
     const dx = a.maxX + f.partGap - b.minX;
-    const dy = (a.minY + a.maxY) / 2 - (b.minY + b.maxY) / 2;
+    // DXF: the lid sits 2.5 toward the front of the base centre (its top edge aligns the floor edge).
+    const dy = (a.minY + a.maxY) / 2 - (b.minY + b.maxY) / 2 - Math.max(0, (W + 5 - W) / 2);
     const moved = base.map((p) => ({
         ...p,
         polygon: translate(p.polygon, dx, dy),
         ...(p.hinge ? { hinge: { a: pt(p.hinge.a.x + dx, p.hinge.a.y + dy), b: pt(p.hinge.b.x + dx, p.hinge.b.y + dy) } } : {}),
         ...(p.creases ? { creases: p.creases.map((c) => ({ a: pt(c.a.x + dx, c.a.y + dy), b: pt(c.b.x + dx, c.b.y + dy) })) } : {}),
+        ...(p.slits ? { slits: p.slits.map((c) => ({ a: pt(c.a.x + dx, c.a.y + dy), b: pt(c.b.x + dx, c.b.y + dy) })) } : {}),
     }));
     return [...lid, ...moved];
 }

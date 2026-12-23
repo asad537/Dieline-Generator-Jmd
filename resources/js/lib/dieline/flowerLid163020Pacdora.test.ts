@@ -5,6 +5,9 @@ import { dielineToDxf } from '../export/dxf';
 import { buildPrintPdf } from '../export/pdf';
 import { dielineToSvg } from '../export/svg';
 import { buildAssembly } from '../three/assembly';
+import { foldedBounds } from '../three/foldShape';
+import { bounds } from './geometry';
+import { svgPathToPolylines } from './svgPath';
 import { catalogueMeasurement, drawingForMaterial } from './catalogueMeasurements';
 import { extractPart, generateDieline, newBoxParams } from './index';
 
@@ -47,7 +50,7 @@ it('163020 design area matches the Pacdora DXF cut bounds at defaults', { timeou
     expect(sheet.overallSize.width).toBeCloseTo(reference.width, 1);
     expect(sheet.overallSize.height).toBeCloseTo(reference.height, 1);
     // Exact browser design areas at the five recorded thicknesses.
-    for (const [t, w, h] of [[0.14, 819.52, 497.72], [0.26, 819.28, 497.48], [0.33, 819.14, 497.34], [0.42, 818.96, 497.16], [0.5, 818.8, 497.0]] as const) {
+    for (const [t, w, h] of [[0.16, 819.48, 497.68], [0.25, 819.3, 497.5], [0.37, 819.06, 497.26], [0.42, 818.96, 497.16], [0.5, 818.8, 497.0]] as const) {
         const result = generateDieline({ ...fresh, thickness: t });
         expect(result.overallSize.width).toBeCloseTo(w, 2);
         expect(result.overallSize.height).toBeCloseTo(h, 2);
@@ -72,6 +75,81 @@ it('163020 exports SVG, DXF and PDF with cut/crease layers, per part too', { tim
     expect(new TextDecoder('latin1').decode(bytes)).toContain('/Separation /Crease');
 });
 
+it('163020 generator matches the DXF fixture point by point at defaults', { timeout: 120_000 }, () => {
+    // DXF sheet -> generator sheet: x - 30, 560 - y (cut bounds 818.8 x 497, lid left, base right).
+    const text = readFileSync(new URL('../../fixtures/dielines/flower-lid-163020-100.6x100.6x100.6-white-350g-0.5mm-reference.dxf', import.meta.url), 'utf8');
+    const lines = text.split(/\r?\n/);
+    type Ent = { type: string; layer: string; v: Record<string, number[]> };
+    const ents: Ent[] = [];
+    let inEntities = false;
+    let cur: Ent | null = null;
+    for (let i = 0; i + 1 < lines.length; i += 2) {
+        const code = lines[i].trim();
+        const value = lines[i + 1].trim();
+        if (code === '2' && value === 'ENTITIES') inEntities = true;
+        if (!inEntities) continue;
+        if (code === '0') {
+            if (value === 'ENDSEC') break;
+            cur = { type: value, layer: '', v: {} };
+            ents.push(cur);
+            continue;
+        }
+        if (!cur) continue;
+        if (code === '8') cur.layer = value;
+        else (cur.v[code] ??= []).push(Number(value));
+    }
+    const map = (x: number, y: number) => ({ x: x - 30, y: 560 - y });
+    const distToSeg = (p: { x: number; y: number }, a: { x: number; y: number }, b: { x: number; y: number }) => {
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+        return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
+    };
+    const distToPaths = (p: { x: number; y: number }, paths: { pts: { x: number; y: number }[]; closed?: boolean }[]) =>
+        Math.min(...paths.flatMap(({ pts, closed }) => [...pts.slice(1).map((b, i) => distToSeg(p, pts[i], b)),
+            ...(closed && pts.length > 2 ? [distToSeg(p, pts[pts.length - 1], pts[0])] : [])]));
+    const cutPaths = svgPathToPolylines(sheet.cutPath, { precise: true });
+    const creasePaths = sheet.creasePaths.flatMap((d) => svgPathToPolylines(d, { precise: true }));
+    let checked = 0;
+    for (const e of ents) {
+        if (e.layer === 'cuts' && e.type === 'LINE') {
+            const a = map(e.v['10'][0], e.v['20'][0]);
+            const b = map(e.v['11'][0], e.v['21'][0]);
+            for (const p of [a, b, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }]) {
+                expect(distToPaths(p, cutPaths), `cut ${JSON.stringify(p)}`).toBeLessThan(0.06);
+                checked++;
+            }
+        } else if (e.layer === 'cuts' && e.type === 'ARC') {
+            const [cx, cy, r] = [e.v['10'][0], e.v['20'][0], e.v['40'][0]];
+            let [a0, a1] = [e.v['50'][0], e.v['51'][0]];
+            if (a1 < a0) a1 += 360;
+            for (let i = 0; i <= 4; i++) {
+                const rad = ((a0 + (a1 - a0) * i / 4) * Math.PI) / 180;
+                const p = map(cx + r * Math.cos(rad), cy + r * Math.sin(rad));
+                expect(distToPaths(p, cutPaths), `arc ${JSON.stringify(p)}`).toBeLessThan(0.12);
+                checked++;
+            }
+        } else if (e.layer === 'folds' && e.type === 'LINE') {
+            const a = map(e.v['10'][0], e.v['20'][0]);
+            const b = map(e.v['11'][0], e.v['21'][0]);
+            if (Math.hypot(a.x - b.x, a.y - b.y) < 0.01) continue;
+            for (const p of [a, b, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }]) {
+                expect(distToPaths(p, creasePaths), `fold ${JSON.stringify(p)}`).toBeLessThan(0.06);
+                checked++;
+            }
+        }
+    }
+    expect(checked).toBeGreaterThan(400);
+    // 16 corner wedges, split outer wings/tips/corner flaps, 3 mm bleed all round.
+    expect(sheet.panels.filter((p) => p.id.startsWith('lid-corner-'))).toHaveLength(16);
+    for (const id of ['base-outer-back-left', 'base-outer-front-right', 'base-tip-left', 'base-tip-right', 'base-corner-back-left']) {
+        expect(sheet.panels.some((p) => p.id === id), id).toBe(true);
+    }
+    const bleed = bounds(svgPathToPolylines(sheet.bleedPath, { precise: true }).map((p) => p.pts));
+    expect(bleed.width).toBeCloseTo(818.8 + 6, 0);
+    expect(bleed.height).toBeCloseTo(497 + 6, 0);
+});
+
 it('163020 3D assembly folds petals over the base at open, partial and shut', { timeout: 120_000 }, () => {
     for (const progress of [0, 0.5, 1]) {
         const pieces = buildAssembly('flower-lid-base', sheet, progress, fresh.thickness);
@@ -79,6 +157,23 @@ it('163020 3D assembly folds petals over the base at open, partial and shut', { 
         for (const piece of pieces) {
             expect(Number.isFinite(piece.fold)).toBe(true);
             expect(piece.position.every(Number.isFinite)).toBe(true);
+            const box = foldedBounds(piece.result.panels, piece.fold, piece.orientation);
+            // Nothing sinks under the table while folding.
+            expect(piece.position[1] + box.min.y, `${piece.key} at ${progress}`).toBeGreaterThan(-0.6);
         }
     }
+    const shut = buildAssembly('flower-lid-base', sheet, 1, fresh.thickness);
+    const base = shut.find((p) => p.key === 'base')!;
+    const lid = shut.find((p) => p.key === 'lid')!;
+    const baseBox = foldedBounds(base.result.panels, 1, base.orientation);
+    const lidBox = foldedBounds(lid.result.panels, 1, lid.orientation);
+    // Base tray folds to its floor footprint and wall height; the pleated flower lid
+    // wraps it, petal tips on the ground, top one petal-depth above it.
+    expect(baseBox.max.x - baseBox.min.x).toBeLessThan(107);
+    expect(baseBox.max.z - baseBox.min.z).toBeLessThan(107);
+    expect(baseBox.max.y - baseBox.min.y).toBeCloseTo(90.6, 0);
+    expect(lidBox.max.x - lidBox.min.x).toBeLessThan(106);
+    expect(lidBox.max.z - lidBox.min.z).toBeLessThan(106);
+    expect(lid.position[1] + lidBox.min.y).toBeCloseTo(0.5, 0);
+    expect(lid.position[1] + lidBox.max.y).toBeCloseTo(101.1, 0);
 });

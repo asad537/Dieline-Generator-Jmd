@@ -35,14 +35,14 @@ it('163020 fresh preset is the 100.6 mm cube Manufacture box on white-350g', { t
     // Panel inventory: central top + 4 petals + 4 corner petals; base floor/walls/outers/tips/corners.
     const ids = sheet.panels.map((p) => p.id);
     for (const id of ['lid-top', 'lid-petal-back', 'lid-petal-right', 'lid-petal-front', 'lid-petal-left',
-        'lid-corner-back-right', 'lid-corner-front-left', 'base', 'base-wall-back', 'base-outer-left',
+        'lid-corner-back-right-0', 'lid-corner-front-left-0', 'base', 'base-wall-back', 'base-outer-left',
         'base-tip-front', 'base-corner-back-left']) expect(ids).toContain(id);
 });
 
-it('163020 picker matches Pacdora: no white 400g, corrugated all disabled', { timeout: 120_000 }, () => {
+it('163020 picker matches Pacdora: white 400g greyed, corrugated all disabled', { timeout: 120_000 }, () => {
     const groups = pickerMaterialGroups(fresh);
     const items = groups.flatMap((g) => g.items);
-    expect(items.some((i) => i.value === 'white-400g')).toBe(false);
+    expect(items.find((i) => i.value === 'white-400g')?.disabled).toBe(true);
     const corrugated = items.filter((i) => i.value.startsWith('corrugated-'));
     expect(corrugated.length).toBeGreaterThan(0);
     expect(corrugated.every((i) => i.disabled)).toBe(true);
@@ -76,7 +76,7 @@ it('163020 material switch in the editor changes thickness and geometry, and res
 
 it('163020 every flap field changes the dieline (no dead fields)', { timeout: 120_000 }, () => {
     const defaults = resolveFlaps(fresh);
-    expect(defaults).toMatchObject({ petalDepth: 100.6, petalRadius: 25.15, cornerFlap: 42, partGap: 20, bleed: 3 });
+    expect(defaults).toMatchObject({ petalDepth: 100.6, petalRadius: 25.15, cornerFlap: 41.5, partGap: 20, bleed: 3 });
     const edits: [string, Record<string, number>][] = [
         ['petalDepth', { petalDepth: defaults.petalDepth + 10 }],
         ['petalRadius', { petalRadius: defaults.petalRadius - 5 }],
