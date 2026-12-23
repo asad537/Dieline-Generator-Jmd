@@ -15,9 +15,13 @@ are in `resources/js/lib/dieline/reference/tree-181600.json`.
   every material actually selected: white 210/250/300/350/400g and custom
   (0.2–0.8 mm), kraft 190/250/350g and custom, and N-flute locked at
   0.8 mm. No Inner/Outer or cut/crease lengths are shown for this template.
-- Details defaults: L1 60 mm, lid height 30 mm, shared body/lid glue flap
-  width 15 mm, side panel glue flap angle 15°, lid glue flap angle 15°,
-  first and second sloping-edge glue flap lengths 15 mm, bleed 5 mm.
+- Details defaults (live-verified 2026-12-23): L1 60 mm, L2 72 mm (trunk
+  end width), W1 30 mm (trunk height), lid height 30 mm, shared body/lid
+  glue flap width 15 mm, side panel glue flap angle 15°, lid glue flap
+  angle 15°, first and second sloping-edge glue flap lengths 15 mm,
+  bleed 5 mm. Blue sheet labels: 15, 15°, 15, 60, 72, 30, 15, 30, 15°.
+  L2/W1 edited values were not measured on Pacdora; locally L2 widens the
+  whole trunk keeping the DXF side taper, W1 sets trunk depth (lid +2/+1).
 - Shape (DXF, mm): two pieces. Each piece has two triangular tree panels
   (body 180 × 200, lid 182 × 202, trapezoidal trunk notch at the base) and a
   perimeter band strip (body 60 mm tall, lid 30 mm) whose panel widths are

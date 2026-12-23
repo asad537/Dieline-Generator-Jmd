@@ -624,12 +624,12 @@ export function catalogueCaliper(p: BoxParams, slug: string, library?: number | 
         && ['white-custom', 'kraft-custom', 'art-custom'].includes(slug)) return .5;
     // The custom white selector in 16001002 starts at 0.5 mm even from E-flute.
     if (p.style === 'lid-base' && p.options?.perfumeLid && p.measuredPaperPreset && slug === 'white-custom') return .5;
-    // 181600: custom paper starts at 0.5, art custom at 0.2, N-flute is locked at 0.8 mm.
+    // 181600: custom paper starts at 0.5 (editable 0.2-0.8), art custom at 0.2 (editable 0.2-0.5);
+    // N-flute and custom corrugated are both 0.8 mm on Pacdora (box maximum is 0.8, range 0.8-0.8).
     if (p.style === 'tree-holiday' && p.measuredPaperPreset && p.flapSizes?.standard) {
         if (slug === 'white-custom' || slug === 'kraft-custom') return .5;
         if (slug === 'art-custom') return .2;
-        if (slug === 'corrugated-n') return .8;
-        if (slug === 'corrugated-custom') return 1.5;
+        if (slug === 'corrugated-n' || slug === 'corrugated-custom') return .8;
     }
     if (p.style === 'octagon-flip-top') return octagon158080Caliper(p, slug);
     const stock = slug === 'corrugated-n' ? 1 : slug === 'corrugated-f' ? 1.2 : slug === 'corrugated-be' ? 4 : undefined;

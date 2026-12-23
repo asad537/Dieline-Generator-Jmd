@@ -232,7 +232,7 @@ export type ExtendedCartonFlapKey =
     | 'innerGap' | 'innerFoot' | 'innerRadius' | 'outerRadius' | 'tongueRise' | 'tongueShoulder' | 'tongueTip' | 'slotLength' | 'slotHeight' | 'slitLength' | 'secondOffset'
     | 'doorInnerTurnIn' | 'doorOuterTurnIn' | 'doorInnerEar' | 'doorOuterEar' | 'doorConnectionFlap'
     | 'ampouleSlots'
-    | 'treeL1' | 'treeLidGlueAngle' | 'treeSlopeFlap1' | 'treeSlopeFlap2';
+    | 'treeL1' | 'treeL2' | 'treeW1' | 'treeLidGlueAngle' | 'treeSlopeFlap1' | 'treeSlopeFlap2';
 
 export type FlapKey = FlapKeyBase | ReferenceFlapKey | ExtendedCartonFlapKey;
 

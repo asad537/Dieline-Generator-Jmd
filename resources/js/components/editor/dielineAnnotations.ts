@@ -349,6 +349,23 @@ export function pickBasicDimensions(result: DielineResult, side: BoxSide, params
     const pool = (primary.length ? primary : measured).sort((a, b) => b.area - a.area);
 
     const byId = new Map(measured.map((m) => [m.panel.id, m]));
+    // Tree-shaped holiday box (Pacdora 181600), as on Pacdora: the base and
+    // height arrows inside the body tree panel (180 across near its base,
+    // 200 from apex to base line, clear of the trunk below it) and the depth
+    // arrow inside the body band. The generic pick would label the band's
+    // slope width instead and run the base arrow across the slopes.
+    const [treeFront, treeBand] = [byId.get('tree-front'), byId.get('band-0')];
+    if (params?.style === 'tree-holiday' && treeFront && treeBand) {
+        const [length, width] = [params.length, params.width].map((v) => toMm(v, params.unit));
+        const common = { color: BASIC_DIM_COLOR, placement: 'inside' as const, fontSizeMm: Math.min(length, width) * 0.09 };
+        const at = (box: PanelBox, r: number) => box.minX + box.width * (side === 'inside' ? 1 - r : r);
+        const baseY = treeFront.minY + width;
+        return [
+            { x1: treeFront.minX, y1: treeFront.minY + width * 0.85, x2: treeFront.minX + length, y2: treeFront.minY + width * 0.85, valueMm: length, orientation: 'horizontal', ...common },
+            { x1: at(treeFront, 0.56), y1: treeFront.minY, x2: at(treeFront, 0.56), y2: baseY, valueMm: width, orientation: 'vertical', ...common },
+            { x1: at(treeBand, 0.62), y1: treeBand.minY, x2: at(treeBand, 0.62), y2: treeBand.maxY, valueMm: treeBand.height, orientation: 'vertical', ...common },
+        ];
+    }
     if (params?.style === 'four-corner-tray' && params.measuredPaperPreset && params.unit === 'mm'
         && params.length === 305 && params.width === 202 && params.depth === 61 && result.dxfBleed) {
         const base = byId.get('base');

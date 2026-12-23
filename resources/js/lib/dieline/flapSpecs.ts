@@ -1491,14 +1491,20 @@ export function flapSpec(params: Pick<BoxParams, 'style' | 'options'>): FlapSpec
         case 'tree-holiday':
             return {
                 groups: () => [
-                    { key: 'treeL1', size: 'treeL1', label: 'Body height (L1)', code: 'L1', more: [{ key: 'lidDepth', label: 'Lid height' }] },
-                    { key: 'glue', size: 'glue', label: 'Body and lid glue flap', more: [{ key: 'glueAngle', label: 'Side panel glue flap angle' }, { key: 'treeLidGlueAngle', label: 'Lid glue flap angle' }] },
+                    { key: 'treeL1', size: 'treeL1', label: 'Tree-shaped box height (L1)', code: 'L1', more: [{ key: 'treeL2', label: 'Tree trunk width (L2)', code: 'L2' }, { key: 'treeW1', label: 'Tree trunk height (W1)', code: 'W1' }, { key: 'lidDepth', label: 'Lid height' }] },
+                    { key: 'glue', size: 'glue', label: 'Shared body and lid glue flap', more: [{ key: 'glueAngle', label: 'Side panel glue flap angle' }, { key: 'treeLidGlueAngle', label: 'Lid glue flap angle' }] },
                     { key: 'treeSlopeFlap1', size: 'treeSlopeFlap1', label: 'First sloping-edge glue flap', more: [{ key: 'treeSlopeFlap2', label: 'Second sloping-edge glue flap' }] },
                     BLEED,
                 ],
                 solve(params, take) {
-                    const { D } = dims(params);
+                    const { L, W, D } = dims(params);
                     take('treeL1', D, 5, 300);
+                    // Pacdora Details L2/W1 (live-verified 2026-12-23): trunk
+                    // end width 72 and trunk height 30 at 180x200, i.e. the
+                    // DXF trunk trapezoid's end and depth. Defaults scale
+                    // with the tree; min/max are local editor bounds.
+                    take('treeL2', 0.4 * L, 5, Math.max(5, L - 10));
+                    take('treeW1', 0.15 * W, 2, Math.max(2, W));
                     take('lidDepth', 30, 5, 300);
                     take('glue', 15, 3, 60);
                     take('glueAngle', 15, 0, 45);

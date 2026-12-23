@@ -334,7 +334,11 @@ export function flapMarks(result: DielineResult, params: BoxParams | null, side:
         return { at: mirror(at), ...(line ? { line: { a: mirror(line.a), b: mirror(line.b) } } : {}), ...(to ? { to: mirror(to) } : {}), ...(alsoTo ? { alsoTo: mirror(alsoTo) } : {}) };
     };
 
-    const keys = groups.flatMap((g) => (focus === null ? [g.size] : g.key === focus ? [g.size, ...g.more.map((f) => f.key)] : []));
+    // Pacdora 181600 shows every Details number on the sheet at once
+    // (15, 15°, 15, 60, 72, 30, 15, 30, 15°), not just group sizes.
+    const keys = params.style === 'tree-holiday' && focus === null
+        ? groups.flatMap((g) => [g.size, ...g.more.map((f) => f.key)])
+        : groups.flatMap((g) => (focus === null ? [g.size] : g.key === focus ? [g.size, ...g.more.map((f) => f.key)] : []));
     return keys.flatMap((key) => {
         const place = placed(key);
         return place ? [{ key, text: text(key), ...place, ...(params.options?.cosmeticsJar ? { thin: true } : {}) }] : [];

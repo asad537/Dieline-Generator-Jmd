@@ -587,10 +587,13 @@ function fillPlainLid(base: AssemblyPiece, lid: AssemblyPiece, board: number, cl
  * the sheet the trees and band are separate roots and cannot fold as drawn.
  * Preview only: rebuild each piece in a synthetic sheet where the band strip
  * wraps the tree outline (hinges along the box depth) and the tree panels stand
- * upright front and back; the lid cap (shallower band, tree 2 mm oversize)
+ * front and back; the lid cap (shallower band, tree 2 mm oversize)
  * slides over the front half of the body. Glue/sloping flaps lie inside the
  * closed box and are omitted from the preview. Artwork keeps sheet coordinates
- * via textureBounds.
+ * via textureBounds. Pacdora's closed 3D (checked 2026-12-23) lies flat like
+ * a tray: the large tree faces horizontal, the 60 mm perimeter wall vertical,
+ * apex to the right and trunk to the left, so the upright build is turned
+ * flat (the lid then lifts straight up when the slider opens).
  */
 function treeAssembly(result: DielineResult, p: number, board: number): AssemblyPiece[] {
     const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
@@ -675,6 +678,22 @@ function treeAssembly(result: DielineResult, p: number, board: number): Assembly
     // Lid cap over the front half of the body, sliding in from the front.
     const lidDepth = bounds([sheetPart(result, 'lid').panels.find((panel) => panel.id === 'lid-band-0')!.polygon]).height;
     buildPiece('lid', bodyDepth / 2 - lidDepth / 2 + board, (1 - lidClose) * 160);
+    // Lay the prism flat as on Pacdora: tree faces horizontal (apex +x, trunk
+    // -x), band wall vertical, lid opening upwards. RotX(-90) puts the old
+    // depth (+z, the lid's slide) up; RotY(-90) then points the apex right.
+    const flat = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), -Math.PI / 2)
+        .multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -Math.PI / 2));
+    for (const piece of pieces) {
+        piece.orientation = flat.clone().multiply(piece.orientation);
+        const pos = new Vector3(...piece.position).applyQuaternion(flat);
+        piece.position = [pos.x, pos.y, pos.z];
+    }
+    // Rest the flat box on the ground at every slider share.
+    let minY = Infinity;
+    for (const piece of pieces) {
+        minY = Math.min(minY, foldedBounds(piece.result.panels, piece.fold, piece.orientation).min.y + piece.position[1]);
+    }
+    for (const piece of pieces) piece.position[1] += board - minY;
     return pieces;
 }
 

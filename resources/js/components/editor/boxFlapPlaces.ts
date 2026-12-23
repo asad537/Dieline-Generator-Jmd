@@ -1051,6 +1051,33 @@ function stylePlaces(result: DielineResult, params: BoxParams, font: number, hal
                 },
             };
         }
+        case 'tree-holiday': {
+            // Pacdora 181600 Details labels on the sheet: body/lid band heights
+            // down their bands, the shared glue width across the body glue flap,
+            // its two end angles beside each piece's glue flap, and each
+            // sloping-edge glue length down a centre slope flap.
+            const [band, lidBand, glueFlap, lidGlue, slope, lidSlope] =
+                ['band-6', 'lid-band-6', 'glue-flap', 'lid-glue-flap', 'slope-flap-2', 'lid-slope-flap-2'].map(part);
+            // Trunk of the body front tree: polygon points 3..6 are the
+            // opening right, trunk end right/left and opening left. Pacdora
+            // labels L2 (72) across the trunk end and W1 (30) down its depth.
+            const trunk = part('tree-front').panel.polygon;
+            const [openR, trunkR, trunkL] = [trunk[3], trunk[4], trunk[5]];
+            return {
+                treeL1: () => down('treeL1', band.minX + band.width * 0.82, band.minY, band.maxY),
+                treeL2: () => ({ at: p((trunkL.x + trunkR.x) / 2, trunkR.y - font * 1.3), line: { a: p(trunkL.x, trunkR.y), b: p(trunkR.x, trunkR.y) } }),
+                treeW1: () => down('treeW1', trunkR.x + font * 0.8, openR.y, trunkR.y),
+                lidDepth: () => down('lidDepth', lidBand.minX + lidBand.width * 0.82, lidBand.minY, lidBand.maxY),
+                glue: () => across(glueFlap.minX, glueFlap.maxX, glueFlap.midY),
+                glueAngle: () => lead(p(glueFlap.minX - half('glueAngle') - font * 0.6, glueFlap.minY - font * 0.4),
+                    p(glueFlap.minX + mm.glue / 2, glueFlap.minY + (mm.glue * Math.tan((mm.glueAngle * Math.PI) / 180)) / 2)),
+                treeLidGlueAngle: () => lead(p(lidGlue.minX - half('treeLidGlueAngle') - font * 0.6, lidGlue.minY - font * 0.4),
+                    p(lidGlue.minX + mm.glue / 2, lidGlue.minY + (mm.glue * Math.tan((mm.treeLidGlueAngle * Math.PI) / 180)) / 2)),
+                treeSlopeFlap1: () => down('treeSlopeFlap1', slope.midX, slope.minY, slope.maxY),
+                treeSlopeFlap2: () => down('treeSlopeFlap2', lidSlope.midX, lidSlope.minY, lidSlope.maxY),
+                bleed: bleed('lid-band-6'),
+            };
+        }
         case 'hinged-lid-tray': {
             const [lid, liner, tab, neck] = ['lid', 'lid-inner', 'lid-tab', 'front-neck'].map(part);
             const inner = part('left-outer');
