@@ -50,6 +50,7 @@ import { generateFlipTopInsert } from './styles/flip-top-insert';
 import { generateRigidMagnetic } from './styles/magnetic';
 import { generateFlipTopGift, generateSquareMailer, generateMailer } from './styles/mailer';
 import { generateFlipCover } from './styles/flip-cover';
+import { generateFlipTopHandle } from './styles/flip-top-handle';
 import { generateAmpoule } from './styles/ampoule';
 import { generateBarbieGift } from './styles/barbie-gift';
 import { generateTrayHandles } from './styles/tray-handles';
@@ -81,6 +82,8 @@ import { generateFefco0300 } from './styles/fefco0300';
 import { generateFefco0331 } from './styles/fefco0331';
 import { generatePerfumeLid } from './styles/perfume-lid';
 import { generateTreeHoliday } from './styles/tree-holiday';
+import { generateDrawerGift36021001 } from './styles/drawer-gift-36021001';
+import { generateOpenGift36011001 } from './styles/open-gift-36011001';
 
 export * from './boxKind';
 export * from './flaps';
@@ -149,6 +152,7 @@ const GENERATORS: Partial<Record<BoxStyle, Generator>> = {
     'inserts-dividers': generateInsertsDividers,
     'flip-top-insert': generateFlipTopInsert,
     'flip-cover-151070': generateFlipCover,
+    'flip-top-handle': generateFlipTopHandle,
     'buttonhole-ampoule': generateAmpoule,
     'barbie-gift': generateBarbieGift,
     'tray-handles': generateTrayHandles,
@@ -193,6 +197,8 @@ const GENERATORS: Partial<Record<BoxStyle, Generator>> = {
     insert: generateInsert,
     'tree-holiday': generateTreeHoliday,
     'long-sleeve-drawer': generateLongSleeveDrawer360210,
+    'drawer-gift-36021001': generateDrawerGift36021001,
+    'rigid-open-gift': generateOpenGift36011001,
 };
 
 // Default product params are reused by the style-card previews and the active editor. Reuse

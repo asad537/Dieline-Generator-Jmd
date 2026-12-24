@@ -529,7 +529,7 @@ function FoldControls({ style, rigid }: { style?: BoxParams['style']; rigid: boo
         <div className="mt-3 border-t border-slate-100 pt-3">
             <div className="mb-2 flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-slate-700">
-                    {(style === 'rigid-drawer' || style === 'long-sleeve-drawer') ? 'Drawer' : (style === 'rigid-double-door' || style === 'rigid-double-door-open') ? 'Doors' : rigid && style !== 'rigid-tube' ? 'Lid' : 'Fold'}
+                    {(style === 'rigid-drawer' || style === 'long-sleeve-drawer' || style === 'drawer-gift-36021001') ? 'Drawer' : (style === 'rigid-double-door' || style === 'rigid-double-door-open') ? 'Doors' : rigid && style !== 'rigid-tube' ? 'Lid' : 'Fold'}
                 </span>
                 <span className="bg-brand-50 text-brand-700 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold tabular-nums">
                     {percent}%

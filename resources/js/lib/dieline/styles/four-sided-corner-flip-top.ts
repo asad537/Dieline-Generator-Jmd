@@ -68,7 +68,7 @@ function halfPanels(params: BoxParams, half: Half, ox: number, oy: number): Pane
     const P = (x: number, y: number): Pt => pt(ox + x, oy - y);
     const poly = (pts: [number, number][]) => pts.map(([x, y]) => P(x, y));
     const seg = (a: [number, number], b: [number, number]) => hinge(P(...a), P(...b));
-    const add = (panel: Panel) => panels.push({ side: 'outside', part: half, ...panel });
+    const add = (panel: Omit<Panel, 'side' | 'part'>) => panels.push({ side: 'outside', part: half, ...panel });
     const id = (name: string) => `${half}-${name}`;
 
     add({

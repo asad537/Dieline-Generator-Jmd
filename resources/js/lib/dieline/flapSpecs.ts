@@ -933,6 +933,30 @@ const fourSidedCornerFlipTop: FlapSpec = {
         take('bleed', t >= 1 ? 5 : 3, 0, 10);
     },
 };
+/* ---------------------------------------------------------------------- open gift box (36011001) */
+
+const openGift36011001: FlapSpec = {
+    groups: () => [
+        only('giftTurnIn', 'Tray turn-in'),
+        only('giftEar', 'Tray ears'),
+        only('glue', 'Glue flap'),
+        only('giftFlap', 'Cover flap'),
+        only('giftMagnet', 'Magnet hole radius'),
+        BLEED,
+    ],
+    solve(params, take) {
+        const { D } = dims(params);
+        const t = params.rigid?.boardThickness ?? params.thickness;
+        // DXF at defaults (184 x 104 x 42, 2 mm board): turn-in 17.1, ears 20,
+        // glue 15, cover flap straight 22, magnet holes r7.5, bleed 3.
+        take('giftTurnIn', 15 + 1.05 * t, 5, Math.max(10, D * 0.8));
+        take('giftEar', 20, 5, Math.max(10, D * 0.8));
+        take('glue', 15, 5, 40);
+        take('giftFlap', 22, 5, Math.max(10, D));
+        take('giftMagnet', 7.5, 1, 15);
+        take('bleed', 3, 0, 10);
+    },
+};
 
 /* ---------------------------------------------------------------------- flower lid box (163020) */
 
@@ -1498,6 +1522,39 @@ const flipCover: FlapSpec = {
     },
 };
 
+const flipTopHandle: FlapSpec = {
+    // Pacdora 156200 (305 × 205.5 × 100.5, E 1.5): defaults measured from
+    // its DXF; min/max are local editor bounds (Pacdora's unverified).
+    groups: () => [
+        { key: 'handleWidth', label: 'Handle', size: 'handleWidth', more: [
+            { key: 'handleHeight', label: 'Handle length' },
+            { key: 'hangHoleWidth', label: 'Hand hole width' },
+            { key: 'hangHoleHeight', label: 'Hand hole height' },
+            { key: 'slotHeight', label: 'Lid slot height' },
+        ] },
+        { key: 'tuck', label: 'Lock tab', size: 'tuck', more: [{ key: 'lidTabWidth', label: 'Lock tab width' }] },
+        only('cornerFlap', 'Corner flap reach'),
+        only('dust', 'Side rim flap'),
+        only('innerWall', 'Front inner panel'),
+        BLEED,
+    ],
+    solve(params, take) {
+        const { L, W, D, t } = dims(params);
+        const handleW = take('handleWidth', Math.min(160, L * 0.6), 40, Math.max(40, L - 20));
+        take('handleHeight', 104.5, 40, Math.max(40, D * 1.6));
+        take('hangHoleWidth', Math.min(120, handleW - 20), 20, Math.max(20, handleW - 10));
+        take('hangHoleHeight', 44, 10, 80);
+        take('slotHeight', 6, 2, 20);
+        take('tuck', 25, 5, Math.max(5, Math.min(60, D)));
+        take('lidTabWidth', Math.min(50, L * 0.3), 10, Math.max(10, L * 0.6));
+        take('cornerFlap', Math.min(79, W * 0.45), 10, Math.max(10, Math.min(W * 0.6, D + 20)));
+        take('dust', 30, 5, Math.max(5, Math.min(80, W / 3)));
+        take('innerWall', Math.max(20, D - 5.5), 10, Math.max(10, D));
+        // Bleed measured 5 mm on E-flute; paper takes the usual 3 mm.
+        take('bleed', params.measuredEditorStock?.startsWith('corrugated-') || t > 0.8 ? 5 : 3, 0, 15);
+    },
+};
+
 const ampoule: FlapSpec = {
     groups: () => [
         { key: 'glue', label: 'Glue flap', size: 'glue', more: [{ key: 'glueAngle', label: 'End taper angle' }] },
@@ -1723,9 +1780,27 @@ const sleeveDrawerPerfume: FlapSpec = {
     },
 };
 
+const handCream36601008: FlapSpec = {
+    // Pacdora 36601008 DXF: wrap turn-in 15 mm past the rim crease, corner
+    // ears 15 mm wide, bleed 3 mm on both wraps (boards have no bleed).
+    // Min/max are local editor bounds; Pacdora bounds were not captured.
+    groups: () => [
+        { key: 'handCreamTurnIn', label: 'Wrap turn-in', size: 'handCreamTurnIn', more: [{ key: 'handCreamEar', label: 'Corner ear width' }] },
+        BLEED,
+    ],
+    solve(params, take) {
+        const { W, D } = dims(params);
+        const saved = params.rigid?.turnIn;
+        const base = saved == null ? 15 : (params.unit === 'in' ? saved * 25.4 : saved);
+        take('handCreamTurnIn', clamp(base, 6, Math.max(6, Math.min(50, D - 2))), 6, Math.max(6, Math.min(50, D - 2)));
+        take('handCreamEar', 15, 4, Math.max(4, Math.min(40, W / 3, D - 2)));
+        take('bleed', 3, 0, 15);
+    },
+};
 /** The box's own spec; undefined for the tuck end cartons (flaps.ts) and boxes without flap sizes. */
 export function flapSpec(params: Pick<BoxParams, 'style' | 'options' | 'rigidCoreProfile'>): FlapSpec | undefined {
     if (params.rigidCoreProfile === 36201105) return sleeveDrawerPerfume;
+    if (params.style === 'rigid-lid-base' && params.rigidCoreProfile === 36601008) return handCream36601008;
     switch (params.style) {
         case 'tuck-auto-lock-bottom':
             return {
@@ -1822,6 +1897,29 @@ export function flapSpec(params: Pick<BoxParams, 'style' | 'options' | 'rigidCor
                     take('bleed', 5, 0, 15); // Details 5 mm; DXF bleed straight edges sit 5 mm outside the cut (2026-12-24 recheck, all materials)
                 },
             };
+        case 'drawer-gift-36021001':
+            return {
+                groups: () => [
+                    { key: 'drawerGiftEndFlap', size: 'drawerGiftEndFlap', label: 'End cover flap', more: [{ key: 'drawerGiftSideFlap', label: 'Side flap' }] },
+                    { key: 'drawerGiftGlue', size: 'drawerGiftGlue', label: 'Glue flap', more: [] },
+                    { key: 'drawerGiftCaseDepth', size: 'drawerGiftCaseDepth', label: 'Case depth', more: [] },
+                    BLEED,
+                ],
+                solve(params, take) {
+                    const { L, D } = dims(params);
+                    // 36021001 DXF at 185 x 133 x 100, board 2: end cover
+                    // flap 99.6 on the drawer (105.6 on the case, which is
+                    // 2 x board + clearance larger), 15 mm side flaps,
+                    // 20 mm glue flaps, case tube 155 deep, 3 mm bleed.
+                    // Min/max are local editor bounds; Pacdora's own
+                    // Details limits for this template are unverified.
+                    take('drawerGiftEndFlap', D - 0.4, 10, Math.max(10, D * 1.5));
+                    take('drawerGiftSideFlap', 15, 3, Math.max(3, D / 2));
+                    take('drawerGiftGlue', 20, 5, Math.max(5, D / 2));
+                    take('drawerGiftCaseDepth', Math.max(20, L - 30), 20, Math.max(20, L * 1.5));
+                    take('bleed', 3, 0, 15);
+                },
+            };
         case 'house-gift':
             return {
                 groups: () => [
@@ -1903,6 +2001,8 @@ export function flapSpec(params: Pick<BoxParams, 'style' | 'options' | 'rigidCor
             return flipTopGift;
         case 'flip-cover-151070':
             return flipCover;
+        case 'flip-top-handle':
+            return flipTopHandle;
         case 'buttonhole-ampoule':
             return ampoule;
         case 'hex-lid-base':
@@ -1923,6 +2023,8 @@ export function flapSpec(params: Pick<BoxParams, 'style' | 'options' | 'rigidCor
             return polygonalLid181220;
         case 'double-ears-lid-base':
             return doubleEarsLidBase;
+        case 'rigid-open-gift':
+            return openGift36011001;
         case 'lock-lid-base':
             return lockLidBase;
         case 'flip-top-easy':

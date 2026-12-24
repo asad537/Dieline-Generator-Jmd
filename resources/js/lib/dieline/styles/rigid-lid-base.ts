@@ -1,9 +1,10 @@
 import type { BoxParams, ChipboardPiece, DielineResult, Panel, Pt } from '../../../types/design';
-import { bounds, pt, rect, round } from '../geometry';
+import { bounds, pt, rect, round, toMm } from '../geometry';
 import { buildDielineResult } from '../result';
 import { hinge } from './parts';
 import luxurySheets from '../reference/rigid-366010-180-editor.json';
 import telescopeSheets from '../reference/rigid-366010-200-editor.json';
+import handCreamSheets from '../reference/rigid-36601008-editor.json';
 import perfumeSheets from '../reference/rigid-36001004-editor.json';
 import { coreProfile, rigidCoreSheets } from './rigidCoreSheets';
 import { rigidSizes } from './rigid';
@@ -130,13 +131,13 @@ export function lidBaseTrayBoard(part: 'base' | 'lid', fL: number, fW: number, h
  * the bottom (top) in the middle, the long walls above and below it with their corner ears, the
  * short walls left and right.
  */
-export function lidBaseTrayWrap(part: 'base' | 'lid', Lo: number, Wo: number, boardWall: number, board: number, turnIn: number): Panel[] {
+export function lidBaseTrayWrap(part: 'base' | 'lid', Lo: number, Wo: number, boardWall: number, board: number, turnIn: number, earWidth = EAR): Panel[] {
     const A = Lo + 2 * WRAP_EDGE;
     const B = Wo + 2 * WRAP_EDGE;
     const h = boardWall + WRAP_WALL;
     const r = board + RIM_EXTRA;
     const T = turnIn;
-    const E = Math.max(SLOT_HALF + 2, Math.min(EAR, B * 0.35, h - 1));
+    const E = Math.max(SLOT_HALF + 2, Math.min(earWidth, B * 0.35, h - 1));
     const id = (name: string) => `${part}-${name}`;
     const label = (name: string) => `${part === 'lid' ? 'Lid' : 'Base'} ${name}`;
     const face = id(part === 'lid' ? 'top' : 'bottom');
@@ -322,7 +323,16 @@ function measuredTelescope(params: BoxParams) {
 
 export function generateRigidLidBase(params: BoxParams): DielineResult {
     const s = rigidSizes(params);
-    const { board, turnIn } = s;
+    const { board } = s;
+    // Pacdora 36601008 (hand cream box with lid), DXF at 180 x 120 x 55 mm, 2 mm board:
+    // a distinct template from 366010, measured on its own file. Its wrap turn-in is
+    // 15 mm and corner ears 15 mm; both are Flap Details fields on this profile.
+    const handCream = params.rigidCoreProfile === 36601008 && params.style === 'rigid-lid-base' && !params.rigid?.reference;
+    const flapMm = (v: number | undefined, fallback: number, min: number, max: number) =>
+        v === undefined ? fallback : Math.max(min, Math.min(max, toMm(v, params.unit)));
+    const turnIn = handCream ? flapMm(params.flapSizes?.handCreamTurnIn, s.turnIn, 6, 50) : s.turnIn;
+    const ear = handCream ? flapMm(params.flapSizes?.handCreamEar, EAR, 4, 40) : EAR;
+    const bleedMm = handCream ? flapMm(params.flapSizes?.bleed, 3, 0, 15) : undefined;
     const perfumeReference = params.rigid?.reference === 'square-double-opening-perfume';
     // Measured on Pacdora 36001004 at 0.5–4 mm board (docs/pacdora-reverse-engineering/
     // square-double-opening-perfume-36001004.md): the base board's walls stay D high at every
@@ -330,19 +340,21 @@ export function generateRigidLidBase(params: BoxParams): DielineResult {
     // wrap walls the board wall + 0.3 mm (base) / + 0.5 mm (lid), the rim strip board + 0.1 mm.
     const baseBoardWall = s.base.height;
     const lidBoardWall = s.lid.height;
-    const measured = measuredTelescope(params);
+    const measured = measuredTelescope(params) ?? (handCream && params.length === 180 && params.width === 120 && params.depth === 55
+        && params.rigid?.turnIn === 15 && params.rigid?.lidClearance === 1.4 && params.rigid?.lidDepth === undefined
+        ? coreProfile(params, handCreamSheets) : undefined);
     // 366010 wrap walls exceed the board walls by 1.1, 1.3, 1.5 or
     // 1.7 mm at the four recorded cores. The larger lid's short face
     // also measures 0.01 mm wider below 3 mm.
     const extra = measured ? 0.4 * (board - 2) : 0;
-    const faceWidth = measured && params.length === 200 && board < 3 ? 0.01 : 0;
+    const faceWidth = (measured && params.length === 200 && board < 3) || (handCream && board === 2 && params.length === 180 && params.width === 120 && params.depth === 55) ? 0.01 : 0;
     const perfumeFace = 0.7 - 2 * WRAP_EDGE;
     const baseWrap = perfumeReference
         ? lidBaseTrayWrap('base', s.base.length - 2 * board + perfumeFace, s.base.width - 2 * board + perfumeFace, baseBoardWall - 1, board, turnIn)
-        : lidBaseTrayWrap('base', s.base.length, s.base.width, s.base.height + extra, board, turnIn);
+        : lidBaseTrayWrap('base', s.base.length, s.base.width, s.base.height + extra, board, turnIn, ear);
     const lidWrap = perfumeReference
         ? lidBaseTrayWrap('lid', s.lid.length - 2 * board + perfumeFace, s.lid.width - 2 * board + perfumeFace, lidBoardWall - 0.8, board, turnIn)
-        : lidBaseTrayWrap('lid', s.lid.length, s.lid.width + faceWidth, s.lid.height + extra, board, turnIn);
+        : lidBaseTrayWrap('lid', s.lid.length, s.lid.width + faceWidth, s.lid.height + extra, board, turnIn, ear);
     const { panels, labels } = sheetGrid([
         [
             ['Hard board paper of bottom box', lidBaseTrayBoard('base', s.base.length - 2 * board, s.base.width - 2 * board, baseBoardWall, board, perfumeReference)],
@@ -367,8 +379,13 @@ export function generateRigidLidBase(params: BoxParams): DielineResult {
         piece('base-board', 'Base board (one piece)', s.base.length - 2 * board + 2 * baseBoardWall, s.base.width - 2 * board + 2 * baseBoardWall),
         piece('lid-board', 'Lid board (one piece)', s.lid.length - 2 * board + 2 * lidBoardWall, s.lid.width - 2 * board + 2 * lidBoardWall),
     ];
-    const result = { ...buildDielineResult(panels, { parts: [...LID_BASE_PARTS], combinedSheet: true, sheetLabels: labels }), chipboard };
-    if (!perfumeReference) return rigidCoreSheets(result, measured) ?? result;
+    const result = { ...buildDielineResult(panels, { parts: [...LID_BASE_PARTS], combinedSheet: true, sheetLabels: labels, ...(bleedMm !== undefined ? { bleed: bleedMm } : {}) }), chipboard };
+    if (!perfumeReference) {
+        const exact = rigidCoreSheets(result, measured);
+        if (exact) return exact;
+        // Edited thickness / size / flaps on 36601008: parametric sheets, bleed still exported.
+        return handCream ? { ...result, dxfBleed: true, bleed: bleedMm ?? 3, ...(bleedMm === 0 ? { bleedPath: '' } : {}) } : result;
+    }
     // Preserve the native 2 mm CAD. Other captured cores have distinct
     // corner cuts and relief widths which do not follow a scaled DXF.
     if (params.rigidCoreProfile === 36001004 && params.style === 'rigid-lid-base' && board !== 2

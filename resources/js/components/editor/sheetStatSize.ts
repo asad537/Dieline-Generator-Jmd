@@ -7,7 +7,7 @@ const preciseSheetRoutes = new Set([
     'envelope', 'drawer-box', 'lid-base-box', 'tray', 'mailer-box', 'flip-top-gift-box',
     'window-box', 'hanging-window-box', 'auto-lock-bottom-box', 'presentation-folder',
     'bakery-window-box', 'popcorn-box', 'roofing-cord-buckle-bottom-box', 'custom-dimensions-boxes-with-lid',
-    'square-double-opening-perfume-box', 'double-door-rigid-gift-box', 'double-door-open-luxury-box',
+    'square-double-opening-perfume-box', 'deep-square-perfume-box', 'double-door-rigid-gift-box', 'double-door-open-luxury-box',
     'perfume-box-with-lid', 'lock-flip-top-152020', 'easy-flip-top-box',
     'buttonhole-face-cream-box', 'buttonhole-ampoule-box', 'cake-box-with-window', 'custom-dimensions-boxes-with-lid',
     'hanging-display-box',
@@ -29,10 +29,10 @@ const preciseSheetRoutes = new Set([
     'burger-box',
     'sleeve',
     'rigid-lid-base',
-    'luxury-box-with-lid',
+    'luxury-box-with-lid', 'hand-cream-box-with-lid',
     'flip-top-box',
     'pillow-box',
-    'custom-dimensions-flip-top-flip-covers', 'boxes-with-lid-flower-types', 'box-with-lid-body-lotion',
+    'custom-dimensions-flip-top-flip-covers', 'boxes-with-lid-flower-types', 'box-with-lid-body-lotion', 'open-gift-box',
 ]);
 
 /** Formats an already generated sheet in mm; never changes manufacturing inputs. */

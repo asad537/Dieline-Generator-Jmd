@@ -24,6 +24,7 @@ const FOLDS: Partial<Record<BoxStyle, number>> = {
     'rigid-lid-base': 0.66,
     'rigid-magnetic': 0.66,
     'rigid-drawer': 0.66,
+    'drawer-gift-36021001': 0.66,
     'rigid-book': 0.66,
     'rigid-double-door-open': 0.6,
     'rigid-double-door': 0.6,
@@ -43,6 +44,7 @@ const FOLDS: Partial<Record<BoxStyle, number>> = {
     'lock-lid-base': 0.94,
     'flip-top': 0.88,
     'flip-top-easy': 0.88,
+    'flip-top-handle': 0.88, // lid ajar, handle up
     'tuck-top-display': 0.8,
     cube: 0.95,
     drawer: 0.88,

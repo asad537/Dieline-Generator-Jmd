@@ -119,6 +119,39 @@ export function boxFlapPlaces(result: DielineResult, params: BoxParams, font: nu
             bleed: () => end ? bleedPlace(end.maxX, 1, mm.bleed, (end.minY + end.maxY) / 2, half('bleed'), font) : null,
         };
     }
+    if (params.style === 'rigid-lid-base' && params.rigidCoreProfile === 36601008) {
+        // Blue Details numbers on the wraps: turn-in on the base back turn-in,
+        // ear width on its corner ear, bleed beside the lid wrap.
+        const mm = resolveFlaps(params);
+        const panel = (id: string) => result.panels.find((q) => q.id === id);
+        const at = (x: number, y: number): Pt => ({ x, y });
+        const turnPanel = panel('base-turnin-back');
+        const earPanel = panel('base-ear-back-left');
+        const lidRight = panel('lid-right');
+        return {
+            handCreamTurnIn: () => {
+                if (!turnPanel?.creases?.length) return null;
+                const b = bounds([turnPanel.polygon]);
+                const x = (b.minX + b.maxX) / 2;
+                const crease = turnPanel.creases[0].a.y;
+                return { at: at(x + half('handCreamTurnIn') + font, crease - mm.handCreamTurnIn / 2),
+                    line: { a: at(x, crease), b: at(x, crease - mm.handCreamTurnIn) } };
+            },
+            handCreamEar: () => {
+                if (!earPanel?.hinge) return null;
+                const b = bounds([earPanel.polygon]);
+                const x = earPanel.hinge.a.x;
+                const y = b.minY + b.height * 0.35;
+                return { at: at(x - mm.handCreamEar / 2, y - font * 1.3),
+                    line: { a: at(x - mm.handCreamEar, y), b: at(x, y) } };
+            },
+            bleed: () => {
+                if (!lidRight) return null;
+                const b = bounds([lidRight.polygon]);
+                return bleedPlace(b.maxX, 1, mm.bleed, (b.minY + b.maxY) / 2, half('bleed'), font);
+            },
+        };
+    }
     if (params.style === 'double-snap-lock') {
         const f = resolveFlaps(params);
         const { L, W, D } = dims(params);
@@ -400,6 +433,25 @@ function stylePlaces(result: DielineResult, params: BoxParams, font: number, hal
                 },
                 dustAngle: () => lead(p(side.minX - font * 4, side.minY - font * 3), side.panel.polygon[1]),
                 bleed: () => bleedPlace(part('right-dust').maxX, 1, mm.bleed, side.midY, half('bleed'), font),
+            };
+        }
+        case 'flip-top-handle': {
+            const base = part('base'), handle = part('handle'), tab = part('lock-tab');
+            const hole = bounds([handle.panel.holes![0]]);
+            const slot = bounds([part('lid-front').panel.holes![0]]);
+            const corner = part('front-left-corner'), rim = part('left-rim'), inner = part('front-inner');
+            return {
+                handleWidth: () => across(handle.minX + 22, handle.maxX - 22, handle.minY + font),
+                handleHeight: () => down('handleHeight', handle.midX, handle.minY, handle.maxY),
+                hangHoleWidth: () => across(hole.minX, hole.maxX, hole.minY - font),
+                hangHoleHeight: () => down('hangHoleHeight', hole.maxX + font, hole.minY, hole.maxY),
+                slotHeight: () => down('slotHeight', slot.maxX + font, slot.minY, slot.maxY),
+                tuck: () => down('tuck', tab.midX, tab.minY, tab.maxY),
+                lidTabWidth: () => across(tab.panel.hinge!.a.x, tab.panel.hinge!.b.x, tab.maxY + font),
+                cornerFlap: () => across(corner.minX, base.minX, corner.midY),
+                dust: () => across(rim.minX, rim.maxX, rim.midY),
+                innerWall: () => down('innerWall', inner.minX + font * 2, inner.minY, inner.maxY),
+                bleed: () => bleedPlace(part('right-rim').maxX, 1, mm.bleed, part('right-rim').midY, half('bleed'), font),
             };
         }
         case 'rsc':
@@ -1085,6 +1137,22 @@ function stylePlaces(result: DielineResult, params: BoxParams, font: number, hal
                 cornerFlap: () => down('cornerFlap', post.midX, post.minY, post.maxY),
                 tuck: () => down('tuck', tuck.midX, tuck.minY, tuck.maxY),
                 bleed: () => bleedPlace(right.maxX, 1, mm.bleed, right.midY, half('bleed'), font),
+            };
+        }
+        case 'rigid-open-gift': {
+            // Blue flap labels on the tray band and the cover flap (36011001).
+            const turnin = part('base-turnin-front');
+            const wall = part('base-wall-front');
+            const ear = part('base-ear-front');
+            const glue = part('base-wall-glue-left');
+            const flap = part('lid-board-flap');
+            return {
+                giftTurnIn: () => down('giftTurnIn', wall.midX, turnin.minY, turnin.maxY),
+                giftEar: () => down('giftEar', wall.midX, ear.minY, ear.maxY),
+                glue: () => across(glue.minX, glue.maxX, glue.midY),
+                giftFlap: () => down('giftFlap', flap.midX, flap.maxY - mm.giftFlap, flap.maxY),
+                giftMagnet: () => lead(p(flap.midX + font * 2, flap.maxY - mm.giftFlap / 2), p(flap.midX + mm.giftMagnet, flap.maxY - mm.giftFlap / 2)),
+                bleed: () => bleedPlace(turnin.minX, -1, mm.bleed, turnin.midY, half('bleed'), font),
             };
         }
         case 'flower-lid-base': {

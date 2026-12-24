@@ -36,7 +36,7 @@ export type BoxStyle =
     | 'rigid-double-door-open'
     | 'rigid-double-door'
     | 'rigid-magnetic-gift'
-    | 'rigid-flip-magnetic'
+    | 'rigid-flip-magnetic' | 'rigid-open-gift'
     | 'rigid-tube'
     | 'lid-base'
     | 'fefco-0300'
@@ -52,6 +52,7 @@ export type BoxStyle =
     | 'polygon'
     | 'hexagon-tuck-variation'
     | 'flip-cover-151070'
+    | 'flip-top-handle'
     | 'buttonhole-ampoule'
     | 'barbie-gift'
     | 'tray-handles'
@@ -105,7 +106,7 @@ export type BoxStyle =
     | 'envelope'
     | 'folder'
     | 'tree-holiday'
-    | 'long-sleeve-drawer'
+    | 'long-sleeve-drawer' | 'drawer-gift-36021001'
     | 'insert';
 
 /** How the bottom of a carton closes: tuck flap, 1-2-3 snap lock, or pre-glued auto (crash) lock. */
@@ -169,7 +170,7 @@ export type BoxParams = {
     rigidLocalPreview?: true;
     /** Keep the original catalogue route when two entries share the same drawing. */
     doubleDoorAlias?: true;
-    rigidCoreProfile?: 360101 | 360180 | 361011 | 362011 | 36201105 | 36001004 | 362080 | 362081 | 36101102 | 366010;
+    rigidCoreProfile?: 360101 | 360180 | 361011 | 362011 | 36201105 | 36001004 | 362080 | 362081 | 36101102 | 366010 | 36011001 | 36601008 | 36018007;
     sleeve240012?: true;
     pillow187000?: true;
     sealEndStock?: string;
@@ -254,7 +255,9 @@ export type ExtendedCartonFlapKey =
     | 'roundLockGlue' | 'roundLockSide' | 'roundLockLidWall' | 'roundLockArch' | 'roundLockRise'
     | 'roundLockSlotWidth' | 'roundLockSlotHeight' | 'roundLockBottom' | 'roundLockRadius' | 'roundLockNeck'
     | 'renovateWing' | 'renovateLid' | 'renovateTip' | 'renovateSleeve' | 'renovateGlue'
-    | 'ampouleSlots' | 'petalDepth' | 'petalRadius' | 'polygonSides';
+    | 'ampouleSlots' | 'petalDepth' | 'petalRadius' | 'polygonSides' | 'drawerGiftEndFlap' | 'drawerGiftSideFlap'
+    | 'drawerGiftGlue' | 'drawerGiftCaseDepth' | 'giftTurnIn' | 'giftEar' | 'giftFlap' | 'giftMagnet'
+    | 'handCreamTurnIn' | 'handCreamEar';
 
 export type FlapKey = FlapKeyBase | ReferenceFlapKey | ExtendedCartonFlapKey;
 
@@ -726,7 +729,11 @@ export type DesignPartKey =
     | 'base-cap'
     | 'bottom-board'
     | 'connect-left'
-    | 'connect-right';
+    | 'connect-right'
+    | 'case'
+    | 'case-board'
+    | 'case-end-board'
+    | 'drawer-front-board';
 
 export type Design = {
     source: BoxSource;

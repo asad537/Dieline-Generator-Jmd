@@ -121,6 +121,7 @@ const STOCK: Partial<Record<BoxStyle, Stock>> = {
     'square-lid-base': { white: 350, flutes: [] }, // 188260 stock list unverified: mirrors 161015 lid-base - white-400g, kraft-120g and corrugated greyed
     'double-ears-lid-base': { allKraft: true, flutes: TO_F }, // 161013: greyed list unverified, thin flute only provisional
     'flip-cover-151070': { flutes: TO_A }, // 151070
+    'flip-top-handle': { flutes: TO_A }, // 156200, greyed list taken from the similar flip-top boxes (151070/150170), unverified live
 
     // Mailers and shipping boxes
     mailer: { flutes: TO_A }, // 150010
@@ -305,7 +306,7 @@ export function boxMaxThickness(params: Pick<BoxParams, 'style' | 'options'>): n
     if (measuredTuckStock(params)) return 15;
     if (params.style === 'tuck-round-lock') return 3; // 110080 enables flutes to B only
     if (params.style === 'tuck-snap-lock') return 3; // 156004 enables flutes to B only (assumed)
-    if (params.style === 'tuck-round-lock' || params.style === 'back-open-auto-lock') return 3; // flutes to B only
+    if (params.style === 'back-open-auto-lock') return 3; // flutes to B only
     if (measuredCartonStock(params)) return 10;
     const flutes = stockOf(params)?.flutes ?? [];
     const top = FLUTE_ORDER.filter((f) => flutes.includes(f)).pop();

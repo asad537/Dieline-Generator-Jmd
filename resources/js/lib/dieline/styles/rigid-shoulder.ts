@@ -2,6 +2,7 @@ import type { BoxParams, ChipboardPiece, DielineResult, Panel, Pt } from '../../
 import { pt, rect, round, toMm } from '../geometry';
 import { buildDielineResult } from '../result';
 import shoulderProfiles from '../reference/rigid-360180-editor.json';
+import deepSquareProfiles from '../reference/rigid-36018007-editor.json';
 import { coreProfile, rigidCoreSheets } from './rigidCoreSheets';
 import { sheetGrid } from './sheetGrid';
 import { dims, hinge } from './parts';
@@ -78,6 +79,26 @@ function measuredShoulder(params: BoxParams) {
     return coreProfile(params, shoulderProfiles);
 }
 
+/**
+ * Pacdora 36018007 "Deep square perfume box" (230 × 220 × 60 mm Manufacture, 2 mm board):
+ * the same eight-sheet shoulder construction, but the tray boards are cut to the manufacture
+ * footprint itself (base walls the full 60 mm depth, lid walls 25 mm) and the interior frame
+ * is 83 mm high (60 + the 23 mm band above the base), its panels 1.1 mm inside the base's
+ * inside length/width. Measured from Pacdora's DXF export at the default; see
+ * docs/pacdora-reverse-engineering/deep-square-perfume-36018007.md.
+ */
+export const isDeepSquarePerfume = (params: BoxParams) =>
+    params.style === 'rigid-shoulder' && params.rigidCoreProfile === 36018007;
+
+function measuredDeepSquare(params: BoxParams) {
+    const r = params.rigid;
+    if (!isDeepSquarePerfume(params) || !r || r.reference
+        || params.length !== 230 || params.width !== 220 || params.depth !== 60
+        || params.thickness !== 2 || r.turnIn !== 20 || r.lidDepth !== 25
+        || r.shoulderHeight !== 23 || params.options || params.flapSizes) return;
+    return coreProfile(params, deepSquareProfiles);
+}
+
 export function shoulderSizes(params: BoxParams): ShoulderSizes {
     const { L, W, D, t } = dims(params);
     const r = params.rigid;
@@ -85,6 +106,17 @@ export function shoulderSizes(params: BoxParams): ShoulderSizes {
         v === undefined || v === null || Number.isNaN(Number(v)) ? fallback : toMm(Number(v), params.unit);
     const board = mm(r?.boardThickness, t || 2.5);
     const turnIn = mm(r?.turnIn, 20);
+    if (isDeepSquarePerfume(params)) {
+        const lidHeight = Math.max(board * 3, mm(r?.lidDepth, 25));
+        const band = Math.max(0, mm(r?.shoulderHeight, 23));
+        return {
+            board,
+            turnIn,
+            base: { length: L, width: W, height: D },
+            lid: { length: L, width: W, height: lidHeight },
+            neck: { long: L - 2 * board - 1.1, short: W - 2 * board - 1.1, height: D + band, turnIn: turnIn * 1.5 },
+        };
+    }
     const Lo = L + 2 * board;
     const Wo = W + 2 * board;
     const H = D + board;
@@ -410,7 +442,7 @@ export function shoulderTrayBoard(part: 'base' | 'lid', Lo: number, Wo: number, 
  * wall, V-grooved between them. Where the two boards meet in the base, the left board's ends are
  * notched and the right board's carry matching tabs, NECK_KEY deep over the middle half.
  */
-export function shoulderNeckBoard(key: 'a' | 'b', long: number, short: number, height: number, tabDepth?: number): Panel[] {
+export function shoulderNeckBoard(key: 'a' | 'b', long: number, short: number, height: number, tabDepth?: number, deepSquare = false): Panel[] {
     const p = `sleeve-${key}-board` as const;
     const id = (name: string) => `${p}-${name}`;
     const label = (name: string) => `Neck ${key === 'a' ? 'left' : 'right'} board ${name}`;
@@ -419,10 +451,14 @@ export function shoulderNeckBoard(key: 'a' | 'b', long: number, short: number, h
     const y1 = height / 4;
     const y2 = (height * 3) / 4;
     // Notches cut into the board's ends (left board), or tabs standing out of them (right board).
-    const [body, tip] = key === 'a' ? [0, k] : [k, 0];
+    const [body, tip] = deepSquare ? (key === 'a' ? [k, 0] : [0, k]) : key === 'a' ? [0, k] : [k, 0];
     // The live 360180 joints alternate at each quarter-height. Both ends of
     // each board use the same sequence, with the second board complementary.
-    const edge = [pt(tip, 0), pt(tip, y1), pt(body, y1), pt(body, height / 2), pt(tip, height / 2), pt(tip, y2), pt(body, y2), pt(body, height)];
+    // 36018007's left board is full width over the top and bottom quarters and
+    // notched over the middle half; the right board is the complement.
+    const edge = deepSquare
+        ? [pt(tip, 0), pt(tip, y1), pt(body, y1), pt(body, y2), pt(tip, y2), pt(tip, height)]
+        : [pt(tip, 0), pt(tip, y1), pt(body, y1), pt(body, height / 2), pt(tip, height / 2), pt(tip, y2), pt(body, y2), pt(body, height)];
     const longWall = tabDepth ? [pt(long, 0), pt(long, height), ...edge.slice().reverse()]
         : [pt(body, 0), pt(long, 0), pt(long, height), pt(body, height), pt(body, y2), pt(tip, y2), pt(tip, y1), pt(body, y1)];
     const shortWall = tabDepth ? [pt(long, 0), ...edge.map(q => pt(T - q.x, q.y)), pt(long, height)] : [
@@ -441,7 +477,10 @@ export function shoulderNeckBoard(key: 'a' | 'b', long: number, short: number, h
             id: id('short'),
             name: label('short wall'),
             polygon: shortWall,
-            hinge: hinge(pt(long, 0), pt(long, height)),
+            // 36018007's V-groove stops 8 mm short of each edge, with a 4 mm cut
+            // tick on the groove line at each end (the 4 mm between stays uncut).
+            hinge: deepSquare ? hinge(pt(long, 8), pt(long, height - 8)) : hinge(pt(long, 0), pt(long, height)),
+            ...(deepSquare ? { bends: [seg(pt(long, 4), pt(long, 8)), seg(pt(long, height - 8), pt(long, height - 4))] } : {}),
             parentId: id('long'),
             foldAngle: 90,
             side: 'outside',
@@ -454,35 +493,45 @@ export function generateRigidShoulder(params: BoxParams): DielineResult {
     const s = shoulderSizes(params);
     const { L, W } = dims(params);
     const { board, turnIn, neck } = s;
-    const profile = measuredShoulder(params);
+    const deep = isDeepSquarePerfume(params);
+    const profile = measuredShoulder(params) ?? measuredDeepSquare(params);
     // At each measured core the gap between the two rim scores is 0.5 mm
     // wider than the core. Keep this paper allowance out of the board height.
-    const rim = profile ? board + 0.5 : board;
+    const rim = profile || deep ? board + 0.5 : board;
     const inset = profile ? 1 : 0;
     const bridge = profile && board === 1.5 ? 3 : undefined;
     const tabDepth = profile ? board : undefined;
     const base = shoulderTrayWrap('base', s.base.length, s.base.width, s.base.height, rim, turnIn);
     // Pacdora's two neck wraps: the left one is 0.3 mm longer and carries the end flaps.
-    const neckA = shoulderNeckWrap('a', L - inset + 0.2, W - inset - 0.6, neck.height, rim, neck.turnIn, turnIn);
-    const neckB = shoulderNeckWrap('b', L - inset - 0.1, W - inset - 0.6, neck.height, rim, neck.turnIn, 0);
+    // 36018007's left frame wrap is 0.3 mm longer on its long wall than its board;
+    // both wraps' short walls stop 0.5 mm short of the board's short wall.
+    const neckA = deep
+        ? shoulderNeckWrap('a', neck.long + 0.3, neck.short - 0.5, neck.height, rim, neck.turnIn, turnIn)
+        : shoulderNeckWrap('a', L - inset + 0.2, W - inset - 0.6, neck.height, rim, neck.turnIn, turnIn);
+    const neckB = deep
+        ? shoulderNeckWrap('b', neck.long, neck.short - 0.5, neck.height, rim, neck.turnIn, 0)
+        : shoulderNeckWrap('b', L - inset - 0.1, W - inset - 0.6, neck.height, rim, neck.turnIn, 0);
     const lid = shoulderTrayWrap('lid', s.lid.length, s.lid.width, s.lid.height, rim, turnIn);
     // Pacdora's layout: a row per piece of the box, its board on the left and its wrap on the right.
+    const boardLabel = deep ? 'Hard board paper' : 'Hard board';
+    const frameLabel = deep ? 'interior frame' : 'inner frame';
+    const neckTab = deep ? board : tabDepth;
     const { panels, labels } = sheetGrid([
         [
-            ['Hard board of bottom box', shoulderTrayBoard('base', s.base.length, s.base.width, s.base.height, bridge)],
+            [`${boardLabel} of bottom box`, shoulderTrayBoard('base', s.base.length, s.base.width, s.base.height, bridge)],
             ['Wrapping paper of bottom box', base],
         ],
         [
-            ['Hard board of top box', shoulderTrayBoard('lid', s.lid.length, s.lid.width, s.lid.height, bridge)],
+            [`${boardLabel} of top box`, shoulderTrayBoard('lid', s.lid.length, s.lid.width, s.lid.height, bridge)],
             ['Wrapping paper of top box', lid],
         ],
         [
-            ['Left - Hard board of inner frame', shoulderNeckBoard('a', neck.long, neck.short, neck.height, tabDepth)],
-            ['Left - Wrapping paper of inner frame', neckA],
+            [`Left - ${boardLabel} of ${frameLabel}`, shoulderNeckBoard('a', neck.long, neck.short, neck.height, neckTab, deep)],
+            [`Left - ${deep ? 'wrapping' : 'Wrapping'} paper of ${frameLabel}`, neckA],
         ],
         [
-            ['Right - Hard board of inner frame', shoulderNeckBoard('b', neck.long, neck.short, neck.height, tabDepth)],
-            ['Right - Wrapping paper of inner frame', neckB],
+            [`Right - ${boardLabel} of ${frameLabel}`, shoulderNeckBoard('b', neck.long, neck.short, neck.height, neckTab, deep)],
+            [`Right - ${deep ? 'wrapping' : 'Wrapping'} paper of ${frameLabel}`, neckB],
         ],
     ]);
 

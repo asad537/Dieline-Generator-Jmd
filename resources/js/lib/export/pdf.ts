@@ -96,7 +96,7 @@ export async function buildPrintPdf(sheets: PrintSheet[], opts: PrintPdfOptions)
     const font = await doc.embedFont(StandardFonts.Helvetica);
     const fontBold = await doc.embedFont(StandardFonts.HelveticaBold);
     const fitA4 = opts.scale === 'a4';
-    const showDimensions = !['rigid-magnetic', 'rigid-drawer'].includes(opts.params?.style ?? '');
+    const showDimensions = !['rigid-magnetic', 'rigid-drawer', 'drawer-gift-36021001'].includes(opts.params?.style ?? '');
 
     const cutCs = separation(doc, CUT);
     const creaseCs = separation(doc, CREASE);

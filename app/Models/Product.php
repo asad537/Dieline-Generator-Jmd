@@ -52,6 +52,7 @@ class Product extends Model
         'polygon' => 'Hexagon / Octagon Box',
         'hexagon-tuck-variation' => 'Custom Dimensions Tuck End Box Variations Hexagon Dieline',
         'flip-cover-151070' => 'Custom Dimensions Flip Top Boxes Flip Covers Dieline',
+        'flip-top-handle' => 'Flip Top Box with Handle',
         'buttonhole-ampoule' => 'Buttonhole Ampoule Box Dieline',
         'fefco-0409' => 'FEFCO Five Panel Folder (FPF)',
         'fefco-0421' => 'FEFCO 0421 Tray with Hinged Lid',
@@ -101,6 +102,7 @@ class Product extends Model
         'tree-holiday' => 'Tree-shaped Holiday Box',
         'long-sleeve-drawer' => 'Long Sleeve Gift Drawer Box',
         'polygonal-lid-181220' => 'Variable Quantity Polygonal Box with Lid',
+        'drawer-gift-36021001' => 'Drawer Gift Box',
     ];
 
     /**
@@ -164,6 +166,7 @@ class Product extends Model
         'gift-tuck-end-box' => ['gift'],
         'custom-dimensions-tuck-end-hexagon' => ['gift'],
         'custom-dimensions-flip-top-flip-covers' => ['gift'],
+        'flip-top-box-with-handle-156200' => ['gift'],
         'buttonhole-ampoule-box' => ['gift'],
         'burger-box' => ['food'],
         'tray' => ['trays', 'food'],
@@ -174,6 +177,7 @@ class Product extends Model
         'square-drawer-gift-box' => ['gift'],
         'long-sleeve-drawer-gift-box' => ['gift'],
         'sleeve-drawer-perfume-box' => ['gift', 'beauty'],
+        'drawer-gift-box-36021001' => ['gift'],
         'rigid-shoulder' => ['gift', 'beauty'],
         'rigid-book' => ['gift'],
         'double-door-luxury-box' => ['gift'],
@@ -223,6 +227,7 @@ class Product extends Model
         'tuck-bottom-buckles' => ['gift'],
         'tuck-auto-lock-bottom' => ['gift'],
         'square-double-opening-perfume-box' => ['gift'],
+        'deep-square-perfume-box' => ['gift', 'beauty'],
         'seal-end' => ['food', 'retail'],
         'popcorn-box' => ['food', 'party'],
         'roofing-cord-buckle-bottom-box' => ['gift', 'party'],
@@ -235,6 +240,7 @@ class Product extends Model
         'double-door-rigid-gift-box' => ['gift'],
         'magnetic-gift-box' => ['gift'],
         'luxury-box-with-lid' => ['gift'],
+        'hand-cream-box-with-lid' => ['gift', 'beauty'],
         'tuck-top-display-box' => ['gift'],
         'cube-folding-box' => ['gift'],
         'macaron-box' => ['food', 'gift'],
