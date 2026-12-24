@@ -491,13 +491,27 @@ const COLOUR_RANGE: Record<string, readonly [number, number]> = { white: [0.2, 0
  * box's wrap, a custom colour, a material an admin has added): then only the editor's general limits hold.
  */
 export function thicknessRange(params: BoxParams | null, material: string): ThicknessRange | null {
+    if (params?.style === 'flip-top-rectangle-150083') {
+        // 150083: N/F + custom corrugated on (E+ greyed); thickness editable
+        // inside each flute's Pacdora range, never locked to the caliper.
+        const ranges: Record<string, readonly [number, number]> = {
+            'white-custom': [.2, .8], 'kraft-custom': [.2, .8], 'art-custom': [.2, .5],
+            'corrugated-n': [.8, 1], 'corrugated-f': [1, 1.2], 'corrugated-custom': [.8, 1.2],
+        };
+        const range = ranges[material];
+        if (range) return { min: range[0], max: range[1], fixed: false };
+    }
     if (params?.style === 'tuck-round-lock' || params?.style === 'tuck-snap-lock') {
         // Pacdora 110080 sweep 2026-12-23: thickness is editable inside each
-        // stock's range, never locked to the selection caliper.
+        // stock's range, never locked to the selection caliper. 156004
+        // (sweep 2026-12-24) also enables C/BE, so its custom board runs
+        // to the BE bottom, 4 mm.
+        const snap = params.style === 'tuck-snap-lock';
         const ranges: Record<string, readonly [number, number]> = {
             'white-custom': [.2, .8], 'kraft-custom': [.2, .8], 'art-custom': [.2, .5],
             'corrugated-n': [.8, 1], 'corrugated-f': [1, 1.2], 'corrugated-e': [1.1, 2],
-            'corrugated-b': [2.5, 3], 'corrugated-custom': [.8, 3],
+            'corrugated-b': [2.5, 3], 'corrugated-custom': [.8, snap ? 4 : 3],
+            ...(snap ? { 'corrugated-c': [3.5, 4] as const, 'corrugated-be': [4, 4] as const } : {}),
         };
         const range = ranges[material];
         if (range) return { min: range[0], max: range[1], fixed: false };
@@ -507,22 +521,9 @@ export function thicknessRange(params: BoxParams | null, material: string): Thic
     // the deployed material library names the stock with a caliper suffix
     // (e.g. corrugated-b-275), which otherwise fell through to a locked
     // fixed-thickness spec. Fixed paper weights keep their own caliper.
-    // 151240: thickness editable inside the same ranges as the
-    // verified flip tops — flutes in their flute range, customs in theirs.
-    if (params?.style === 'four-sided-corner-flip-top') {
-        const slug = material.toLowerCase();
-        if (slug.includes('custom')) {
-            if (slug.includes('art')) return { min: 0.2, max: 0.5, fixed: false };
-            if (slug.includes('corrugated') || slug.includes('flute')) return { min: CUSTOM_FLUTE_MIN, max: 3, fixed: false };
-            return { min: 0.2, max: 0.8, fixed: false };
-        }
-        const flute = /(?:corrugated-|^)(n|f|e|b)(?:-flute|flute)?(?:-|$)/.exec(slug)?.[1]
-            ?? /^([nfeb])-flute/.exec(slug)?.[1];
-        if (flute && FLUTE_RANGE[flute]) {
-            const [min, max] = FLUTE_RANGE[flute];
-            return { min, max, fixed: false };
-        }
-    }
+    // 151240 takes N-flute only, so the generic box-max logic below caps
+    // N and corrugated custom at the single 0.8 mm point (as on 181600);
+    // paper customs stay editable in PAPER_RANGE.
     if (params?.style === 'flip-top-renovate') {
         const slug = material.toLowerCase();
         if (slug.includes('custom')) {
@@ -537,7 +538,9 @@ export function thicknessRange(params: BoxParams | null, material: string): Thic
             return { min, max, fixed: false };
         }
     }
-    if ((params?.style === 'tuck-lid-110090' || params?.style === 'christmas-heart-112060') && material === 'corrugated-custom') return { min: 0.8, max: 4, fixed: false };
+    if (params?.style === 'tuck-lid-110090' && material === 'corrugated-custom') return { min: 0.8, max: 4, fixed: false };
+    // 112060 enables flutes to B only, so custom corrugated caps at B's top (3).
+    if (params?.style === 'christmas-heart-112060' && material === 'corrugated-custom') return { min: 0.8, max: 3, fixed: false };
     // 110090: flutes stay editable inside their Pacdora range (B-flute 2.5~3, as
     // the user screenshot shows), paper customs inside theirs; only fixed-weight
     // paper grades lock, via the generic rules below.
@@ -562,9 +565,12 @@ export function thicknessRange(params: BoxParams | null, material: string): Thic
         if (material === 'art-custom') return { min: .1, max: .5, fixed: false };
     }
     if (params?.style === 'square-lid-base') {
-        // 188260 (DXF only at t=0.5): paperboard only, thickness editable 0.1-0.5 mm
-        // like the other paperboard lid & base boxes, never locked to the grade.
+        // 188260: paper thickness editable 0.1-0.5 mm, never locked to the grade;
+        // corrugated N 0.8-1, F 1-1.2, custom 0.8-1.2 (E and thicker are greyed).
         if (/^(white|kraft|art)-/.test(material)) return { min: .1, max: .5, fixed: false };
+        if (material === 'corrugated-n') return { min: .8, max: 1, fixed: false };
+        if (material === 'corrugated-f') return { min: 1, max: 1.2, fixed: false };
+        if (material === 'corrugated-custom') return { min: .8, max: 1.2, fixed: false };
     }
     if (params?.style === 'flower-lid-base' && params.measuredPaperPreset) {
         // Pacdora 163020 (design-area sweep 2026-12-23): every custom stock ranges 0.1-0.5 mm

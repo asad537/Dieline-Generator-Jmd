@@ -103,12 +103,12 @@ describe('Inserts/Dividers Folds 311030 (DXF exact)', () => {
     it('stays parametric at custom sizes, edited thickness and flap details', () => {
         const custom: BoxParams = { ...params, length: 160, width: 120, depth: 40 };
         expect(generateDieline(custom).overallSize).toEqual({ width: 408, height: 200 });
-        // Thinner board: walls overhang less and the strap thins with it.
+        // E-flute DXF: strap stays 3 mm tall (capped), corner crease 1 mm over.
         const thin = generateDieline({ ...params, thickness: 1.5 });
         const strap = thin.panels.find((p) => p.id === 'strap-front')!;
         const ys = strap.polygon.map((q) => q.y);
-        expect(Math.max(...ys) - Math.min(...ys)).toBe(1.5);
-        expect(thin.creasePaths).toContain('M202.5 0 L202.5 51.25');
+        expect(Math.max(...ys) - Math.min(...ys)).toBe(3);
+        expect(thin.creasePaths).toContain('M203 0 L203 50.5');
         const edited = { ...params, flapSizes: { cornerFlap: 30, glue: 12, bleed: 0 } };
         const e = generateDieline(edited);
         expect(e.overallSize).toEqual({ width: 520, height: 258 });
@@ -142,5 +142,21 @@ describe('Inserts/Dividers Folds 311030 (DXF exact)', () => {
         const svg = dielineToSvg(d, { params });
         expect(svg).toContain(d.cutPath);
         expect(svg).toContain(d.bleedPath);
+    });
+
+    it('matches Pacdora overall on every flute (DXFs 2026-12-24)', () => {
+        for (const [thickness, width] of [
+            [1, 511], [1.2, 511.8], [1.5, 512], [3, 516], [4, 519], [4, 519], [5, 522],
+        ] as const) {
+            const sheet = generateDieline({ ...params, thickness });
+            expect(sheet.overallSize.width, `t${thickness}`).toBeCloseTo(width, 6);
+            expect(sheet.overallSize.height, `t${thickness}`).toBeCloseTo(258, 6);
+            expect(sheet.bleed).toBe(5);
+            expect(sheet.creasePaths).toHaveLength(12);
+            for (const progress of [0, 0.5, 1]) {
+                const b = foldedBounds(sheet.panels, progress, styleOrientation(params.style));
+                expect([b.min.x, b.max.x, b.min.y, b.max.y, b.min.z, b.max.z].every(Number.isFinite)).toBe(true);
+            }
+        }
     });
 });

@@ -33,8 +33,8 @@ const TRAYS: BoxStyle[] = [
     'roll-lid-base', // the same
     'lock-lid-base', // the same
     'flower-lid-base', // 163020: paperboard only, corrugated disabled on Pacdora
-    'four-sided-corner-flip-top', // 151240: paperboard or thin flute, as the flip tops (greyed list unverified)
-    'square-lid-base', // 188260: paperboard hinged-lid box, corrugated greyed (stock list unverified)
+    'four-sided-corner-flip-top', // 151240: paperboard or N-flute only, F+ greyed
+    'square-lid-base', // 188260: hinged-lid box, paperboard or N/F flute
     'double-ears-lid-base', // 161013: double-wall lid and base trays with corner ears
     'flip-top-easy', // the same
     'flip-top-renovate', // 157080: white, kraft, art and corrugated grades listed
@@ -56,7 +56,7 @@ const TRAYS: BoxStyle[] = [
     'mailer', // a mailer made of paperboard (its construction says folding)
     'tree-holiday', // 181600: paperboard or flute, as listed on Pacdora
     'fefco-0421', // 150040: E-flute verified; other grades unverified
-    'polygonal-lid-181220', // 181220: material list unknown/unverified, no greyed table yet
+    'polygonal-lid-181220', // 181220: paperboard or thin flute (N/F/Custom only, E+ greyed)
 ];
 const PAPERS: BoxStyle[] = ['shopping-bag', 'envelope'];
 

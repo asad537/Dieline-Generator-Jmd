@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { pickBasicDimensions } from '@/components/editor/dielineAnnotations';
 import { flapMarks } from '@/components/editor/flapAnnotations';
 import type { BoxParams } from '../../types/design';
-import { buildFoldTree } from '../three/foldTree';
+import { buildAssembly } from '../three/assembly';
+import { boxStock } from '../three/boxStock';
+import { foldedBounds } from '../three/foldShape';
+import { buildFoldTree, styleOrientation } from '../three/foldTree';
 import { catalogueMeasurement, isManufactureTemplate } from './catalogueMeasurements';
 import { flapGroups, resolveFlaps } from './flaps';
 import { bounds, generateDieline } from './index';
@@ -156,5 +159,33 @@ describe('Pacdora 150040 FEFCO 0421 tray with hinged lid', () => {
         });
         expect(inches.overallSize.width).toBeCloseTo(588.5, 1);
         expect(inches.overallSize.height).toBeCloseTo(564, 1);
+    });
+
+    it('matches Pacdora overall on every flute (DXFs 2026-12-24)', () => {
+        for (const [thickness, width, height] of [
+            [1, 590, 563], [1.2, 589.6, 563.8], [1.5, 588.5, 564], [3, 584, 568],
+            [4, 581, 570], [4, 581, 570], [5, 578, 572],
+        ] as const) {
+            const sheet = generateDieline({ ...box, thickness });
+            expect(sheet.overallSize.width, `t${thickness}`).toBeCloseTo(width, 6);
+            expect(sheet.overallSize.height, `t${thickness}`).toBeCloseTo(height, 6);
+            expect(sheet.bleed).toBe(5);
+            expect(sheet.creasePaths).toHaveLength(18);
+            for (const progress of [0, 0.5, 1]) {
+                const b = foldedBounds(sheet.panels, progress, styleOrientation(box.style));
+                expect([b.min.x, b.max.x, b.min.y, b.max.y, b.min.z, b.max.z].every(Number.isFinite)).toBe(true);
+                for (const piece of buildAssembly(box.style, sheet, progress, thickness)) {
+                    const pb = foldedBounds(piece.result.panels, piece.fold, piece.orientation);
+                    expect(pb.min.y + piece.position[1]).toBeGreaterThanOrEqual(-0.01);
+                }
+            }
+        }
+        for (const slug of ['corrugated-n', 'corrugated-f', 'corrugated-e', 'corrugated-b',
+            'corrugated-c', 'corrugated-be', 'corrugated-a', 'corrugated-custom']) {
+            expect(boxStock(box, slug), slug).toBe('on');
+        }
+        for (const slug of ['corrugated-bb', 'corrugated-bc', 'corrugated-ab', 'corrugated-ac', 'corrugated-aa']) {
+            expect(boxStock(box, slug), slug).not.toBe('on');
+        }
     });
 });

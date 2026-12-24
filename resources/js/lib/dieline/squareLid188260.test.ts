@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { pickerMaterialGroups } from '@/components/editor/pickerMaterialGroups';
-import { pickBasicDimensions } from '@/components/editor/dielineAnnotations';
+import { buildOverallDimensionSpecs, pickBasicDimensions } from '@/components/editor/dielineAnnotations';
 import { flapMarks } from '@/components/editor/flapAnnotations';
 import snapshot from '@/fixtures/dielines/catalogue-local-20261221.json';
 import { registerMaterials, thicknessRange, type RegisteredMaterial } from '../three/materials';
@@ -12,16 +12,21 @@ import { pieceWorldBounds } from '../three/cameraFraming';
 import { dielineToDxf } from '../export/dxf';
 import { buildPrintPdf } from '../export/pdf';
 import { dielineToSvg } from '../export/svg';
-import { catalogueMeasurement, isManufactureTemplate } from './catalogueMeasurements';
+import { catalogueCaliper, catalogueMeasurement, drawingForMaterial, isManufactureTemplate } from './catalogueMeasurements';
+import { boxStock } from '../three/boxStock';
 import { resolveFlaps } from './flaps';
 import { generateDieline, newBoxParams } from './index';
 import { svgPathToPolylines } from './svgPath';
 
 /**
- * Pacdora 188260 square box with lid, 120 x 120 x 161 mm on white-350g (t=0.5),
- * built from the Pacdora DXF fixture below (cut bounds 374.5 x 635.75, bleed 3).
- * Only this size/stock is DXF-verified; the stock list, thickness range and flap
- * bounds are local and unverified against Pacdora.
+ * Pacdora 188260 square box with lid, 120 x 120 x 161 mm, from Pacdora DXFs
+ * downloaded 2026-12-24 (sess-1385303146): white-350g t=0.5 cut 374.5 x 635.75
+ * bleed 3; corrugated downloads -43/-46 (identical geometry) and -48 all cut
+ * 373 x 635 bleed 5, so none is the paper default. -43 is taken as N-flute
+ * t=1, -48 (only divider/lining/gusset relief detail differs) as F-flute
+ * t=1.2: the main allowance caps at 1 mm. Flap min/max, inner/outer mode
+ * switching, custom-size exactness and thickness between measured points
+ * remain unverified.
  */
 const slug = 'square-box-with-lid';
 const seed: BoxParams = { style: 'square-lid-base', length: 120, width: 120, depth: 161, thickness: 0.5, unit: 'mm', construction: 'folding' };
@@ -154,20 +159,30 @@ describe('188260 square box with lid (DXF fixture)', () => {
         }
     });
 
-    it('materials: paperboard enabled, white-400g/kraft-120g/corrugated greyed (unverified list)', { timeout: 120_000 }, () => {
+    it('materials: N/F/Custom corrugated enabled, E and thicker greyed', { timeout: 120_000 }, () => {
         const items = pickerMaterialGroups(fresh).flatMap((g) => g.items);
         const disabled = items.filter((i) => i.disabled).map((i) => i.value);
         expect(disabled).toContain('white-400g');
         expect(disabled).toContain('kraft-120g');
-        const corrugated = items.filter((i) => i.value.startsWith('corrugated-'));
-        expect(corrugated.length).toBeGreaterThan(0);
-        expect(corrugated.every((i) => i.disabled)).toBe(true);
+        for (const slug of ['corrugated-n', 'corrugated-f', 'corrugated-custom']) {
+            expect(boxStock(fresh, slug), slug).toBe('on');
+            expect(items.find((i) => i.value === slug)?.disabled, slug).toBe(false);
+        }
+        for (const slug of ['corrugated-e', 'corrugated-b', 'corrugated-c', 'corrugated-be', 'corrugated-a',
+            'corrugated-bb', 'corrugated-bc', 'corrugated-ab', 'corrugated-ac', 'corrugated-aa', 'corrugated-aaa']) {
+            expect(boxStock(fresh, slug), slug).toBe('greyed');
+            const item = items.find((i) => i.value === slug);
+            if (item) expect(item.disabled, slug).toBe(true);
+        }
         const enabled = items.filter((i) => !i.disabled).map((i) => i.value).sort();
         expect(enabled).toEqual([
-            'art-200g', 'art-350g', 'art-custom',
+            'art-200g', 'art-350g', 'art-custom', 'corrugated-custom', 'corrugated-f', 'corrugated-n',
             'kraft-190g', 'kraft-250g', 'kraft-350g', 'kraft-custom',
             'white-210g', 'white-250g', 'white-300g', 'white-350g', 'white-custom',
         ].sort());
+        expect(catalogueCaliper(fresh, 'corrugated-n')).toBe(1);
+        expect(catalogueCaliper(fresh, 'corrugated-f')).toBe(1.2);
+        expect(drawingForMaterial(fresh, 'corrugated-f').measuredEditorStock).toBe('corrugated-f');
     });
 
     it('thickness editable 0.1-0.5; every grade/thickness regenerates cut+crease+bleed', { timeout: 120_000 }, () => {
@@ -253,6 +268,140 @@ describe('188260 square box with lid (DXF fixture)', () => {
         expect(closed.max.y).toBeCloseTo(161.5, 1);
         for (let i = 0; i <= 20; i++) {
             expect(pieceWorldBounds(at(i / 20)[0]).min.y, `at ${i / 20}`).toBeGreaterThan(-1);
+        }
+    });
+
+    // Corrugated sheets: DXF sheet -> generator sheet is x - 30, 700 - y
+    // (cut bounds 373 x 635, bleed bounds 383 x 645 at 5 mm).
+    const corrugated = (stock: string, t: number) =>
+        generateDieline({ ...fresh, thickness: t, measuredEditorStock: stock });
+    const dxfWorst = (result: ReturnType<typeof generateDieline>, fixture: string) => {
+        const lines = readFileSync(new URL(`../../fixtures/dielines/${fixture}`, import.meta.url), 'utf8').split(/\r?\n/);
+        type Ent = { type: string; layer: string; v: Record<string, number[]> };
+        const ents: Ent[] = [];
+        let inEntities = false;
+        let cur: Ent | null = null;
+        for (let i = 0; i + 1 < lines.length; i += 2) {
+            const code = lines[i].trim();
+            const value = lines[i + 1].trim();
+            if (code === '2' && value === 'ENTITIES') inEntities = true;
+            if (!inEntities) continue;
+            if (code === '0') {
+                if (value === 'ENDSEC') break;
+                cur = { type: value, layer: '', v: {} };
+                ents.push(cur);
+                continue;
+            }
+            if (!cur) continue;
+            if (code === '8') cur.layer = value;
+            else (cur.v[code] ??= []).push(Number(value));
+        }
+        const map = (x: number, y: number) => ({ x: x - 30, y: 700 - y });
+        const distToSeg = (p: { x: number; y: number }, a: { x: number; y: number }, b: { x: number; y: number }) => {
+            const dx = b.x - a.x;
+            const dy = b.y - a.y;
+            const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+            return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
+        };
+        const distToPaths = (p: { x: number; y: number }, paths: { pts: { x: number; y: number }[]; closed?: boolean }[]) =>
+            Math.min(...paths.flatMap(({ pts, closed }) => [...pts.slice(1).map((b, i) => distToSeg(p, pts[i], b)),
+                ...(closed && pts.length > 2 ? [distToSeg(p, pts[pts.length - 1], pts[0])] : [])]));
+        const cutPaths = svgPathToPolylines(result.cutPath, { precise: true });
+        const creasePaths = result.creasePaths.flatMap((d) => svgPathToPolylines(d, { precise: true }));
+        let worst = 0;
+        let checked = 0;
+        for (const e of ents) {
+            const paths = e.layer === 'cuts' ? cutPaths : e.layer === 'folds' ? creasePaths : null;
+            if (!paths) continue;
+            const pts: { x: number; y: number }[] = [];
+            if (e.type === 'LINE') {
+                const a = map(e.v['10'][0], e.v['20'][0]);
+                const b = map(e.v['11'][0], e.v['21'][0]);
+                pts.push(a, b, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+            } else if (e.type === 'ARC') {
+                const [cx, cy, r] = [e.v['10'][0] - 30, 700 - e.v['20'][0], e.v['40'][0]];
+                let a0 = -e.v['50'][0] * Math.PI / 180;
+                let delta = -e.v['51'][0] * Math.PI / 180 - a0;
+                while (delta > Math.PI) delta -= 2 * Math.PI;
+                while (delta < -Math.PI) delta += 2 * Math.PI;
+                for (let i = 0; i <= 8; i++) {
+                    const rad = a0 + delta * i / 8;
+                    pts.push({ x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) });
+                }
+            }
+            for (const pt of pts) {
+                worst = Math.max(worst, distToPaths(pt, paths));
+                checked++;
+            }
+        }
+        return { worst, checked };
+    };
+
+    it('corrugated N t=1 and F t=1.2 match their DXFs edge to edge at 373x635, bleed 5', { timeout: 120_000 }, () => {
+        for (const [stock, t, fixture] of [
+            ['corrugated-n', 1, 'square-lid-188260-120x120x161-corrugated-n-1mm-reference.dxf'],
+            ['corrugated-f', 1.2, 'square-lid-188260-120x120x161-corrugated-f-1.2mm-reference.dxf'],
+        ] as const) {
+            const result = corrugated(stock, t);
+            expect(result.overallSize, stock).toEqual({ width: 373, height: 635 });
+            expect(result.bleed, stock).toBe(5);
+            expect(result.dxfBleed, stock).toBe(true);
+            const bleedPts = svgPathToPolylines(result.bleedPath, { precise: true }).flatMap((p) => p.pts);
+            expect(Math.max(...bleedPts.map((p) => p.x)) - Math.min(...bleedPts.map((p) => p.x)), stock).toBeCloseTo(383, 0);
+            expect(Math.max(...bleedPts.map((p) => p.y)) - Math.min(...bleedPts.map((p) => p.y)), stock).toBeCloseTo(645, 0);
+            const { worst, checked } = dxfWorst(result, fixture);
+            expect(checked, stock).toBeGreaterThan(300);
+            expect(worst, stock).toBeLessThan(0.06);
+            // Inside dimension arrows and the large overall lines follow the flute sheet.
+            const params = { ...fresh, thickness: t, measuredEditorStock: stock };
+            expect(pickBasicDimensions(result, 'outside', params).map((d) => d.valueMm)).toEqual([120, 120, 161, 120]);
+            expect(buildOverallDimensionSpecs(result).map((d) => d.valueMm)).toEqual([373, 635]);
+            // Flap Details defaults + blue labels on corrugated: tuck 14, bleed 5.
+            expect(resolveFlaps(params)).toMatchObject({ glue: 16, tuck: 14, dust: 60, bleed: 5 });
+            expect(flapMarks(result, params, 'outside', null).map((m) => [m.key, m.text])).toEqual([
+                ['glue', '16 mm'], ['tuck', '14 mm'], ['dust', '60 mm'], ['bleed', '5 mm'],
+            ]);
+        }
+        // N and F share the capped main sheet; only relief detail differs.
+        expect(corrugated('corrugated-n', 1).cutPath).not.toBe(corrugated('corrugated-f', 1.2).cutPath);
+    });
+
+    it('corrugated thickness editable down and up, geometry regenerates', { timeout: 120_000 }, () => {
+        expect(thicknessRange(fresh, 'corrugated-n')).toEqual({ min: 0.8, max: 1, fixed: false });
+        expect(thicknessRange(fresh, 'corrugated-f')).toEqual({ min: 1, max: 1.2, fixed: false });
+        expect(thicknessRange(fresh, 'corrugated-custom')).toEqual({ min: 0.8, max: 1.2, fixed: false });
+        const seen = new Set<string>();
+        for (const t of [0.8, 0.9, 1, 1.1, 1.2]) {
+            const result = corrugated(t <= 1 ? 'corrugated-n' : 'corrugated-f', t);
+            expect(seen.has(result.cutPath), `t=${t}`).toBe(false);
+            seen.add(result.cutPath);
+            expect(result.bleed, `t=${t}`).toBe(5);
+            expect(result.cutPath, `t=${t}`).not.toMatch(/NaN|Infinity/);
+        }
+        // Below the 1 mm cap the sheet grows as the board thins; at/above it the
+        // overall stays 373 x 635 (DXF-measured at t=1 and t=1.2).
+        expect(corrugated('corrugated-n', 0.8).overallSize.width).toBeGreaterThan(373);
+        expect(corrugated('corrugated-f', 1.1).overallSize).toEqual({ width: 373, height: 635 });
+    });
+
+    it('corrugated exports and 3D open/close at F t=1.2, no clip below the table', { timeout: 120_000 }, async () => {
+        const params = { ...fresh, thickness: 1.2, measuredEditorStock: 'corrugated-f' };
+        const result = generateDieline(params);
+        expect(dielineToSvg(result, { params })).toContain(result.cutPath);
+        const dxf = dielineToDxf(result);
+        for (const layer of ['CUT', 'FOLD', 'BLEED']) expect(dxf).toContain(layer);
+        const bytes = await buildPrintPdf([{ name: 'Outside', result, artwork: null }], { title: 'Square box with lid', params });
+        expect(new TextDecoder('latin1').decode(bytes.slice(0, 5))).toBe('%PDF-');
+        const at = (p: number) => buildAssembly('square-lid-base', result, p, 1.2);
+        expect(at(0).map((p) => p.key)).toEqual(['main']);
+        const closed = pieceWorldBounds(at(1)[0]);
+        expect(closed.max.x - closed.min.x).toBeCloseTo(120, 1);
+        expect(closed.max.z - closed.min.z).toBeCloseTo(121, 1);
+        expect(closed.max.y).toBeCloseTo(162.2, 0);
+        for (let i = 0; i <= 20; i++) {
+            const bounds = pieceWorldBounds(at(i / 20)[0]);
+            expect(bounds.min.y, `at ${i / 20}`).toBeGreaterThan(-1);
+            expect([bounds.min.x, bounds.max.x, bounds.min.y, bounds.max.y, bounds.min.z, bounds.max.z].every(Number.isFinite)).toBe(true);
         }
     });
 });

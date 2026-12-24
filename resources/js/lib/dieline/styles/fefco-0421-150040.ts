@@ -2,7 +2,7 @@ import type { BoxParams, DielineResult, Panel, Pt } from '../../../types/design'
 import { resolveFlaps } from '../flaps';
 import { arcPoints, pt, rect } from '../geometry';
 import { buildDielineResult } from '../result';
-import { clamp, dims, hinge } from './parts';
+import { clamp, dims, fluteMeasured, hinge } from './parts';
 
 /**
  * Pacdora 150040 — FEFCO 0421 tray with self-locking end walls and a hinged lid.
@@ -23,11 +23,11 @@ import { clamp, dims, hinge } from './parts';
  * Lid 202 (W−t) × 311.5 (L+t) with 45° hinge-end chamfers, front tuck flap
  * 60.5 (D−t) × 302.5 (L−5t) with r15 free corners. No lid ears, no thumb notch.
  *
- * Only this one stock/size was measured: how every allowance moves with other
- * thicknesses, grades/flutes (and which are greyed out on Pacdora), custom
- * sizes, inner/outer size modes and flap min/max are UNVERIFIED. The formulas
- * below extrapolate the measured point in t so thickness edits regenerate the
- * sheet; they are not Pacdora-verified away from t=1.5.
+ * Per-flute DXFs 2026-12-24 (N/F/E/B/C/BE/A + custom, multiwall greyed):
+ * overall N590x563 F589.6x563.8 E588.5x564 B584x568 C/BE581x570 A578x572.
+ * Wall depth D-max(1,t)-ish, rim 2t, inner depth and lock tab from the
+ * fluteMeasured tables in flapSpecs; lid W-t, tuck D-t. Custom sizes,
+ * inner/outer modes and flap min/max remain UNVERIFIED.
  */
 export const FEFCO_0421_150040_REFERENCE = {
     id: 150040,
@@ -69,9 +69,9 @@ export function generateFefco0421_150040(params: BoxParams): DielineResult {
     // the two tabs and slots never meet.
     const tabOffset = Math.min(41, W * 0.25);
     const slotLength = Math.min(f.slotLength, tabOffset * 2 - 2); // 41
-    const tabWidth = Math.max(5, slotLength - 4); // 37
+    const tabWidth = Math.max(5, slotLength - fluteMeasured(t, [3, 2.25, 4, 7, 9, 11], 4)); // 38/38.75/37/34/32/30
 
-    const wallDepth = D - t; // left long wall and both end walls: 60.5
+    const wallDepth = D - fluteMeasured(t, [1, 1, 1.5, 3, 4, 5], t); // left/end walls, capped thin
     const x0 = wallDepth; // base left crease: 60.5
     const x1 = x0 + W; // base right crease: 264
     const lidX0 = x1 + D; // lid hinge (right wall is D deep): 326
@@ -81,6 +81,7 @@ export function generateFefco0421_150040(params: BoxParams): DielineResult {
     const y1 = y0 + L; // base bottom crease: 437
     const wallY0 = y0 + t + 1; // long-wall ends inset t+1: 129.5
     const wallY1 = y1 - t - 1; // 434.5
+    const innerInset = fluteMeasured(t, [1, 1.2, 1.5, 2, 2.5, 3], t);
     const cx = x0 + W / 2;
     const tabCentres = [cx - tabOffset, cx + tabOffset];
 
@@ -136,21 +137,24 @@ export function generateFefco0421_150040(params: BoxParams): DielineResult {
         let hingeSeg: { a: Pt; b: Pt };
         if (parentId === 'left') {
             const arcC = pt(wallDepth - t, reliefY);
+            const dustEdge = wallDepth - fluteMeasured(t, [3, 3, 3, 4, 5, 6], 2 * t);
             polygon = [
-                pt(0, hingeY), pt(t, bodyNearY), pt(t, farY), pt(wallDepth - 2 * t, farY),
-                pt(wallDepth - 2 * t, reliefY),
+                pt(0, hingeY), pt(t, bodyNearY), pt(t, farY), pt(dustEdge, farY),
+                pt(dustEdge, reliefY),
                 ...arcPoints(arcC, t, Math.PI, top ? Math.PI / 2 : (3 * Math.PI) / 2, 6).slice(1),
             ];
             hingeSeg = hinge(pt(0, hingeY), pt(wallDepth - t, hingeY));
         } else {
             const arcC = pt(x1 + t, reliefY); // centre x1+t, r=t
+            const dustLeft = x1 + fluteMeasured(t, [3, 3, 3, 4, 5, 6], 2 * t);
+            const dustRight = lidX0 - fluteMeasured(t, [0.5, 0.6, 1, 2, 2.5, 3], 1);
             polygon = [
-                pt(x1 + 2 * t, farY), pt(lidX0 - 1, farY), pt(lidX0 - 1, hingeY),
+                pt(dustLeft, farY), pt(dustRight, farY), pt(dustRight, hingeY),
                 pt(x1 + t, hingeY),
                 ...arcPoints(arcC, t, top ? Math.PI / 2 : -Math.PI / 2, 0, 6).slice(1),
-                pt(x1 + 2 * t, bodyNearY),
+                pt(dustLeft, bodyNearY),
             ];
-            hingeSeg = hinge(pt(x1 + t, hingeY), pt(lidX0 - 1, hingeY));
+            hingeSeg = hinge(pt(x1 + t, hingeY), pt(dustRight, hingeY));
         }
         return {
             id, name: `Corner dust flap ${parentId} ${top ? 'top' : 'bottom'}`, polygon,
@@ -174,14 +178,14 @@ export function generateFefco0421_150040(params: BoxParams): DielineResult {
         const innerFreeY = rimInnerY + s * innerDepth;
         const tabTipY = innerFreeY + s * tab;
         const shoulder = top ? t : 2; // as drawn in the DXF
-        const inner: Pt[] = [pt(x0 + t, rimInnerY), pt(x0 + t, innerFreeY)];
+        const inner: Pt[] = [pt(x0 + innerInset, rimInnerY), pt(x0 + innerInset, innerFreeY)];
         for (const c of tabCentres) {
             inner.push(
                 pt(c - tabWidth / 2 - shoulder, innerFreeY), pt(c - tabWidth / 2, tabTipY),
                 pt(c + tabWidth / 2, tabTipY), pt(c + tabWidth / 2 + shoulder, innerFreeY),
             );
         }
-        inner.push(pt(x1 - t, innerFreeY), pt(x1 - t, rimInnerY));
+        inner.push(pt(x1 - innerInset, innerFreeY), pt(x1 - innerInset, rimInnerY));
         panels.push(
             {
                 id: `end-${name}`, name: `End wall ${name}`,
@@ -191,13 +195,13 @@ export function generateFefco0421_150040(params: BoxParams): DielineResult {
             },
             {
                 id: `rim-${name}`, name: `End rim ${name}`,
-                polygon: [pt(x0, rimOuterY), pt(x1, rimOuterY), pt(x1 - t, rimInnerY), pt(x0 + t, rimInnerY)],
+                polygon: [pt(x0, rimOuterY), pt(x1, rimOuterY), pt(x1 - innerInset, rimInnerY), pt(x0 + innerInset, rimInnerY)],
                 hinge: hinge(pt(x0, rimOuterY), pt(x1, rimOuterY)),
                 parentId: `end-${name}`, foldAngle: 90, foldStage: [0.5, 0.68], side: 'outside',
             },
             {
                 id: `inner-${name}`, name: `Inner end wall ${name} (lock tabs)`, polygon: inner,
-                hinge: hinge(pt(x0 + t, rimInnerY), pt(x1 - t, rimInnerY)),
+                hinge: hinge(pt(x0 + innerInset, rimInnerY), pt(x1 - innerInset, rimInnerY)),
                 parentId: `rim-${name}`, foldAngle: 90, foldStage: [0.6, 0.82],
                 side: 'outside', stackLayer: 2,
             },

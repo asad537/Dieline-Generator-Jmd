@@ -35,14 +35,35 @@ Local slug `barbie-favor-box`, style `barbie-favor-112100`.
   shut first, handle bases flat, tall slotted flaps over, handle rings
   fold back upright last (back to back through the slots).
 
+## Corrugated evidence (2026-12-24, signed-in DXFs + live picker)
+
+- N-flute t=1 and F-flute t=1.2 DXFs at the same 150 x 93 x 350
+  Manufacture size are entity-identical: cuts x 30..531, y 65..633.5
+  (501 x 568.5); bleeds x 25..520, y 60..638.5 (bleed 5 mm, glue
+  unprinted); 16 fold lines.
+- Picker read live: corrugated enabled ONLY N, F and Custom; E, B, C,
+  BE, A and every multiwall grade greyed/disabled. Encoded in
+  `boxStock.ts` (F stays editable 1-1.2; box max thickness 1.2).
+- Geometry vs paper: walls 92/150/93/150 (first wall trimmed 1), glue
+  16 to x 501; relief 1 (side top creases 1 above the wall top, roots
+  inset 1 except side-1 left root on the sheet edge); handle base
+  46.0 deep, ring r56/r45 centred 47 above the crease, leg creases
+  10 wide; slot 5 wide r2.5, extreme ends unchanged (18.5..131 above
+  the crease), side-1 slot centre 46 vs flap centre 45.5; tall flap
+  flat top 29.55; back bottom neck 56 / flat 44. Bottom depth 68.5,
+  step 46.5, bottom crease insets 0.4, vertical creases stop 0.2
+  short, front bottom inset 0.5 with roots 0.3 above the crease, and
+  the 120 x 310 window are unchanged from paper.
+- Corrugated geometry does not move between t=1 and t=1.2, so edited
+  corrugated thickness regenerates sizes/3D with the same 2D net.
+
 ## Unverified
 
-- Material picker: which grades/flutes Pacdora greys out for 112100 was
-  not observed, so no stock table entry was added (nothing is greyed
-  locally yet). Calipers follow the 110090/112060 family table.
-- Thickness response (trim/relief/slot widening, corrugated bleed 5 mm
-  and trim cap) follows the measured paper-carton family; only t=0.5
-  white was measured. Thickness is editable and regenerates 2D+3D.
+- Paper grades other than white 350g (picker states and calipers follow
+  the 110090/112060 family table) and the corrugated Custom default
+  caliper.
+- Paper thickness response away from t=0.5 (trim/relief/slot follow the
+  caliper by family behaviour).
 - Custom sizes: scaling rules (tall flap depth = L, window insets,
   notch/neck widths, ring inner radius RW-11) are inferred from the
   single default DXF, not measured at another size.

@@ -2,7 +2,7 @@ import type { BoxParams, DielineResult, Panel, Pt } from '../../../types/design'
 import { resolveFlaps } from '../flaps';
 import reference from '../reference/flip-top-handle-156200.json';
 import { buildDielineResult } from '../result';
-import { dims, hinge } from './parts';
+import { dims, fluteMeasured, hinge } from './parts';
 
 type ReferencePoint = { x: number; y: number };
 type ReferenceEntity = {
@@ -33,11 +33,11 @@ type ReferenceEntity = {
  *
  * The cut/crease/bleed paths are the measured DXF entities mapped
  * piecewise, so they are exact at the default size/stock and move with
- * the box size, the flap Details and the board thickness. Thickness
- * allowances are written as multiples of t that reproduce the 1.5 mm
- * sheet (relief t, corner hinge offset 2t, extension inset 3t, spine
- * 2t+1, back wall D+2t, lid W+t, lid front D+t); how Pacdora actually
- * steps them on other stocks is unverified.
+ * the box size, the flap Details and the board thickness. Per-flute DXFs
+ * (2026-12-24, N/F/E/B/C/BE/A + custom) measured every allowance below:
+ * overall stays 566 wide, height N843 F842.8 E842.5 B843 C/BE845 A846
+ * because the inner panel/spine/back/lid-front allowances are capped on
+ * thin flutes and step up on thick ones (fluteMeasured tables).
  */
 export function generateFlipTopHandle(params: BoxParams): DielineResult {
     const { L, W, D, t } = dims(params);
@@ -54,9 +54,10 @@ export function generateFlipTopHandle(params: BoxParams): DielineResult {
     const slotH = f.slotHeight;
     const bleed = f.bleed;
 
-    const relief = t;
-    const hingeOff = 2 * t;
-    const spine = 2 * t + 1;
+    const relief = fluteMeasured(t, [1.5, 1.5, 1.5, 2, 2.5, 3], t);
+    const hingeOff = fluteMeasured(t, [3, 3, 3, 4, 5, 6], 2 * t);
+    const extInset = fluteMeasured(t, [4, 4.2, 4.5, 6, 7.5, 9], 3 * t);
+    const spine = fluteMeasured(t, [2.5, 3, 4, 9, 12, 15], 2 * t + 1);
     const sheetW = 2 * (rim + D) + L;
     const cx = sheetW / 2;
     const baseLeft = rim + D;
@@ -65,22 +66,22 @@ export function generateFlipTopHandle(params: BoxParams): DielineResult {
     // Target positions of the reference sheet's upright lines (DXF x).
     const xs = [0, 30, 51.5, 130.5, 132, 133.5, 135, 181, 203, 210, 223, 255.5, 258, 283, 308, 310.5, 343, 356, 363, 385, 431, 432.5, 434, 435.5, 514.5, 536, 566];
     const xp = [
-        0, rim, baseLeft - corner, baseLeft, baseLeft + relief, baseLeft + hingeOff, baseLeft + 3 * t,
+        0, rim, baseLeft - corner, baseLeft, baseLeft + relief, baseLeft + hingeOff, baseLeft + extInset,
         cx - handleW / 2 - 22, cx - handleW / 2, cx - handleW / 2 + 7, cx - holeW / 2,
         cx - tabW / 2 - 2.5, cx - tabW / 2, cx, cx + tabW / 2, cx + tabW / 2 + 2.5,
         cx + holeW / 2, cx + handleW / 2 - 7, cx + handleW / 2, cx + handleW / 2 + 22,
-        baseRight - 3 * t, baseRight - hingeOff, baseRight - relief, baseRight,
+        baseRight - extInset, baseRight - hingeOff, baseRight - relief, baseRight,
         baseRight + corner, baseRight + D, sheetW,
     ];
 
     // Target positions of the reference sheet's level lines (DXF y, from
     // the extension panel's free edge at the bottom of the DXF).
-    const spineCentre = inner + spine / 2;
+    const spineCentre = inner + spine / 2 + fluteMeasured(t, [0, 0, 0, 2.5, 3.75, 5.25], 0);
     const frontTop = inner + spine + D;
     const baseTop = frontTop + W;
-    const backTop = baseTop + D + 2 * t;
+    const backTop = baseTop + D + fluteMeasured(t, [3, 3, 3, 4, 5, 6], 2 * t);
     const lidCrease = backTop + W + t;
-    const lidFrontTop = lidCrease + D + t;
+    const lidFrontTop = lidCrease + D + fluteMeasured(t, [2, 1.8, 1.5, 1, 1, 1], t);
     const sheetH = lidFrontTop + tab;
     const ys = [5, 49.75, 80, 100, 104, 107, 124, 154.25, 200.5, 204.5, 212.538, 401.962, 410, 413, 507.5, 510.5, 513.5, 720.5, 768.75, 774.75, 822.5, 847.5];
     const yp = [
@@ -92,18 +93,18 @@ export function generateFlipTopHandle(params: BoxParams): DielineResult {
         inner + spine + hingeOff,
         spineCentre + holeH / 2,
         spineCentre + handleH / 2,
-        frontTop - spine,
+        frontTop - fluteMeasured(t, [3, 3, 4, 4, 5, 6], spine),
         frontTop,
         frontTop + rim * (8.038 / 30),
         baseTop - rim * (8.038 / 30),
         baseTop,
         baseTop + hingeOff,
-        backTop - 4 * t,
+        backTop - fluteMeasured(t, [6, 6, 6, 8, 10, 12], 4 * t),
         backTop - hingeOff,
         backTop,
         lidCrease,
-        lidCrease + (D + t) / 2 + 0.25 - slotH / 2,
-        lidCrease + (D + t) / 2 + 0.25 + slotH / 2,
+        lidCrease + D / 2 + fluteMeasured(t, [1, 1, 1, 0, -1, -2], t / 2 + 0.25) - slotH / 2,
+        lidCrease + D / 2 + fluteMeasured(t, [1, 1, 1, 0, -1, -2], t / 2 + 0.25) + slotH / 2,
         lidFrontTop,
         sheetH,
     ];

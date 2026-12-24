@@ -33,11 +33,18 @@ import { clamp, dims, hinge } from './parts';
  * top edge from x+22.238 to x+60. Bottom creases inset 0.4 (last panel's
  * right end runs to the sheet edge). Bleed 3 mm.
  *
- * Only the white t=0.5 DXF was supplied: material picker, other calipers,
- * corrugated bleed/trim and thickness response follow the measured
- * heart-tab family (110090) and are UNVERIFIED for 112060 — see
- * docs/pacdora-reverse-engineering/christmas-heart-112060.md. Thickness
- * still moves relief/slits/trim/bleed so every stock regenerates 2D+3D.
+ * Corrugated DXFs downloaded 2026-12-24 (sess-1385303146 files -13/-16/-19/
+ * -22; -24 is a geometric duplicate of the E-flute file): N t=1, F t=1.2,
+ * E t=1.5, B t=3, identified from the relief inset (= t capped at 2) and
+ * slit width in each file. Every flute is exactly 495 x 321 mm (last wall
+ * trimmed 1, bleed 5, glue unprinted so bleed bounds 489 x 331); the heart,
+ * tuck slit (15 wide, r7.5) and wall row do not move. What moves with t —
+ * relief/root arcs, lid slit width, tuck lobe/step, bottom relief/root,
+ * crease inset, hinge gap, bottom diagonals/notch — is piecewise-linear
+ * through the measured points t=[0.5,1,1.2,1.5,3] (meas()), exact at each
+ * DXF and interpolated between (unverified between points). Corrugated
+ * picker: N/F/E/B + Custom on, C and thicker greyed. See
+ * docs/pacdora-reverse-engineering/christmas-heart-112060.md.
  */
 export const CHRISTMAS_HEART_112060_REFERENCE = {
     id: 112060,
@@ -47,6 +54,10 @@ export const CHRISTMAS_HEART_112060_REFERENCE = {
     cutBounds: { width: 495.5, height: 321 },
     /** Bleed outline bounds at defaults, mm (DXF; glue unprinted). */
     bleedBounds: { width: 485.5, height: 327 },
+    /** Cut bounds on every enabled corrugated flute N/F/E/B, mm (DXF). */
+    corrugatedCutBounds: { width: 495, height: 321 },
+    /** Bleed bounds on corrugated (5 mm bleed, glue unprinted), mm. */
+    corrugatedBleedBounds: { width: 489, height: 331 },
     dxfVerified: true,
 } as const;
 
@@ -54,6 +65,16 @@ export const CHRISTMAS_HEART_112060_REFERENCE = {
 function isCorrugated(params: BoxParams, t: number): boolean {
     return !!params.measuredEditorStock?.startsWith('corrugated-')
         || params.construction === 'corrugated' || t > 0.8;
+}
+
+const MEAS_T = [0.5, 1, 1.2, 1.5, 3];
+/** Piecewise-linear through DXF-measured values at MEAS_T; clamped past B-flute. */
+function meas(t: number, v: number[]): number {
+    if (t < MEAS_T[0]) return v[0] + ((v[1] - v[0]) * (t - MEAS_T[0])) / (MEAS_T[1] - MEAS_T[0]);
+    for (let i = 1; i < MEAS_T.length; i++) {
+        if (t <= MEAS_T[i]) return v[i - 1] + ((v[i] - v[i - 1]) * (t - MEAS_T[i - 1])) / (MEAS_T[i] - MEAS_T[i - 1]);
+    }
+    return v[v.length - 1];
 }
 
 /** Arc points in sheet coordinates; angles are DXF (y-up) degrees, so y flips. */
@@ -109,14 +130,13 @@ export function christmasHeart112060Panels(params: BoxParams): Panel[] {
     const m = Math.min(L, W);
     const sx = m / 120;
     const corrugated = isCorrugated(params, t);
-    // Thickness response anchored at the measured t=0.5 (family behaviour,
-    // unverified for 112060): relief grows with caliper capped at 2, slits
-    // widen, last-wall trim steps 0.5 paper / 1 corrugated.
-    const relief = Math.max(0.05, f.relief - 0.5 + clamp(t, 0.3, 2));
-    const slotWidth = Math.max(1, f.slotWidth + Math.max(0, t - 0.5) * 3);
-    const slitLength = Math.max(4, f.slitLength - Math.max(0, t - 0.5) * 0.5);
-    const hingeGap = 0.2 + Math.max(0, t - 0.5) * 0.24;
-    const bottomInset = 0.4 + Math.max(0, t - 0.5) * 0.45;
+    // Thickness response measured per flute (see header): relief = t capped
+    // at 2, lid slit 16/17/17.4/18/19, hinge gap and bottom crease inset
+    // step only past F-flute, last-wall trim 0.5 paper / 1 corrugated.
+    const relief = Math.max(0.05, f.relief - 0.5 + meas(t, [0.5, 1, 1.2, 1.5, 2]));
+    const slotWidth = Math.max(1, f.slotWidth - 16 + meas(t, [16, 17, 17.4, 18, 19]) * sx);
+    const hingeGap = meas(t, [0.2, 0.2, 0.2, 0.3, 0.7]);
+    const bottomInset = meas(t, [0.4, 0.4, 0.4, 0.714143, 1.519868]) + (f.relief - 0.5);
     const trim = corrugated ? 1 : 0.5;
     const widths = [L, W, L, Math.max(10, W - trim)];
     const xs = [f.glue];
@@ -144,7 +164,7 @@ export function christmasHeart112060Panels(params: BoxParams): Panel[] {
     // Glue: 15-degree top taper, spline bottom edge (DXF controls above).
     const taper = Math.min(D * 0.2, f.glue * Math.tan(((f.glueAngle ?? 15) * Math.PI) / 180));
     const glueBottomY = D - hingeGap;
-    const glueCurveTop = D - 20.59607805437113 * (D / 120);
+    const glueCurveTop = D - (20.395922 + hingeGap) * (D / 120);
     panels.push({
         id: 'glue',
         name: 'Glue Flap',
@@ -167,15 +187,20 @@ export function christmasHeart112060Panels(params: BoxParams): Panel[] {
         if (i % 2 === 0) {
             const depth = f.lidFlap;
             const half = slotWidth / 2;
-            const slitEnd = -depth + slitLength; // U bottom tip (DXF -29.5)
+            // Slit U centre is fixed 22.5 from the lid edge at every caliper
+            // (DXF -37.5); only its radius/width moves with t.
+            const slitCentreY = -depth + (f.slitLength - 8) * sx;
             panels.push({
                 id: `lid-${ids[i]}`,
                 name: `Heart Lid ${i / 2 + 1}`,
                 polygon: [
-                    pt(x + relief, -relief), pt(x + relief, -depth), pt(cx - half, -depth),
-                    pt(cx - half, slitEnd - half),
-                    ...arcPts(cx, slitEnd - half, half, half, 180, 360, 12).slice(1),
-                    pt(cx + half, -depth), pt(x + w - relief, -depth), pt(x + w - relief, -relief),
+                    // Root relief arcs r=relief, centres on the panel corners.
+                    ...arcPts(x, -relief, relief, relief, -90, 0, 8),
+                    pt(x + relief, -depth), pt(cx - half, -depth),
+                    pt(cx - half, slitCentreY),
+                    ...arcPts(cx, slitCentreY, half, half, 180, 360, 12).slice(1),
+                    pt(cx + half, -depth), pt(x + w - relief, -depth),
+                    ...arcPts(x + w, -relief, relief, relief, 180, 270, 8),
                 ],
                 hinge: hinge(pt(x, 0), pt(x + w, 0)),
                 parentId: ids[i],
@@ -201,14 +226,19 @@ export function christmasHeart112060Panels(params: BoxParams): Panel[] {
             const depth = f.tuck;
             const sy = depth / 75;
             const shoulderY = -60 * sy;
-            const stepY = -60.5 * sy;
+            // Lobe/step move with relief: lobe half-width 29.5+relief, step
+            // at 60+relief deep (DXF at every flute); tip corner inset follows.
+            const stepY = -(60 + relief) * sy;
             const tipSideY = -74 * sy;
             const tipY = -depth;
-            const slitHalf = Math.max(0.4, (7.5 + Math.max(0, t - 0.5) * 1.5) * sx);
+            const slitHalf = Math.max(0.4, 7.5 * sx); // 15-wide slit at every caliper
             const slitCentreY = -44.5 * sy; // r7.5 U centre; bottom at -37
             const sh = 29.5 * sx;
-            const lobe = 30 * sx;
-            const tipIn = 29 * sx;
+            const lobe = (29.5 + relief) * sx;
+            const tipIn = (28.5 + relief) * sx;
+            // Root arc r=relief ends on the diagonal (measured per flute).
+            const rootX = meas(t, [0.446641, 0.895137, 1.075058, 1.345503, 1.797753]) * sx;
+            const rootY = -meas(t, [0.275251, 0.554209, 0.666849, 0.83696, 1.123596]) * sy;
             const tipInner = 8.5 * sx;
             const r = 1 * sx;
             const ry = 1 * sy;
@@ -217,7 +247,7 @@ export function christmasHeart112060Panels(params: BoxParams): Panel[] {
                 name: `Tuck Flap ${i === 1 ? 1 : 2}`,
                 polygon: [
                     pt(x, 0),
-                    pt(x + 0.44664083753332 * sx, -0.27524866413367 * sy),
+                    pt(x + rootX, rootY),
                     pt(cx - sh, shoulderY),
                     pt(cx - lobe, stepY),
                     pt(cx - lobe, tipSideY),
@@ -232,7 +262,7 @@ export function christmasHeart112060Panels(params: BoxParams): Panel[] {
                     ...arcPts(cx + tipIn, tipSideY, r, ry, 90, 0, 8).slice(1),
                     pt(cx + lobe, stepY),
                     pt(cx + sh, shoulderY),
-                    pt(x + w - 0.44664083753332 * sx, -0.27524866413367 * sy),
+                    pt(x + w - rootX, rootY),
                     pt(x + w, 0),
                 ],
                 hinge: hinge(pt(x, 0), pt(x + w, 0)),
@@ -262,29 +292,43 @@ export function christmasHeart112060Panels(params: BoxParams): Panel[] {
         if (i % 2 === 0) {
             const peakY = D + 60 * k;
             const notchCentreY = D + 62.34314575071763 * k;
+            // Bottom relief/root and diagonals measured per flute: left edge
+            // inset 0.5/0.5/0.5/1/2 at root 0.3/0.3/0.3/0.7/1.3, peak
+            // diagonal top and root notch move with caliper (DXF).
+            const bottomRelief = Math.max(0.05, f.relief - 0.5 + meas(t, [0.5, 0.5, 0.5, 1, 2]));
+            const rootOff = meas(t, [0.3, 0.3, 0.3, 0.7, 1.3]) + (f.relief - 0.5);
+            const diagTop = meas(t, [8.872665, 8.872665, 8.872665, 9.33767, 10.285176]);
+            const peakTop = meas(t, [95.953553, 96.307107, 96.448528, 96.346517, 96.601452]);
+            const notchX = meas(t, [112.728932, 112.728932, 112.728932, 112.571861, 112.168998]);
+            const notchY = meas(t, [6.871068, 6.871068, 6.871068, 6.713996, 6.311134]);
             polygon = [
-                pt(x + relief, D + 0.3 * k),
-                pt(x + 8.872665099430925 * sx, D + bottom),
+                pt(x + bottomRelief * sx, D + rootOff * k),
+                pt(x + diagTop * sx, D + bottom),
                 pt(x + 28 * sx, D + bottom),
                 pt(cx - 1.17157287525381 * sx, D + 65.17157287525381 * k),
                 ...arcPts(cx - 4 * sx, notchCentreY, 4 * sx, 4 * k, -45, 0, 8).slice(1),
                 pt(cx, peakY),
-                pt(x + 95.95355339059324 * sx, D + bottom),
+                pt(x + peakTop * sx, D + bottom),
                 pt(x + 113 * sx, D + bottom),
                 ...quad(pt(x + 113 * sx, D + bottom), pt(x + 117 * sx, D + bottom),
                     pt(x + 117 * sx, D + 92 * k)).slice(1),
                 pt(x + 117 * sx, D + 11.14213562373095 * k),
-                pt(x + 112.72893218813454 * sx, D + 6.871067811865475 * k),
-                pt(x + w - 0.4 * sx, D),
-                pt(x + bottomInset, D),
+                pt(x + notchX * sx, D + notchY * k),
+                pt(x + w - bottomInset * sx, D),
+                pt(x + bottomInset * sx, D),
             ];
-            creases = [{ a: pt(cx, peakY), b: pt(x + 112.90570888343115 * sx, D + 7.04784449256287 * k) }];
+            creases = [{
+                a: pt(cx, peakY),
+                b: pt(x + meas(t, [112.905709, 113.082486, 113.153196, 113.102191, 113.229658]) * sx,
+                    D + meas(t, [7.047845, 7.224621, 7.295332, 7.244326, 7.371794]) * k),
+            }];
         } else {
             polygon = [
-                pt(x + bottomInset, D),
-                pt(x + 22.23821405597215 * sx, D + 60 * k),
+                pt(x + bottomInset * sx, D),
+                // Diagonal run is constant; its foot moves with the crease inset.
+                pt(x + (bottomInset + 21.838214) * sx, D + 60 * k),
                 pt(x + 60 * sx, D + 60 * k),
-                pt(x + w - (i < 3 ? bottomInset : 0), D),
+                pt(x + w - (i < 3 ? bottomInset * sx : 0), D),
             ];
         }
         panels.push({
@@ -293,8 +337,8 @@ export function christmasHeart112060Panels(params: BoxParams): Panel[] {
             polygon,
             hinge: hinge(pt(x, D), pt(x + w, D)),
             hingeGaps: [
-                { a: pt(x, D), b: pt(x + bottomInset, D) },
-                ...(i < 3 ? [{ a: pt(x + w - bottomInset, D), b: pt(x + w, D) }] : []),
+                { a: pt(x, D), b: pt(x + bottomInset * sx, D) },
+                ...(i < 3 ? [{ a: pt(x + w - bottomInset * sx, D), b: pt(x + w, D) }] : []),
             ],
             ...(creases ? { creases } : {}),
             parentId: ids[i],

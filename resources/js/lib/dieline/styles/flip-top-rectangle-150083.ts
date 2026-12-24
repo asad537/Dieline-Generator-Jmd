@@ -1,6 +1,7 @@
 import type { BoxParams, DielineResult, Panel, Pt } from '../../../types/design';
 import { pt, rect, round } from '../geometry';
 import nativeBleed from '../reference/bleed-150083-3mm.json';
+import corrugatedBleed from '../reference/bleed-150083-5mm.json';
 import { buildDielineResult } from '../result';
 import { flipTopBleed } from './flipTopBleed';
 import { clamp, dims, hinge } from './parts';
@@ -23,11 +24,19 @@ import { clamp, dims, hinge } from './parts';
  * slit cut 1 mm (2t) inside each lid edge, and a 27 mm front tuck flap with
  * 27.5 x 26 mm side wings that wrap the front corners.
  *
- * Only the t = 0.5 sheet is measured. Thickness moves the measured t-offsets
- * (lid hinge inset t, slit at 2t, return width, wing/tuck chamfers) and the
- * bleed follows the closest flip-top pattern (3 mm paper, 5 mm corrugated);
- * per-grade/flute geometry, greyed grades, custom-size flap proportions and
- * the 3D pose are UNVERIFIED against Pacdora (see docs/pacdora-150083.md).
+ * Corrugated N (t = 1) and F (t = 1.2) sheets were measured 2026-12-24
+ * (fixtures ...-corrugated-n-1mm / -corrugated-f-1.2mm-reference.dxf; a
+ * second F download was geometry-identical). Both cut 310 x 488 mm
+ * with 5 mm bleed (the DXF's own contour, in reference/bleed-150083-5mm.json,
+ * identical on N and F). Pacdora does NOT scale every t-offset: the lid
+ * crease stays 0.5 mm outside the base edge, the lid side wall stays 27 mm
+ * and the lock tab end stays put, while the hinge/chamfer allowance caps at
+ * 1 mm (lid 151 mm long, sheet 488 mm on both flutes) and only the lock
+ * slit inset keeps moving (1 mm at t = 0.5, 2 mm on N, 2.5 mm on F).
+ * Allowances below interpolate piecewise between the three measured
+ * thicknesses; edited thicknesses between/away from those points, paper
+ * grades other than white 350g, custom-size flap proportions and the 3D
+ * pose against Pacdora's render are UNVERIFIED (docs/pacdora-150083.md).
  */
 export const FLIP_TOP_RECTANGLE_150083_DEFAULTS = {
     length: 150,
@@ -42,6 +51,7 @@ export const FLIP_TOP_RECTANGLE_150083_DEFAULTS = {
 export function flipTopRectangle150083FlapSpecs(params: BoxParams) {
     const { W, D, t } = dims(params);
     const corrugated = params.construction === 'corrugated' || t >= 0.8;
+    const c = Math.min(t, 1); // measured hinge/chamfer allowance, capped at 1 mm
     const sideWall = clamp((D * 27) / 80, 5, Math.max(10, D));
     return {
         // Corner gusset reach sideways from each wall (19*sqrt(2) at D = 80).
@@ -49,11 +59,11 @@ export function flipTopRectangle150083FlapSpecs(params: BoxParams) {
         cornerRadius: [clamp((D * 9) / 80, 0, 25), 0, 40],
         // Lid side wall depth, its return flap and the lock tab length.
         lidFlap: [sideWall, 5, Math.max(10, D)],
-        innerWall: [Math.max(5, sideWall - 1.5 * t), 3, Math.max(10, D)],
+        innerWall: [Math.max(5, sideWall - 1.5 * c), 3, Math.max(10, D)],
         slotLength: [clamp((W * 58) / 150, 10, Math.max(15, W * 0.8)), 5, Math.max(15, W * 0.9)],
         // Front tuck flap depth and its corner wing width.
         tuck: [clamp((D * 27) / 80, 5, Math.max(10, D * 1.2)), 5, Math.max(10, D * 1.5)],
-        wing: [clamp((D * 27) / 80, 5, Math.max(10, D * 1.2)) + t, 5, Math.max(10, D * 1.5)],
+        wing: [clamp((D * 27) / 80, 5, Math.max(10, D * 1.2)) + c, 5, Math.max(10, D * 1.5)],
         bleed: [corrugated ? 5 : 3, 0, 10],
     } as const;
 }
@@ -100,19 +110,24 @@ export function generateFlipTopRectangle150083(params: BoxParams): DielineResult
     const tuckH = take('tuck'); // front tuck depth (27)
     const wingW = take('wing'); // tuck wing width (27.5)
     const bleed = take('bleed');
-    const tabW = returnW + 4.5 * t; // lock tab width (28.5): pokes 3t past the lid crease
+    // Measured thickness allowances (t = 0.5 / N 1 / F 1.2): lid crease inset
+    // a = 0.5/0.5/0.5, hinge+chamfer c = 0.5/1/1, slit inset s = 1/2/2.5.
+    const a = Math.min(t, 0.5);
+    const c = Math.min(t, 1);
+    const s = t <= 1 ? 2 * t : 2 + 2.5 * (t - 1);
+    const tabW = sideWall + a + 1; // lock tab width (28.5 at every measured stock)
 
     // Sheet stack, top to bottom: tuck, lid, back wall, base, front wall.
     const x0 = D; // base left edge; side walls are D wide
     const x1 = D + L; // base right edge
     const yTuck = tuckH; // tuck/lid crease
-    const yLid = tuckH + W + t; // lid/back hinge
+    const yLid = tuckH + W + c; // lid/back hinge
     const yBase = yLid + D; // back/base crease
     const yFront = yBase + W; // base/front crease
     const ySheet = yFront + D;
     const lidMidY = tuckH + W / 2; // slit/tab centre
     const slitHalf = tabLen / 2 + 1; // straight slit half-length (30)
-    const gapHalf = tabLen / 2 + 2; // crease gap half-length (31)
+    const gapHalf = slitHalf + s; // crease gap half-length (31 / 32 N / 32.5 F)
 
     const panels: Panel[] = [
         { id: 'base', name: 'Base', polygon: rect(x0, yBase, L, W), foldAngle: 0, side: 'outside' },
@@ -201,10 +216,10 @@ export function generateFlipTopRectangle150083(params: BoxParams): DielineResult
 
     // Lid, with the lock slit notched into each side edge.
     const lidSide = (sx: number) => {
-        const hx = sx < 0 ? x0 - t : x1 + t; // lid crease, a board outside the base edge
-        const slitX = hx - sx * 2 * t; // slit cut 2t inside the crease
+        const hx = sx < 0 ? x0 - a : x1 + a; // lid crease, 0.5 mm outside the base edge
+        const slitX = hx - sx * s; // slit cut s inside the crease
         return [
-            pt(hx, yTuck - t),
+            pt(hx, yTuck - c),
             pt(hx, lidMidY - gapHalf),
             pt(slitX, lidMidY - slitHalf),
             pt(slitX, lidMidY + slitHalf),
@@ -215,7 +230,7 @@ export function generateFlipTopRectangle150083(params: BoxParams): DielineResult
     panels.push({
         id: 'lid',
         name: 'Lid',
-        polygon: [pt(x0, yTuck), pt(x1, yTuck), ...lidSide(1), ...lidSide(-1).reverse()],
+        polygon: [pt(x0 + c - a, yTuck), pt(x1 - c + a, yTuck), ...lidSide(1), ...lidSide(-1).reverse()],
         ...(params.options?.window ? { holes: [rect(x0 + L * 0.3, yTuck + W * 0.3, L * 0.4, W * 0.4)] } : {}),
         hinge: hinge(pt(x0, yLid), pt(x1, yLid)),
         parentId: 'back',
@@ -229,15 +244,15 @@ export function generateFlipTopRectangle150083(params: BoxParams): DielineResult
         ['left', -1],
         ['right', 1],
     ] as const) {
-        const hx = sx < 0 ? x0 - t : x1 + t;
+        const hx = sx < 0 ? x0 - a : x1 + a;
         const ax = hx + sx * sideWall; // A/B crease
-        const stripX = hx - sx * 2 * t;
+        const stripX = hx - sx * s;
         panels.push({
             id: `lid-side-${side}`,
             name: `Lid ${side} Wall`,
             polygon: [
-                pt(ax, yTuck - t),
-                pt(hx, yTuck - t),
+                pt(ax, yTuck - c),
+                pt(hx, yTuck - c),
                 pt(hx, lidMidY - gapHalf),
                 pt(stripX, lidMidY - slitHalf),
                 pt(stripX, lidMidY + slitHalf),
@@ -245,7 +260,7 @@ export function generateFlipTopRectangle150083(params: BoxParams): DielineResult
                 pt(hx, yLid),
                 pt(ax, yLid),
             ],
-            hinge: hinge(pt(hx, yTuck - t), pt(hx, yLid)),
+            hinge: hinge(pt(hx, yTuck - c), pt(hx, yLid)),
             hingeGaps: [{ a: pt(hx, lidMidY - gapHalf), b: pt(hx, lidMidY + gapHalf) }],
             parentId: 'lid',
             foldAngle: 90,
@@ -258,18 +273,18 @@ export function generateFlipTopRectangle150083(params: BoxParams): DielineResult
             id: `lid-return-${side}`,
             name: `Lid ${side} Return Flap`,
             polygon: [
-                pt(ax, yTuck - t),
-                pt(ax + sx * 2 * t, yTuck),
+                pt(ax, yTuck - c),
+                pt(ax + sx * s, yTuck),
                 pt(endX, yTuck),
-                pt(endX, lidMidY - tabLen / 2 - t),
-                pt(tabX, lidMidY - tabLen / 2),
-                pt(tabX, lidMidY + tabLen / 2),
-                pt(endX, lidMidY + tabLen / 2 + t),
-                pt(endX, yLid - t),
-                pt(ax + sx * 2 * t, yLid - t),
+                pt(endX, lidMidY - tabLen / 2 - 0.5),
+                pt(tabX, lidMidY - tabLen / 2 - 0.5 + c),
+                pt(tabX, lidMidY + tabLen / 2 + 0.5 - c),
+                pt(endX, lidMidY + tabLen / 2 + 0.5),
+                pt(endX, yLid - c),
+                pt(ax + sx * s, yLid - c),
                 pt(ax, yLid),
             ],
-            hinge: hinge(pt(ax, yTuck - t), pt(ax, yLid)),
+            hinge: hinge(pt(ax, yTuck - c), pt(ax, yLid)),
             parentId: `lid-side-${side}`,
             foldAngle: 180,
             foldStage: [0.45, 0.6],
@@ -296,12 +311,16 @@ export function generateFlipTopRectangle150083(params: BoxParams): DielineResult
         panels.push({
             id: `tuck-wing-${side}`,
             name: `Tuck ${side} Wing`,
+            // The wing's lower corner runs to the lid crease and back along
+            // the measured diagonal to the tuck crease (79.5,26)-(80.5,27 on
+            // corrugated; degenerate at the paper default where c = a).
             polygon: [
                 pt(hx, 0),
-                pt(hx + sx * t, t),
-                pt(hx + sx * wingW, t),
-                pt(hx + sx * wingW, tuckH - t),
-                pt(hx + sx * t, tuckH - t),
+                pt(hx + sx * c, c),
+                pt(hx + sx * wingW, c),
+                pt(hx + sx * wingW, tuckH - c),
+                pt(hx + sx * a, tuckH - c),
+                ...(c > a ? [pt(hx - sx * (c - a), tuckH)] : []),
                 pt(hx, tuckH),
             ],
             hinge: hinge(pt(hx, 0), pt(hx, tuckH)),
@@ -328,14 +347,20 @@ export function generateFlipTopRectangle150083(params: BoxParams): DielineResult
     });
     // At the measured default the bleed outline is the DXF's own contour,
     // spline corners included; elsewhere it is the offset outline.
-    const atDefault =
-        Math.abs(L - 150) + Math.abs(W - 150) + Math.abs(D - 80) + Math.abs(t - 0.5) < 1e-9 &&
-        bleed === 3 &&
+    const plain =
+        Math.abs(L - 150) + Math.abs(W - 150) + Math.abs(D - 80) < 1e-9 &&
         !Object.entries(params.flapSizes ?? {}).some(([k, v]) => k !== 'standard' && k !== 'bleed' && v !== undefined) &&
         !params.options?.window;
+    // The measured 5 mm contour is identical on N (t = 1) and F (t = 1.2).
+    const native =
+        plain && Math.abs(t - 0.5) < 1e-9 && bleed === 3
+            ? nativeBleed
+            : plain && t >= 1 && t <= 1.2 && bleed === 5
+              ? corrugatedBleed
+              : null;
     return {
         ...sheet,
         dxfBleed: true,
-        ...(atDefault ? { bleedPath: flipTopBleed(nativeBleed as number[][]) } : {}),
+        ...(native ? { bleedPath: flipTopBleed(native as number[][]) } : {}),
     };
 }

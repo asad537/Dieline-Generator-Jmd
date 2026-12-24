@@ -2,7 +2,7 @@ import type { BoxParams, DielineResult, Panel, Pt } from '../../../types/design'
 import { resolveFlaps } from '../flaps';
 import { arcPoints, polygonsToPath, pt, rect } from '../geometry';
 import { buildDielineResult } from '../result';
-import { dims } from './parts';
+import { dims, fluteMeasured } from './parts';
 
 /**
  * Inserts/Dividers Folds (Pacdora 311030), built from its downloaded DXF
@@ -22,10 +22,11 @@ import { dims } from './parts';
  * two trays' corner flaps together at each side. The straps have no crease
  * in the DXF, so they bend rather than fold on a line.
  *
- * Exact DXF marks at the default: side walls run 2 mm (t−1) past the base
- * crease, corner flaps are 39 mm, the central walls stop t/2 short of the
- * front/back creases, and the strap is t tall centred on that crease with
- * r = t/2 rounded ends where it meets the corner flaps.
+ * Per-flute DXFs 2026-12-24 (N/F/E/B/C/BE/A + custom, multiwall greyed):
+ * overall x258 high, width N511 F511.8 E512 B516 C/BE519 A522 from the
+ * centre band (3/3.8/4/8/11/14, flapSpecs). Corner flaps stay 39 mm, the
+ * corner crease runs 0.5/0.5/1/2/2.5/3 past the base crease, and the
+ * strap/central-wall inset is capped at 1.5 mm on thin flutes.
  */
 
 const seg = (x0: number, y0: number, x1: number, y1: number) => ({ a: pt(x0, y0), b: pt(x1, y1) });
@@ -54,8 +55,8 @@ export function dividerFoldsPanels(params: BoxParams): Panel[] {
     const f = resolveFlaps(params);
     const band = f.glue;
     const corner = f.cornerFlap;
-    const over = Math.max(0, t - 1);
-    const half = t / 2;
+    const over = fluteMeasured(t, [0.5, 0.5, 1, 2, 2.5, 3], Math.max(0, t - 1));
+    const half = fluteMeasured(t, [1.5, 1.5, 1.5, 1.5, 2, 2.5], t / 2);
 
     const x1 = L;
     const x2 = L + D;
@@ -148,7 +149,7 @@ export function dividerFoldsPanels(params: BoxParams): Panel[] {
             },
             {
                 id: `strap-${side}`, name: 'Tie strap',
-                polygon: rect(ixL, front ? y1 - half : y2 - half, ixR - ixL, t),
+                polygon: rect(ixL, front ? y1 - half : y2 - half, ixR - ixL, 2 * half),
                 parentId: `corner-${side}-left`,
                 hinge: seg(ixL, front ? y1 - half : y2 - half, ixL, front ? y1 + half : y2 + half),
                 hingeKind: 'bend', foldAngle: 90, foldStage: strapStage, side: 'outside',
@@ -182,7 +183,7 @@ export function generateDividerFolds(params: BoxParams): DielineResult {
     // Pacdora's bleed wraps the sheet but not the tie straps: the notch stops
     // one bleed short of the central walls' ends, as in the DXF.
     const b = f.bleed;
-    const over = Math.max(0, t - 1);
+    const over = fluteMeasured(t, [0.5, 0.5, 1, 2, 2.5, 3], Math.max(0, t - 1));
     const ixL = L + over + f.cornerFlap;
     const ixR = L + 2 * D + f.glue - over - f.cornerFlap;
     const width = 2 * L + 2 * D + f.glue;

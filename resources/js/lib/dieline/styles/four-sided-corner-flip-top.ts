@@ -6,9 +6,10 @@ import { dims, hinge } from './parts';
 
 /**
  * Four-sided corner flip-top box (Pacdora 151240), built edge-for-edge from the
- * signed-in Pacdora DXF at the factory size (fixture
+ * signed-in Pacdora DXFs at the factory size (fixtures
  * tests/fixtures/pacdora-151240-120x120x120-white-0.5mm.dxf: 120 x 120 x 120 mm,
- * white board, t = 0.5 mm, bleed 3 mm).
+ * white board, t = 0.5 mm, bleed 3 mm; and ...-n-0.8mm.dxf: N-flute,
+ * t = 0.8 mm, bleed 5 mm, one half 358.4 x 543.9 mm, sheet 388.4 x 603.9 mm).
  *
  * The DXF holds TWO identical halves, the second offset (+30, -60) mm from the
  * first in sheet coordinates (they overlap in Pacdora's own layout; overall cut
@@ -20,15 +21,18 @@ import { dims, hinge } from './parts';
  *   edge, the two joined by the diagonal crease from the floor corner.
  * - The lid is hinged on the back wall's top edge: lid panel L + 2t wide,
  *   W + 1.6t deep, 30 mm side wings that fold down the side walls, then the
- *   front tuck flap (`tuck`, 30.5 mm at defaults) down the front wall and an
- *   end strip that folds back up so its two 22 mm tabs lock through the gaps
- *   in the lid/tuck crease.
+ *   front tuck flap (`tuck`, 30 + t mm at defaults: 30.5 at t = 0.5, 30.8 at
+ *   t = 0.8) down the front wall and an end strip that folds back up so its
+ *   two tabs lock through the gaps in the lid/tuck crease. The tuck/strip
+ *   overhang past the lid is 0.4t a side, the locking tab is 1 + 2.5t deep
+ *   (2.25 at t = 0.5, 3 at t = 0.8) and the strip is tuck + 1.5 - tab deep,
+ *   so strip + tab always reaches 1.5 mm past the tuck crease.
  * - 1 mm diagonal relief nicks at the four floor corners; bleed 3 mm on
- *   paperboard, 5 mm on corrugated (t >= 1), editable.
+ *   paperboard, 5 mm on corrugated (t >= 0.8, the N-flute DXF), editable.
  *
- * Only the t = 0.5 factory DXF is measured. How every allowance moves with
- * board thickness, custom sizes and the greyed material list are inferred from
- * the neighbouring flip tops and marked unverified in
+ * Measured at t = 0.5 (white) and t = 0.8 (N-flute, the only enabled
+ * corrugated grade; F and thicker are greyed). Thickness between/above those
+ * points, custom sizes and the paper grade list remain unverified in
  * docs/pacdora-151240.md.
  */
 export const FOUR_SIDED_CORNER_151240_REFERENCE = {
@@ -39,6 +43,7 @@ export const FOUR_SIDED_CORNER_151240_REFERENCE = {
     bleed: 3,
     cornerFlap: 17.5,
     tuck: 30.5,
+    nFlute: { thickness: 0.8, overall: { width: 388.4, height: 603.9 }, half: { width: 358.4, height: 543.9 }, bleedOverall: { width: 398.4, height: 613.9 }, bleed: 5, tuck: 30.8 },
     partOffset: { x: 30, y: -60 },
 };
 
@@ -52,15 +57,17 @@ function halfPanels(params: BoxParams, half: Half, ox: number, oy: number): Pane
     const c = Math.min(f.cornerFlap, wall, L / 2, W / 2); // corner gusset reach
     const tip = Math.max(1, c - 6); // tapered corner flap width near its tip
     const tuck = f.tuck;
-    const wing = Math.max(1, tuck - 0.5); // lid side wing width
+    const wing = Math.max(1, Math.min(30, tuck - 0.5)); // lid side wing width, 30 at defaults on both DXFs
+    const gap = 0.4 * t; // tuck/strip/wing-notch overhang past the lid, a side
     const lidDepth = W + 1.6 * t;
     const lidTop = -D; // lid hinge line, one board past the back wall's top edge
     const lidBottom = lidTop - lidDepth;
-    const tuckTop = lidBottom - 0.2;
+    const tuckTop = lidBottom - gap;
     const tuckBottom = tuckTop - tuck;
-    const stripDepth = Math.max(1, tuck - 0.75);
+    const tabDepth = 1 + 2.5 * t; // locking tab / slot depth: 2.25 at t = 0.5, 3 at t = 0.8
+    const tabInset = 0.5 + (t - 0.5) * (0.25 / 0.3); // tab side taper: 0.5 at t = 0.5, 0.75 at t = 0.8
+    const stripDepth = Math.max(1, tuck + 1.5 - tabDepth);
     const stripBottom = tuckBottom - stripDepth;
-    const tabDepth = 2.25;
     const tabW = Math.min(22, L / 4);
     const tabCentres = [L * 0.3, L * 0.7];
     const panels: Panel[] = [];
@@ -118,7 +125,10 @@ function halfPanels(params: BoxParams, half: Half, ox: number, oy: number): Pane
             const flapPoly: [number, number][] = end === 'front'
                 ? [[cx, ey], diag, [cx + out * tip, ey + dir * (wall - tip)], [cx, ey + dir * wall]]
                 : [[cx, ey], diag, [cx + out * tip, ey + dir * (wall - tip)],
-                    [cx + out * 0.15, ey + dir * (wall - 0.357)], [cx + out * t, lidTop], [cx, ey + dir * wall]];
+                    // Spline fillet into the lid hinge, approximated by its
+                    // measured midpoint (0.292t in from the hinge corner).
+                    [cx + out * 0.3 * t, ey + dir * (wall - 0.714 * t)],
+                    [cx + out * 0.292 * t, lidTop + 0.292 * t], [cx + out * t, lidTop], [cx, ey + dir * wall]];
             add({
                 id: id(`corner-flap-${end}-${side}`), name: `${end} ${side} corner flap`,
                 polygon: poly(flapPoly),
@@ -134,14 +144,14 @@ function halfPanels(params: BoxParams, half: Half, ox: number, oy: number): Pane
         id: id('lid'), name: 'Lid',
         polygon: poly([[-t, lidTop], [L + t, lidTop], [L + t, lidBottom], [-t, lidBottom]]),
         parentId: id('back'), hinge: seg([-t, lidTop], [L + t, lidTop]),
-        // The lid's far edge sits 0.2 mm short of the tuck crease, uncut.
+        // The lid's far edge sits 0.4t short of the tuck crease, uncut.
         bends: [seg([-t, lidBottom], [L + t, lidBottom])],
         foldAngle: 90, foldStage: [0.5, 0.8],
     });
     for (const side of ['left', 'right'] as const) {
         const x0 = side === 'left' ? -t : L + t;
         const out = side === 'left' ? -1 : 1;
-        const wingBottom = lidBottom - Math.max(1, tuck - 6.8);
+        const wingBottom = lidBottom - Math.max(1, tuck - 6 - 1.6 * t); // tip depth 23.7 at t = 0.5, 23.52 at t = 0.8
         // The wing runs past the front wall and wraps its corner on the
         // crease the DXF draws across it at the lid's far edge.
         const bendY = lidBottom;
@@ -149,7 +159,7 @@ function halfPanels(params: BoxParams, half: Half, ox: number, oy: number): Pane
             id: id(`lid-wing-${side}`), name: `Lid ${side} wing`,
             polygon: poly([
                 [x0, lidTop], [x0 + out * wing, lidTop], [x0 + out * wing, bendY],
-                [x0 + out * 0.2, bendY], [x0 + out * 0.2, tuckTop], [x0, lidBottom],
+                [x0 + out * gap, bendY], [x0 + out * gap, tuckTop], [x0, lidBottom],
             ]),
             parentId: id('lid'), hinge: seg([x0, lidTop], [x0, lidBottom]),
             foldAngle: 90, foldStage: [0.65, 0.9], stackLayer: 1,
@@ -157,8 +167,8 @@ function halfPanels(params: BoxParams, half: Half, ox: number, oy: number): Pane
         add({
             id: id(`lid-wing-tip-${side}`), name: `Lid ${side} wing tip`,
             polygon: poly([
-                [x0 + out * 0.2, bendY], [x0 + out * wing, bendY],
-                [x0 + out * wing, wingBottom], [x0 + out * 0.2, wingBottom],
+                [x0 + out * gap, bendY], [x0 + out * wing, bendY],
+                [x0 + out * wing, wingBottom], [x0 + out * gap, wingBottom],
             ]),
             parentId: id(`lid-wing-${side}`), hinge: seg([x0, bendY], [x0 + out * wing, bendY]),
             foldAngle: 90, foldStage: [0.8, 0.95], stackLayer: 2,
@@ -166,29 +176,35 @@ function halfPanels(params: BoxParams, half: Half, ox: number, oy: number): Pane
     }
     add({
         id: id('tuck'), name: 'Front tuck flap',
-        polygon: poly([[-t - 0.2, tuckTop], [L + t + 0.2, tuckTop], [L + t + 0.2, tuckBottom], [-t - 0.2, tuckBottom]]),
-        parentId: id('lid'), hinge: seg([-t - 0.2, tuckTop], [L + t + 0.2, tuckTop]),
+        polygon: poly([[-t - gap, tuckTop], [L + t + gap, tuckTop], [L + t + gap, tuckBottom], [-t - gap, tuckBottom]]),
+        parentId: id('lid'), hinge: seg([-t - gap, tuckTop], [L + t + gap, tuckTop]),
         // The crease is gapped opposite the locking tabs, which pass through it.
         hingeGaps: tabCentres.map((cx) => seg([cx - tabW / 2 - 0.5, tuckTop], [cx + tabW / 2 + 0.5, tuckTop])),
-        // Locking slots notched 2.25 mm into the lid from the crease gaps.
+        // Locking slots notched tabDepth into the lid from the crease gaps.
         slits: tabCentres.flatMap((cx) => [
-            seg([cx - tabW / 2, tuckTop + tabDepth], [cx + tabW / 2, tuckTop + tabDepth]),
-            seg([cx - tabW / 2, tuckTop + tabDepth], [cx - tabW / 2 - 0.5, tuckTop]),
-            seg([cx + tabW / 2, tuckTop + tabDepth], [cx + tabW / 2 + 0.5, tuckTop]),
+            seg([cx - tabW / 2 - 0.5 + tabInset, tuckTop + tabDepth], [cx + tabW / 2 + 0.5 - tabInset, tuckTop + tabDepth]),
+            seg([cx - tabW / 2 - 0.5 + tabInset, tuckTop + tabDepth], [cx - tabW / 2 - 0.5, tuckTop]),
+            seg([cx + tabW / 2 + 0.5 - tabInset, tuckTop + tabDepth], [cx + tabW / 2 + 0.5, tuckTop]),
         ]),
         foldAngle: 90, foldStage: [0.7, 0.95], stackLayer: 1,
     });
-    const strip: [number, number][] = [[-0.2, tuckBottom], [L + 0.2, tuckBottom], [L + 0.2, stripBottom]];
+    // Strip top corners chamfer out to the tuck corners: 0.5 x 1.5 mm at
+    // t = 0.5, 0.8 x 3 mm at t = 0.8 in the DXFs.
+    const chamfer = Math.min(stripDepth, Math.max(0, 5 * t - 1));
+    const strip: [number, number][] = [
+        [-t - gap, tuckBottom], [L + t + gap, tuckBottom],
+        [L + gap, tuckBottom - chamfer], [L + gap, stripBottom],
+    ];
     for (const cx of [...tabCentres].reverse()) {
         strip.push(
-            [cx + tabW / 2 + 0.5, stripBottom], [cx + tabW / 2, stripBottom - tabDepth],
-            [cx - tabW / 2, stripBottom - tabDepth], [cx - tabW / 2 - 0.5, stripBottom],
+            [cx + tabW / 2 + 0.5, stripBottom], [cx + tabW / 2 + 0.5 - tabInset, stripBottom - tabDepth],
+            [cx - tabW / 2 - 0.5 + tabInset, stripBottom - tabDepth], [cx - tabW / 2 - 0.5, stripBottom],
         );
     }
-    strip.push([-0.2, stripBottom]);
+    strip.push([-gap, stripBottom], [-gap, tuckBottom - chamfer]);
     add({
         id: id('lock-strip'), name: 'Locking strip', polygon: poly(strip),
-        parentId: id('tuck'), hinge: seg([-t - 0.2, tuckBottom], [L + t + 0.2, tuckBottom]),
+        parentId: id('tuck'), hinge: seg([-t - gap, tuckBottom], [L + t + gap, tuckBottom]),
         foldAngle: 180, foldStage: [0.85, 1], stackLayer: 2,
     });
     return panels;

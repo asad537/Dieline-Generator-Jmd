@@ -20,6 +20,24 @@ Test: `resources/js/lib/dieline/flipTopRectangle150083.test.ts`.
   with 27.5 x 26 mm corner wings.
 - Verification: `compareDielineDxf` at 0.02 mm tolerance reports sampled
   match on cut, crease and bleed layers at the default (test above).
+- Corrugated DXFs (signed-in Pacdora, 2026-12-24): three downloads, of
+  which two were geometry-identical F sheets and one N. Identified from
+  geometry, not download order: N (t = 1) lock-slit inset 2 mm, F (t = 1.2)
+  inset 2.5 mm. Saved as `...-corrugated-n-1mm-reference.dxf` and
+  `...-corrugated-f-1.2mm-reference.dxf`. Both cut 310 x 488 mm, bleed
+  5 mm (identical bleed contour on N and F, stored in
+  `reference/bleed-150083-5mm.json`); E/B/C/BE/A and multiwall are greyed
+  on Pacdora, only N/F/Custom corrugated enabled.
+- Corrugated allowances do not scale with t: lid crease stays 0.5 mm
+  outside the base edge, lid side wall 27 mm, return flap 25.5 mm, lock
+  tab end fixed (tab 28.5 mm), wing 28 mm; hinge/chamfer allowance caps
+  at 1 mm (lid 151 mm long on both flutes, hence 488 mm sheet); only the
+  slit inset moves (1 / 2 / 2.5 mm at t = 0.5 / 1 / 1.2, crease gap
+  31 / 32 / 32.5 mm half-length). Generator interpolates piecewise
+  between the three measured thicknesses.
+- Verification: N and F DXF cut/crease/bleed sampled match at 0.02 mm;
+  SVG/PDF/DXF exports carry the 310 x 488 design area with 5 mm bleed;
+  thickness ranges N 0.8-1, F 1-1.2, custom corrugated 0.8-1.2 editable.
 
 ## Wiring
 
@@ -35,11 +53,11 @@ shared SVG/DXF/PDF paths with `dxfBleed`.
 
 ## Unverified (do not claim matched)
 
-- Every material grade/flute other than white 350g at t = 0.5: geometry
-  between/away from the measured point, and the greyed/enabled grade list.
-  The picker follows the closest 150xxx flip tops (flutes to A, kraft 120g
-  greyed, multiwall hidden) and bleed is 3 mm paper / 5 mm corrugated by
-  pattern, not by a 150083 reading.
+- Geometry at edited thicknesses between/away from the measured points
+  (t = 0.5 / 1 / 1.2) is piecewise interpolation, not measured; paper
+  grades other than white 350g (incl. kraft-120g greyed, kept from the
+  earlier pattern) and the custom-corrugated starting caliper (set to the
+  1.2 mm box maximum) are unverified.
 - Custom-size flap proportions (gusset/lid/tuck scale with depth, lock tab
   with width) and flap min/max limits.
 - Inner/outer size-mode readings (derived from Manufacture creases).

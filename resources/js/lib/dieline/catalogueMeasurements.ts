@@ -70,7 +70,7 @@ const presets: Record<string, Preset> = {
     'box-with-lid-body-lotion': { id: 36601009, style: 'lotion-lid-36601009', size: [180, 100, 40], material: 'wrap-paper', thickness: 2 },
     // 188260 DXF-verified at this size/stock (120 x 120 x 161, white-350g t=0.5).
     'square-box-with-lid': { id: 188260, style: 'square-lid-base', size: [120, 120, 161], material: 'white-350g', thickness: .5 },
-    // 181220 DXF reference point only (L60 H180, white 0.5); materials/greyed unknown, so no measured preset flag.
+    // 181220 DXF points (L60 H180): white 0.5 and corrugated 1.0 (N/F/Custom, E+ greyed).
     'variable-quantity-polygonal-box-with-lid': { id: 181220, style: 'polygonal-lid-181220', size: [60, 60, 180], material: 'white-350g', thickness: .5 },
     'flip-top-rectangle-packaging-box': { id: 150083, style: 'flip-top-rectangle-150083', size: [300, 200, 100], material: 'white-350g', thickness: .5 },
     'christmas-heart-112060': { id: 112060, style: 'christmas-heart-112060', size: [120, 120, 120], material: 'white-350g', thickness: .5 },
@@ -561,13 +561,20 @@ export function isManufactureTemplate(params: BoxParams, material?: string) {
 // Correct a new selection only. Leave existing custom calipers and the
 // admin's material library intact. See docs/pacdora-thickness-limits.md.
 export function catalogueCaliper(p: BoxParams, slug: string, library?: number | null) {
-    if (p.style === 'four-sided-corner-flip-top') {
-        // 151240: greyed list/calipers unverified (only the white t=0.5 DXF is measured); generic calipers.
+    if (p.style === 'flip-top-rectangle-150083') {
+        // 150083 DXFs 2026-12-24: N starts at 1 mm, F at 1.2 mm. Custom
+        // corrugated start is unverified; cap it at the F top (box maximum).
+        if (slug === 'corrugated-n') return 1;
+        if (slug === 'corrugated-f' || slug === 'corrugated-custom') return 1.2;
         if (slug === 'white-custom' || slug === 'kraft-custom') return .5;
         if (slug === 'art-custom') return .2;
-        if (slug === 'corrugated-custom') return 1.5;
-        if (slug === 'corrugated-n') return 1;
-        if (slug === 'corrugated-f') return 1.2;
+    }
+    if (p.style === 'four-sided-corner-flip-top') {
+        // 151240: N-flute (the only enabled corrugated grade) and corrugated
+        // custom both select at t = 0.8, the measured N DXF caliper.
+        if (slug === 'white-custom' || slug === 'kraft-custom') return .5;
+        if (slug === 'art-custom') return .2;
+        if (slug === 'corrugated-custom' || slug === 'corrugated-n') return .8;
     }
     if (p.style === 'flip-top-renovate') {
         // 157080 authoritative sweep 2026-12-23: generic calipers selected
@@ -586,7 +593,8 @@ export function catalogueCaliper(p: BoxParams, slug: string, library?: number | 
     }
     // 110090 authoritative sweep 2026-12-23: kraft 190/250/350 + Custom
     // (120 greyed; an earlier 200/300/400 report was wrong), standard calipers.
-    // 112100 shares this caliper table by family; its own picker sweep is unverified.
+    // 112100 shares this caliper table by family; N t=1 / F t=1.2 verified
+    // by DXF 2026-12-24, paper grades and Custom default unverified.
     if (p.style === 'tuck-lid-110090' || p.style === 'christmas-heart-112060' || p.style === 'barbie-favor-112100') {
         const calipers: Record<string, number> = {
             'white-custom': 0.5, 'kraft-custom': 0.5, 'art-custom': 0.2, 'corrugated-custom': 1.5,
@@ -602,13 +610,22 @@ export function catalogueCaliper(p: BoxParams, slug: string, library?: number | 
         };
         if (calipers[slug] !== undefined) return calipers[slug];
     }
+    // 161013: only N + Custom corrugated are enabled (live sweep 2026-12-24), so
+    // the box maximum is 0.8 mm and both start there - the signed-in N DXF's
+    // returns are D-0.8, its ear hinges inset 0.8/1.6 and its slit arcs r0.8,
+    // not the generic 1 mm N caliper. Custom paper starts are assumed.
+    // 181220: corrugated capped at 1.0 mm — N, F and Custom all start there
+    // (their DXFs are identical); custom paper starts at its category default.
+    if (p.style === 'polygonal-lid-181220') {
+        if (slug === 'corrugated-n' || slug === 'corrugated-f' || slug === 'corrugated-custom') return 1;
+        if (slug === 'white-custom' || slug === 'kraft-custom') return .5;
+        if (slug === 'art-custom') return .2;
+    }
     // 161013 custom stocks start at the default grade of their category (assumed, unverified).
     if (p.style === 'double-ears-lid-base' && p.measuredPaperPreset) {
         if (slug === 'white-custom' || slug === 'kraft-custom') return .5;
         if (slug === 'art-custom') return .2;
-        if (slug === 'corrugated-n') return 1;
-        if (slug === 'corrugated-f') return 1.2;
-        if (slug === 'corrugated-custom') return 1.5;
+        if (slug === 'corrugated-n' || slug === 'corrugated-custom') return .8;
     }
     // 163020 custom stocks start at the default grade of their category (browser-observed).
     if (p.style === 'flower-lid-base' && p.measuredPaperPreset) {
@@ -620,6 +637,8 @@ export function catalogueCaliper(p: BoxParams, slug: string, library?: number | 
     if (p.style === 'square-lid-base') {
         if (slug === 'white-custom' || slug === 'kraft-custom') return .5;
         if (slug === 'art-custom') return .2;
+        if (slug === 'corrugated-n' || slug === 'corrugated-custom') return 1;
+        if (slug === 'corrugated-f') return 1.2;
     }
     // 189020 starts a new custom corrugated selection at 1.5 mm even from paper.
     if (p.style === 'fish-hang' && p.fishHangStock && slug === 'corrugated-custom') return 1.5;
@@ -654,11 +673,13 @@ export function catalogueCaliper(p: BoxParams, slug: string, library?: number | 
         if (grade) return grade.t;
     }
     if (p.style === 'tuck-snap-lock') {
-        // Generic Pacdora grade calipers (156004 sweep unverified).
+        // Flute calipers from the 2026-12-24 DXF sweep (N/F/E/B/C/BE);
+        // paper grade calipers are the generic Pacdora ones.
         const calipers: Record<string, number> = {
             'kraft-190g': .26, 'kraft-250g': .33, 'kraft-350g': .46,
             'art-200g': .2, 'art-350g': .32,
             'corrugated-n': 1, 'corrugated-f': 1.2, 'corrugated-e': 1.5, 'corrugated-b': 3,
+            'corrugated-c': 4, 'corrugated-be': 4,
         };
         if (calipers[slug] !== undefined) return calipers[slug];
         if (slug === 'white-custom' || slug === 'kraft-custom') return .5;
@@ -864,6 +885,8 @@ export function drawingForMaterial(params: BoxParams, stock: string): BoxParams 
         return { ...params, measuredEditorStock: stock, ...(params.style === 'half-slotted' ? { halfSlotted201010: stock === 'corrugated-b' } : {}) };
     }
     if (params.style === 'tuck-round-lock') return { ...params, measuredEditorStock: stock };
+    if (params.style === 'polygonal-lid-181220') return { ...params, measuredEditorStock: stock };
+    if (params.style === 'square-lid-base') return { ...params, measuredEditorStock: stock }; // 188260 bleed 3 paper / 5 corrugated
     if (params.style === 'divider-folds') return { ...params, measuredEditorStock: stock };
     if (params.style === 'tuck-snap-lock') return { ...params, measuredEditorStock: stock };
     if (params.style === 'back-open-auto-lock') return { ...params, measuredEditorStock: stock };

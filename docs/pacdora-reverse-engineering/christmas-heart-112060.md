@@ -9,10 +9,11 @@
   (110090) — **unverified**.
 - Reference export saved as
   `resources/js/fixtures/dielines/christmas-heart-112060-120x120x120-white-0.5mm-reference.dxf`
-  (mm, layers cuts/folds/bleeds, one net, DXF x 30…525.5, y 63…384).
-  Cut bounds 495.5 × 321 mm; bleed bounds 485.5 × 327 mm (bleed 3 mm,
-  glue unprinted). Generator sheet: x = DXF x − 30, wall top hinge y=0
-  (DXF 279), bottom hinge y=120 (DXF 159).
+  (mm, layers cuts/folds/bleeds). Each DXF holds two copies of the net
+  offset by (30, 60) — copy 1 in BLOCKS, copy 2 in ENTITIES — so the file
+  bounds (525.5 × 381) are not the design size. One net: cut bounds
+  495.5 × 321 mm; bleed bounds 485.5 × 327 mm (bleed 3 mm, glue
+  unprinted). Generator sheet: wall top hinge y=0, bottom hinge y=120.
 
 ## Net (read point-by-point from the DXF)
 
@@ -38,11 +39,31 @@
 - 3D: bottoms fold first, tuck flaps next, heart lids shut flat, heart
   tabs stand upright interlocked (family behaviour).
 
+## Corrugated flutes (DXFs 2026-12-24, sess-1385303146)
+
+Files -13/-16/-19/-22 are N t=1 / F t=1.2 / E t=1.5 / B t=3 (identified
+from relief inset = t capped at 2 and lid slit width 17/17.4/18/19; -24 is
+a geometric duplicate of E). Saved as `...-corrugated-{n,f,e,b}-*mm-reference.dxf`
+fixtures. Every flute: cut exactly 495 × 321 mm (last wall trimmed 1),
+bleed 5 mm with bounds 489 × 331 (glue unprinted). Heart, tuck slit
+(15 wide, r7.5, U centre fixed), wall row and flap depths do not move.
+Moving with t, piecewise-linear through t=[0.5,1,1.2,1.5,3] in the
+generator (`meas()`): relief/root arcs 0.5/1/1.2/1.5/2, lid slit width
+16/17/17.4/18/19 (U centre fixed 22.5 from lid edge), tuck lobe
+half-width 29.5+relief and step 60+relief deep, bottom relief
+0.5/0.5/0.5/1/2 at root 0.3/0.3/0.3/0.7/1.3, bottom crease inset
+0.4/0.4/0.4/0.714/1.520, vertical hinge gap 0.2/0.2/0.2/0.3/0.7, bottom
+diagonals/notch/crease end per DXF. Generator cut and fold endpoints match
+every DXF LINE endpoint of copy 1 at each flute (test-enforced).
+Picker: corrugated N/F/E/B + Custom (0.8–3) on, C/BE/A/multiwall greyed;
+thickness editable inside each flute range (N 0.8–1, F 1–1.2, E 1.1–2,
+B 2.5–3). 3D closed: lids shut flat, both hearts upright in the centre
+plane interlocked back to back (fold-tree verified, B-flute).
+
 ## Unverified (do not claim done)
 
-Only the white t=0.5 DXF was supplied. Material picker/greyed grades,
-calipers, corrugated bleed (5 mm assumed) and trim (1 mm assumed),
-thickness response of relief/slits, inner/outer size modes, Pacdora flap
-min/max, custom-size exactness, window behaviour and 3D open/close vs
-Pacdora are **unverified**; picker/calipers mirror the swept 110090
-heart-tab family until a live sweep + alternate-stock DXF replaces them.
+Geometry between measured calipers (interpolation), paper grades other
+than white 350g, kraft/art greyed state (family list), inner/outer size
+modes, Pacdora flap min/max, custom-size exactness, window behaviour,
+bleed spline segment shape, and 3D texture/visual vs Pacdora are
+**unverified**.

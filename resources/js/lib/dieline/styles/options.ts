@@ -144,6 +144,12 @@ export type AutoLockShape = {
     notch: number;
     /** Pacdora 106010 DXF offsets (crease/tab/minor-flap insets). */
     exact106010?: boolean;
+    /** 106010 bottom-corner relief arc: radius, centre below the bottom crease. */
+    bottomReliefRadius?: number;
+    bottomReliefCentre?: number;
+    /** 106010 glue-tab crease foot shift and V-relief offset, by board. */
+    creaseShift?: number;
+    notchOffset?: number;
 };
 
 /** Tuck bottom: lid + tuck flap on one long wall, dust flaps on the side walls. */
@@ -465,17 +471,23 @@ function autoLockBottom(x: WallRow, L: number, W: number, D: number, side2W = W,
         const at = (q: Pt) => pt(x0 + q.x, D + q.y);
         // The middle of the W/2 line, kept clear of the glue tab's crease on a short wall.
         const mid = Math.min(L / 2, L - half - 2);
-        const footIn = 0.5 + lean * (shape?.exact106010 ? deep - 0.3 : deep);
+        const exact = shape?.exact106010;
+        // 106010: the long flap's free side leaves the bottom-corner
+        // relief arc at (radius, centre) and leans out from there.
+        const reliefR = shape?.bottomReliefRadius ?? 0.5;
+        const reliefC = shape?.bottomReliefCentre ?? 0.3;
+        const footIn = exact ? reliefR + lean * (deep - reliefC) : 0.5 + lean * deep;
         const chamfer = Math.max(footIn + 2, mid - (deep - half - step));
         // The glue tab's crease: the corner's 45° bisector, from the V relief to the W/2 line.
         const c = (2 * notch + gap) / 2;
-        const exact = shape?.exact106010;
-        const creaseA = exact ? pt(L - c - 0.22, c + 0.174) : pt(L - c, c);
-        const creaseB = exact ? pt(L - half - 0.046, half) : pt(L - half, half);
+        const shift = exact ? shape?.creaseShift ?? 0 : 0;
+        const notchOff = exact ? shape?.notchOffset ?? 0.1768 : 0;
+        const creaseA = exact ? pt(L - gap - notch - 0.197 + notchOff, notch + 0.197 + notchOff) : pt(L - c, c);
+        const creaseB = exact ? pt(L - half - 0.046 + shift, half) : pt(L - half, half);
         // The hooked deep half (down the middle, 45° out to the foot), past the W/2 line, is a panel of its own joined by a plain bend (no
         // crease, no cut): while the opened carton locks, the paper there flexes so the two long
         // flaps' hooks slide past each other (role 'hook' in `Panel.foldLink`).
-        const sideAt = (v: number) => 0.5 + ((footIn - 0.5) * (v - 0.3)) / (deep - 0.3);
+        const sideAt = (v: number) => exact ? reliefR + lean * (v - reliefC) : 0.5 + ((footIn - 0.5) * (v - 0.3)) / (deep - 0.3);
         const hook: Pt[] = fillet([pt(sideAt(half), half), pt(mid, half), pt(mid, half + step), pt(chamfer, deep), pt(footIn, deep)], 2, shape?.hookRadius ?? AUTO_LOCK.r);
         // The flap without its glue tab or hook: V relief at the corner, the crease, the W/2 line
         // (the hook's bend), the free side.
@@ -486,11 +498,11 @@ function autoLockBottom(x: WallRow, L: number, W: number, D: number, side2W = W,
             creaseB,
             pt(mid, half),
             pt(sideAt(half), half),
-            pt(0.5, 0.3),
+            exact ? pt(reliefR, reliefC) : pt(0.5, 0.3),
             pt(gap, 0),
         ];
         // The glue tab: down its side, its foot, then its 45° edge back up to the crease.
-        const tab: Pt[] = [creaseA, pt(L - tabEdge, 2 * notch + gap - tabEdge + (exact ? 0.394 : 0)), pt(L - tabEdge, deep), pt(L - (W - deep) - (exact ? 0.046 : 0), deep), creaseB];
+        const tab: Pt[] = [creaseA, pt(L - tabEdge, 2 * notch + gap - tabEdge + (exact ? 0.394 : 0)), pt(L - tabEdge, deep), pt(L - (W - deep) - (exact ? 0.046 - shift : 0), deep), creaseB];
         const name = `Bottom Flap ${id === 'back' ? 'Back' : 'Front'}`;
         return [
             {

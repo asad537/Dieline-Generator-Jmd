@@ -11,15 +11,17 @@ import { buildAssembly } from '../three/assembly';
 import { boxStock } from '../three/boxStock';
 import { foldedBounds } from '../three/foldShape';
 import { thicknessRange } from '../three/materials';
-import { catalogueMeasurement, isManufactureTemplate } from './catalogueMeasurements';
+import { catalogueCaliper, catalogueMeasurement, isManufactureTemplate } from './catalogueMeasurements';
 import { flapFields, flapGroups, resolveFlaps } from './flaps';
 import { bounds } from './geometry';
 import { generateDieline, isStyleSupported, newBoxParams } from './index';
 import { FOUR_SIDED_CORNER_151240_PANELS, FOUR_SIDED_CORNER_151240_REFERENCE } from './styles/four-sided-corner-flip-top';
 
-// Pacdora 151240 measured from the signed-in DXF at factory defaults
-// (120 mm cube, white board t = 0.5, bleed 3). Greyed materials, thickness
-// interpolation, custom sizes and the live 3D pose remain unverified.
+// Pacdora 151240 measured from the signed-in DXFs at factory defaults
+// (120 mm cube: white board t = 0.5, bleed 3; N-flute t = 0.8, bleed 5,
+// half 358.4 x 543.9, sheet 388.4 x 603.9). Paper grades beyond the
+// default, thickness interpolation, custom sizes and the live 3D pose
+// remain unverified.
 const slug = 'four-sided-corner-flip-top-box';
 const seed: BoxParams = { style: 'four-sided-corner-flip-top', length: 120, width: 120, depth: 120, thickness: 0.5, unit: 'mm', construction: 'folding' };
 const fresh = newBoxParams(catalogueMeasurement(seed, slug)!.params);
@@ -62,15 +64,21 @@ const worstGap = (from: Seg[], to: Seg[]) => {
 };
 
 /** DXF LINE entities by layer, mapped into sheet coordinates (y flipped, cut top at 0). */
-function dxfSegs(layer: string): Seg[] {
-    const lines = readFileSync('tests/fixtures/pacdora-151240-120x120x120-white-0.5mm.dxf', 'utf8').split(/\r?\n/);
+function dxfSegs(layer: string, file = 'pacdora-151240-120x120x120-white-0.5mm.dxf', top = 606): Seg[] {
+    const lines = readFileSync(`tests/fixtures/${file}`, 'utf8').split(/\r?\n/);
     const segs: Seg[] = [];
     for (let i = 0; i + 1 < lines.length; i += 2) {
-        if (lines[i].trim() !== '0' || lines[i + 1].trim() !== 'LINE') continue;
-        const d: Record<string, string> = {};
-        for (let j = i + 2; j + 1 < lines.length && lines[j].trim() !== '0'; j += 2) d[lines[j].trim()] = lines[j + 1].trim();
-        if (d['8'] !== layer) continue;
-        segs.push({ a: { x: +d['10'], y: 606 - +d['20'] }, b: { x: +d['11'], y: 606 - +d['21'] } });
+        if (lines[i].trim() !== '0' || !['LINE', 'SPLINE'].includes(lines[i + 1].trim())) continue;
+        const d: Record<string, string[]> = {};
+        for (let j = i + 2; j + 1 < lines.length && lines[j].trim() !== '0'; j += 2) (d[lines[j].trim()] ??= []).push(lines[j + 1].trim());
+        if (d['8']?.[0] !== layer) continue;
+        if (lines[i + 1].trim() === 'LINE') {
+            segs.push({ a: { x: +d['10'][0], y: top - +d['20'][0] }, b: { x: +d['11'][0], y: top - +d['21'][0] } });
+        } else {
+            // Spline fillet at the lid hinge: its control polyline.
+            const pts = d['10'].map((x, k) => ({ x: +x, y: top - +d['20'][k] }));
+            for (let k = 1; k < pts.length; k++) segs.push({ a: pts[k - 1], b: pts[k] });
+        }
     }
     return segs;
 }
@@ -118,6 +126,35 @@ describe('151240 four-sided corner flip top (DXF-measured)', () => {
         expect(worstGap(dxfSegs('bleeds'), bleed)).toBeLessThan(3.5);
     });
 
+    it('N-flute t=0.8: half 358.4x543.9, sheet 388.4x603.9, bleed 5, edges match the DXF both ways', () => {
+        const n = generateDieline({ ...fresh, thickness: 0.8 });
+        expect(n.overallSize).toEqual(FOUR_SIDED_CORNER_151240_REFERENCE.nFlute.overall);
+        const half = bounds(n.panels.filter((q) => q.part === 'base').map((q) => q.polygon));
+        expect(half.width).toBeCloseTo(358.4, 5);
+        expect(half.height).toBeCloseTo(543.9, 5);
+        expect(resolveFlaps({ ...fresh, thickness: 0.8 })).toMatchObject({ cornerFlap: 17.5, tuck: 30.8, bleed: 5 });
+        expect(n.bleed).toBe(5);
+        const bleedPts = [...n.bleedPath.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map((m) => ({ x: +m[1], y: +m[2] }));
+        const bb = bounds([bleedPts]);
+        expect(bb.width).toBeCloseTo(398.4, 1);
+        expect(bb.height).toBeCloseTo(613.9, 1);
+        const at = (id: string) => bounds([n.panels.find((q) => q.id === id)!.polygon]);
+        expect(at('base-left').width).toBeCloseTo(119.2, 5); // D - t
+        expect(at('base-lid').width).toBeCloseTo(121.6, 5); // L + 2t
+        expect(at('base-lid').height).toBeCloseTo(121.28, 5); // W + 1.6t (DXF rounds to 121.3)
+        expect(at('base-tuck').height).toBeCloseTo(30.8, 5);
+        expect(at('base-lock-strip').height).toBeCloseTo(32.3, 5); // strip 29.3 + tab 3
+        expect(at('base-lid-wing-left').width).toBeCloseTo(30, 5);
+        const file = 'pacdora-151240-120x120x120-n-0.8mm.dxf';
+        const cuts = pathSegs(n.cutPath);
+        const creases = n.creasePaths.flatMap(pathSegs);
+        expect(worstGap(dxfSegs('cuts', file, 608.9), cuts)).toBeLessThan(0.6);
+        expect(worstGap(cuts, dxfSegs('cuts', file, 608.9))).toBeLessThan(0.6);
+        expect(worstGap(dxfSegs('folds', file, 608.9), creases)).toBeLessThan(0.05);
+        expect(worstGap(creases, dxfSegs('folds', file, 608.9))).toBeLessThan(0.05);
+        expect(worstGap(dxfSegs('bleeds', file, 608.9), pathSegs(n.bleedPath))).toBeLessThan(3.5);
+    });
+
     it('thickness changes the geometry and corrugated bleed is 5 mm', () => {
         const thin = generateDieline({ ...fresh, thickness: 0.27 });
         const flute = generateDieline({ ...fresh, thickness: 1.5 });
@@ -127,6 +164,7 @@ describe('151240 four-sided corner flip top (DXF-measured)', () => {
         expect(thin.bleed).toBe(3);
         expect(flute.bleed).toBe(5);
         expect(flute.overallSize.width).toBeCloseTo(387, 5);
+        expect(generateDieline({ ...fresh, thickness: 1 }).overallSize).toEqual({ width: 388, height: 604.5 });
         const custom = generateDieline({ ...fresh, length: 200, width: 100, depth: 80 });
         expect(bounds([custom.panels.find((p) => p.id === 'base-center')!.polygon])).toMatchObject({ width: 200, height: 100 });
         expect(bounds([custom.panels.find((p) => p.id === 'base-front')!.polygon]).height).toBe(79.5);
@@ -156,17 +194,21 @@ describe('151240 four-sided corner flip top (DXF-measured)', () => {
         expect(pickBasicDimensions(generateDieline(custom), 'outside', custom).map((d) => d.valueMm)).toEqual([200, 100, 80]);
     });
 
-    it('materials: inferred greyed list, thickness editable in range (unverified)', () => {
-        for (const on of ['white-210g', 'white-350g', 'white-400g', 'white-custom', 'kraft-190g', 'kraft-350g', 'art-200g', 'art-350g', 'corrugated-n', 'corrugated-f', 'corrugated-e', 'corrugated-b', 'corrugated-custom']) {
+    it('materials: N + custom corrugated only, F+ greyed, thickness ranges', () => {
+        for (const on of ['white-210g', 'white-350g', 'white-400g', 'white-custom', 'kraft-190g', 'kraft-350g', 'art-200g', 'art-350g', 'corrugated-n', 'corrugated-custom']) {
             expect(boxStock(fresh, on), on).toBe('on');
         }
-        for (const greyed of ['kraft-120g', 'corrugated-c', 'corrugated-be', 'corrugated-a', 'corrugated-bb', 'corrugated-bc', 'corrugated-aaa']) {
+        for (const greyed of ['kraft-120g', 'corrugated-f', 'corrugated-e', 'corrugated-b', 'corrugated-c', 'corrugated-be', 'corrugated-a', 'corrugated-bb', 'corrugated-bc', 'corrugated-aaa']) {
             expect(boxStock(fresh, greyed), greyed).toBe('greyed');
         }
-        expect(thicknessRange(fresh, 'corrugated-b')).toEqual({ min: 2.5, max: 3, fixed: false });
-        expect(thicknessRange(fresh, 'corrugated-custom')).toMatchObject({ max: 3, fixed: false });
+        // N-only calibration (as 181600): N/custom single 0.8 point, paper
+        // customs editable in range; selecting N sets t = 0.8.
+        expect(thicknessRange(fresh, 'corrugated-n')).toEqual({ min: 0.8, max: 0.8, fixed: false });
+        expect(thicknessRange(fresh, 'corrugated-custom')).toEqual({ min: 0.8, max: 0.8, fixed: false });
         expect(thicknessRange(fresh, 'white-custom')).toEqual({ min: 0.2, max: 0.8, fixed: false });
         expect(thicknessRange(fresh, 'art-custom')).toEqual({ min: 0.2, max: 0.5, fixed: false });
+        expect(catalogueCaliper(fresh, 'corrugated-n')).toBe(0.8);
+        expect(catalogueCaliper(fresh, 'corrugated-custom')).toBe(0.8);
     });
 
     it('exports carry cut, crease and bleed layers', async () => {
@@ -177,6 +219,9 @@ describe('151240 four-sided corner flip top (DXF-measured)', () => {
         expect(dielineToSvg(sheet).length).toBeGreaterThan(1000);
         const pdf = await buildPrintPdf([{ name: 'Outside', result: sheet, artwork: null }], { title: '151240', params: fresh });
         expect(pdf.length).toBeGreaterThan(1000);
+        const nSheet = generateDieline({ ...fresh, thickness: 0.8 });
+        expect(dielineToDxf(nSheet)).toContain('BLEED');
+        expect(dielineToSvg(nSheet).length).toBeGreaterThan(1000);
     });
 
     it('3D folds open to closed: two halves nested, lids flip from opposite sides', () => {
@@ -192,5 +237,17 @@ describe('151240 four-sided corner flip top (DXF-measured)', () => {
         expect(panel('base-front').foldStage![1]).toBeLessThanOrEqual(panel('base-corner-front-left').foldStage![0] + 0.05);
         expect(panel('base-corner-front-left').foldStage![1]).toBeLessThan(panel('base-lid').foldStage![1]);
         expect(panel('base-lock-strip').foldAngle).toBe(180);
+        // Same nested assembly on N-flute t = 0.8, open and closed, no float:
+        // outer half sits exactly one board above the inner.
+        const nSheet = generateDieline({ ...fresh, thickness: 0.8 });
+        for (const prog of [0, 1]) {
+            const asm = buildAssembly('four-sided-corner-flip-top', nSheet, prog, 0.8);
+            expect(asm.map((a) => a.key)).toEqual(['base', 'lid']);
+            expect(asm[1].position[1] - asm[0].position[1]).toBeCloseTo(0.8, 5);
+        }
+        const nSpan = foldedBounds(nSheet.panels.filter((p) => p.part === 'base'), 1).getSize(new Vector3());
+        expect(nSpan.x).toBeCloseTo(122.24, 2);
+        expect(nSpan.y).toBeCloseTo(121.5, 2);
+        expect(nSpan.z).toBeCloseTo(121.6, 2);
     });
 });

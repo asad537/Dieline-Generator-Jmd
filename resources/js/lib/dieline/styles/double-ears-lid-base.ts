@@ -22,10 +22,14 @@ import { dims, hinge } from './parts';
  *   wall. Ears are H-3-t tall with r6 outer corners; the inner corner runs diagonally,
  *   tangent to a radius-t arc at the slit end (all DXF-measured).
  * - Layer insets step by board thickness: end wall inset t a side, its return 2t, its tip
- *   hinge 4t; side return and tip hinge inset 2t at each end. Those t-multiples are the
- *   thickness model: every grade/flute and edited thickness regenerates the geometry.
- *   Only the default DXF is measured so far, so the t-scaling, the greyed material list
- *   and custom-size flap proportions are unverified against Pacdora (see docs).
+ *   hinge 1+2t; the side tip hinge sits a fixed 1 mm in. Those insets are the thickness
+ *   model: every grade and edited thickness regenerates the geometry.
+ * - Corrugated is N + Custom only (live sweep 2026-12-24; F/E/B/C/BE/A and multiwall
+ *   greyed), capped at 0.8 mm: the signed-in N DXF (fixture ...-corrugated-n-0.8mm-...)
+ *   has returns D-0.8 / lid 42.6-0.8, ear hinges inset 0.8 and 1.6, slit arcs r0.8,
+ *   ears still 67/69, tips 20, spacing 20, bleed 5, cut bounds 839.8 x 415.4 - the
+ *   same t-model at t=0.8, not the generic 1 mm N caliper. Custom-size flap
+ *   proportions and paper grade calipers beyond white-350g remain unverified.
  */
 
 const STAGES = {
@@ -111,6 +115,11 @@ function trayPanels({ part, FL, FW, H, R, tip, ear, t }: TraySpec): Panel[] {
     }];
     const earH = Math.max(4, H - 3 - t);
     const tipTaper = tip * Math.tan((20 * Math.PI) / 180);
+    // Tip-hinge insets from the floor edge, measured at t=0.5 and t=0.8 (the two
+    // DXFs coincide with 4t/2t only at t=0.5): the end tip hinge sits 1+2t in
+    // (2.0 paper, 2.6 N), the side tip hinge a fixed 1 mm in at both.
+    const endTipInset = 1 + 2 * t;
+    const sideTipInset = 1;
 
     // Back and front walls, with their returns, tips and double ears.
     for (const sy of [-1, 1] as const) {
@@ -142,16 +151,16 @@ function trayPanels({ part, FL, FW, H, R, tip, ear, t }: TraySpec): Panel[] {
             id: returnId, name: `${name} Inner Wall`,
             polygon: rect(-(FL / 2 - 2 * t), Math.min(y1, y2), FL - 4 * t, R),
             hinge: seg(FL / 2 - 2 * t, y1),
-            bends: [-1, 1].map((sx) => ({ a: pt(sx * (FL / 2 - 2 * t), y2), b: pt(sx * (FL / 2 - 4 * t), y2) })),
+            bends: [-1, 1].map((sx) => ({ a: pt(sx * (FL / 2 - 2 * t), y2), b: pt(sx * (FL / 2 - endTipInset), y2) })),
             parentId: wallId, foldAngle: 180, foldStage: STAGES.endReturn, stackLayer: 1, side: 'inside', part,
         });
         panels.push({
             id: `${prefix}tip-${end}`, name: `${name} Fold-in Flap`,
             polygon: [
-                pt(-(FL / 2 - 4 * t), y2), pt(FL / 2 - 4 * t, y2),
-                pt(FL / 2 - 4 * t - tipTaper, y3), pt(-(FL / 2 - 4 * t - tipTaper), y3),
+                pt(-(FL / 2 - endTipInset), y2), pt(FL / 2 - endTipInset, y2),
+                pt(FL / 2 - endTipInset - tipTaper, y3), pt(-(FL / 2 - endTipInset - tipTaper), y3),
             ],
-            hinge: seg(FL / 2 - 4 * t, y2),
+            hinge: seg(FL / 2 - endTipInset, y2),
             parentId: returnId, foldAngle: -90, foldStage: STAGES.tip, stackLayer: 2, side: 'inside', part,
         });
         for (const sx of [-1, 1] as const) {
@@ -177,7 +186,7 @@ function trayPanels({ part, FL, FW, H, R, tip, ear, t }: TraySpec): Panel[] {
                 hinge: hinge(pt(sx * returnEarU, sy * (FW / 2 + H + R)), pt(sx * returnEarU, sy * (FW / 2 + H))),
                 // Pacdora cuts the return ear's outer edge 2t past its hinge, up to the
                 // tip hinge start (the slit between ear and tip).
-                slits: [{ a: pt(sx * returnEarU, y2), b: pt(sx * (FL / 2 - 4 * t), y2) }],
+                slits: [{ a: pt(sx * returnEarU, y2), b: pt(sx * (FL / 2 - endTipInset), y2) }],
                 parentId: returnId, foldAngle: -90, foldStage: STAGES.returnEar, stackLayer: 2, side: 'inside', part,
             });
         }
@@ -207,14 +216,14 @@ function trayPanels({ part, FL, FW, H, R, tip, ear, t }: TraySpec): Panel[] {
             hinge: seg(x1, FW / 2),
             parentId: wallId, foldAngle: 180, foldStage: STAGES.sideReturn, stackLayer: 1, side: 'inside', part,
         });
-        const chamfer = Math.min(20, tip, FW / 2 - 2 * t - 1);
+        const chamfer = Math.min(20, tip, FW / 2 - sideTipInset - 1);
         panels.push({
             id: `${prefix}tip-${side}`, name: `${name} Fold-in Flap`,
             polygon: [
-                pt(x2, -(FW / 2 - 2 * t)), pt(x2, FW / 2 - 2 * t),
-                pt(x3, FW / 2 - 2 * t - chamfer), pt(x3, -(FW / 2 - 2 * t - chamfer)),
+                pt(x2, -(FW / 2 - sideTipInset)), pt(x2, FW / 2 - sideTipInset),
+                pt(x3, FW / 2 - sideTipInset - chamfer), pt(x3, -(FW / 2 - sideTipInset - chamfer)),
             ],
-            hinge: seg(x2, FW / 2 - 2 * t),
+            hinge: seg(x2, FW / 2 - sideTipInset),
             parentId: returnId, foldAngle: -90, foldStage: STAGES.tip, stackLayer: 2, side: 'inside', part,
         });
     }

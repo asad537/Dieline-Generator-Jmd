@@ -2,11 +2,16 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { compareDielineDxf } from '../../../../scripts/compare-dieline-dxf.mjs';
 import type { BoxParams } from '../../types/design';
+import { PDFDocument } from 'pdf-lib';
 import { dielineToDxf } from '../export/dxf';
+import { buildPrintPdf } from '../export/pdf';
+import { dielineToSvg } from '../export/svg';
 import { boxStock } from '../three/boxStock';
 import { foldedBounds } from '../three/foldShape';
 import { thicknessRange } from '../three/materials';
-import { catalogueMeasurement, isManufactureTemplate } from './catalogueMeasurements';
+import { pickBasicDimensions } from '../../components/editor/dielineAnnotations';
+import { flapMarks } from '../../components/editor/flapAnnotations';
+import { catalogueCaliper, catalogueMeasurement, isManufactureTemplate } from './catalogueMeasurements';
 import { bounds } from './geometry';
 import { flapFields, flapGroups, generateDieline, isStyleSupported, validateParams } from './index';
 import {
@@ -16,10 +21,13 @@ import {
 } from './styles/flip-top-rectangle-150083';
 
 /**
- * Pacdora 150083 flip top rectangle box, rebuilt from its DXF at the factory
- * default (Manufacture 150 x 150 x 80 mm, 350g white, t = 0.5, bleed 3).
- * The DXF comparison below is the measured evidence; per-grade/flute
- * geometry, greyed grades and custom-size proportions are unverified.
+ * Pacdora 150083 flip top rectangle box, rebuilt from its DXFs at the
+ * factory default (Manufacture 150 x 150 x 80 mm, 350g white, t = 0.5,
+ * bleed 3) and on corrugated N (t = 1) / F (t = 1.2), both 310 x 488 mm
+ * cut with 5 mm bleed; E and above are greyed on Pacdora. The DXF
+ * comparisons below are the measured evidence; edited thicknesses between
+ * the measured points, other paper grades and custom-size proportions
+ * are unverified.
  */
 const seed: BoxParams = {
     style: 'flip-top-rectangle-150083',
@@ -44,6 +52,48 @@ describe('150083 flip top rectangle (DXF default)', () => {
             crease: { status: 'sampled match' },
             bleed: { status: 'sampled match' },
         });
+    });
+
+    it.each([
+        ['corrugated-n', 1, 'flip-top-rectangle-150083-150x150x80-corrugated-n-1mm-reference.dxf'],
+        ['corrugated-f', 1.2, 'flip-top-rectangle-150083-150x150x80-corrugated-f-1.2mm-reference.dxf'],
+    ])('matches the Pacdora %s DXF cut, crease and bleed edge-to-edge', { timeout: 60000 }, (_slug, t, fixture) => {
+        const params = { ...seed, thickness: t, construction: 'corrugated' as const };
+        const sheet = generateDieline(params);
+        expect(sheet.overallSize).toEqual({ width: 310, height: 488 });
+        expect(sheet.bleed).toBe(5);
+        const report = compareDielineDxf(
+            readFileSync(`resources/js/fixtures/dielines/${fixture}`, 'utf8'),
+            dielineToDxf(sheet),
+            0.02,
+        );
+        expect(report.layers).toMatchObject({
+            cut: { status: 'sampled match' },
+            crease: { status: 'sampled match' },
+            bleed: { status: 'sampled match' },
+        });
+        // Flap Details follow the measured corrugated sheet.
+        const fields = flapFields(params);
+        expect(fields.lidFlap.value).toBe(27);
+        expect(fields.innerWall.value).toBe(25.5);
+        expect(fields.tuck.value).toBe(27);
+        expect(fields.wing.value).toBe(28);
+        expect(fields.bleed.value).toBe(5);
+    });
+
+    it('exports carry the corrugated design area (SVG/DXF/PDF)', { timeout: 60000 }, async () => {
+        const params = { ...seed, thickness: 1.2, construction: 'corrugated' as const };
+        const sheet = generateDieline(params);
+        const svg = dielineToSvg(sheet, { params });
+        expect(svg).toContain('width="346mm" height="524mm"'); // 310x488 + 18mm margins
+        expect(svg).toContain('310 mm');
+        expect(svg).toContain('488 mm');
+        const doc = await PDFDocument.load(
+            await buildPrintPdf([{ name: 'Outside', result: sheet, artwork: null }], { title: '150083 F', params }),
+        );
+        const pt = 72 / 25.4;
+        expect(doc.getPage(0).getTrimBox()).toMatchObject({ width: 310 * pt, height: 488 * pt });
+        expect(doc.getPage(0).getBleedBox().width).toBeCloseTo(320 * pt, 3); // +5mm bleed a side
     });
 
     it('has the DXF overall size, bleed and panel layout', { timeout: 60000 }, () => {
@@ -108,10 +158,21 @@ describe('150083 flip top rectangle (DXF default)', () => {
 
     it('thickness and custom sizes move the sheet; bleed follows the stock family', { timeout: 60000 }, () => {
         const base = generateFlipTopRectangle150083(seed);
-        const thick = generateFlipTopRectangle150083({ ...seed, thickness: 1.5, construction: 'corrugated' });
+        const thick = generateFlipTopRectangle150083({ ...seed, thickness: 1.2, construction: 'corrugated' });
         expect(thick.cutPath).not.toBe(base.cutPath);
         expect(thick.bleed).toBe(5);
-        expect(thick.overallSize.height).toBe(488.5);
+        expect(thick.overallSize).toEqual({ width: 310, height: 488 });
+        // Edited thickness inside a flute range moves the slit/chamfers
+        // (interpolated between the measured N/F sheets, unverified).
+        const nThin = generateFlipTopRectangle150083({ ...seed, thickness: 0.8, construction: 'corrugated' });
+        const nFull = generateFlipTopRectangle150083({ ...seed, thickness: 1, construction: 'corrugated' });
+        const fMid = generateFlipTopRectangle150083({ ...seed, thickness: 1.1, construction: 'corrugated' });
+        expect(nThin.cutPath).not.toBe(nFull.cutPath);
+        expect(fMid.cutPath).not.toBe(nFull.cutPath);
+        expect(fMid.cutPath).not.toBe(thick.cutPath);
+        expect(nThin.overallSize.height).toBeCloseTo(487.8, 6);
+        expect(nFull.overallSize.height).toBe(488);
+        expect(fMid.overallSize.height).toBe(488);
         const bigger = generateFlipTopRectangle150083({ ...seed, length: 200, width: 120, depth: 60 });
         expect(bigger.overallSize).toEqual({ width: 320, height: 380.75 });
         const inch = generateFlipTopRectangle150083({
@@ -126,14 +187,46 @@ describe('150083 flip top rectangle (DXF default)', () => {
         expect(inch.overallSize.height).toBeCloseTo(487.5, 4);
     });
 
-    it('materials follow the closest flip-top pattern (greyed list unverified)', () => {
+    it('only N/F/custom corrugated are on; E and above are greyed', () => {
         expect(boxStock(seed, 'white-350g')).toBe('on');
         expect(boxStock(seed, 'kraft-120g')).toBe('greyed');
-        expect(boxStock(seed, 'corrugated-e')).toBe('on');
-        expect(boxStock(seed, 'corrugated-a')).toBe('on');
-        expect(boxStock(seed, 'corrugated-bb')).toBe('none');
-        expect(thicknessRange(seed, 'corrugated-b')).toEqual({ min: 2.5, max: 3, fixed: false });
+        for (const slug of ['corrugated-n', 'corrugated-f', 'corrugated-custom']) {
+            expect(boxStock(seed, slug), slug).toBe('on');
+        }
+        for (const slug of ['corrugated-e', 'corrugated-b', 'corrugated-c', 'corrugated-be', 'corrugated-a',
+            'corrugated-bb', 'corrugated-bc', 'corrugated-ab', 'corrugated-ac', 'corrugated-aa']) {
+            expect(boxStock(seed, slug), slug).toBe('greyed');
+        }
+        expect(catalogueCaliper(seed, 'corrugated-n')).toBe(1);
+        expect(catalogueCaliper(seed, 'corrugated-f')).toBe(1.2);
+        expect(thicknessRange(seed, 'corrugated-n')).toEqual({ min: 0.8, max: 1, fixed: false });
+        expect(thicknessRange(seed, 'corrugated-f')).toEqual({ min: 1, max: 1.2, fixed: false });
+        expect(thicknessRange(seed, 'corrugated-custom')).toEqual({ min: 0.8, max: 1.2, fixed: false });
         expect(thicknessRange(seed, 'white-custom')).toEqual({ min: 0.2, max: 0.8, fixed: false });
+    });
+
+    it('corrugated 3D folds open and shut; labels and inside dimensions follow', { timeout: 60000 }, () => {
+        const params = { ...seed, thickness: 1.2, construction: 'corrugated' as const };
+        const r = generateFlipTopRectangle150083(params);
+        const sizeAt = (progress: number) => {
+            const b = foldedBounds(r.panels, progress);
+            return [b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z].sort((x, y) => x - y);
+        };
+        const flat = sizeAt(0);
+        expect(flat[2]).toBeCloseTo(488, 0); // open flat sheet
+        expect(flat[1]).toBeCloseTo(310, 0);
+        const closed = sizeAt(1);
+        expect(closed[0]).toBeGreaterThan(80);
+        expect(closed[0]).toBeLessThan(84); // wall depth + lid/board offsets
+        expect(closed[1]).toBeCloseTo(151, 0); // lid width L + 2a
+        expect(closed[2]).toBeCloseTo(152, 0); // W + hinge c + tuck wrap c
+        expect(sizeAt(0.5).every(Number.isFinite)).toBe(true);
+        // Blue flap labels carry the corrugated values; inside arrows L/W/D.
+        const marks = flapMarks(r, params, 'outside', null);
+        expect(marks.map((m) => `${m.key}:${m.text}`)).toEqual(expect.arrayContaining(['lidFlap:27', 'tuck:27', 'bleed:5']));
+        const focused = flapMarks(r, params, 'outside', 'lidFlap');
+        expect(focused.map((m) => `${m.key}:${m.text}`)).toContain('innerWall:25.5');
+        expect(pickBasicDimensions(r, 'outside', params).map((d) => d.valueMm)).toEqual([150, 150, 80]);
     });
 
     it('window option cuts the lid', () => {

@@ -4,27 +4,35 @@ import type { BoxParams, Pt } from '@/types/design';
 import { flapMarks } from '@/components/editor/flapAnnotations';
 import { pickBasicDimensions } from '@/components/editor/dielineAnnotations';
 import { dielineToDxf } from '../export/dxf';
+import { buildPrintPdf } from '../export/pdf';
 import { dielineToSvg } from '../export/svg';
+import { pickerMaterialGroups } from '@/components/editor/pickerMaterialGroups';
 import { buildAssembly } from '../three/assembly';
+import { thicknessRange } from '../three/materials';
 import { boxStock, hasBoxStock } from '../three/boxStock';
 import { foldedBounds } from '../three/foldShape';
-import { catalogueMeasurement } from './catalogueMeasurements';
+import { catalogueCaliper, catalogueMeasurement, drawingForMaterial } from './catalogueMeasurements';
 import { flapFields, flapGroups, generateDieline, resolveFlaps } from './index';
 import { bounds } from './geometry';
 import { svgPathToPolylines } from './svgPath';
 
-// Pacdora 181220 reference point only: L60 H180, white board 0.5 mm, DXF fixture below.
-// Materials/greyed, other sizes, thicknesses, side counts and 3D are unverified.
+// Pacdora 181220 measured points: L60 H180 white board 0.5 mm and corrugated
+// 1.0 mm (N/F/Custom downloads entity-identical, E+ greyed), DXF fixtures below.
+// Paper grades, other sizes, thicknesses between the points, side counts and
+// Pacdora's own 3D presentation are unverified.
 const seed: BoxParams = {
     style: 'polygonal-lid-181220', length: 60, width: 60, depth: 180,
     thickness: 0.5, unit: 'mm', construction: 'folding',
 };
 const sheet = generateDieline(seed);
+const corrugatedParams: BoxParams = { ...seed, thickness: 1, measuredEditorStock: 'corrugated-n' };
+const corrugated = generateDieline(corrugatedParams);
+const CORRUGATED_FIXTURE = 'polygonal-lid-181220-60x180-corrugated-1mm-reference.dxf';
 
 type Seg = { a: Pt; b: Pt };
 
-function dxfSegments(layer: string): Seg[] {
-    const text = readFileSync(new URL('../../fixtures/dielines/polygonal-lid-181220-60x180-white-0.5mm-reference.dxf', import.meta.url), 'utf8');
+function dxfSegments(layer: string, fixture = 'polygonal-lid-181220-60x180-white-0.5mm-reference.dxf'): Seg[] {
+    const text = readFileSync(new URL(`../../fixtures/dielines/${fixture}`, import.meta.url), 'utf8');
     const lines = text.split(/\r?\n/);
     const segs: Seg[] = [];
     let inEntities = false;
@@ -48,7 +56,7 @@ function dxfSegments(layer: string): Seg[] {
     }
     flush();
     // Normalise to the sheet: cut origin at (0,0), DXF y-up flipped to sheet y-down.
-    const cuts = layer === 'cuts' ? segs : dxfSegmentsRaw('cuts');
+    const cuts = layer === 'cuts' ? segs : dxfSegmentsRaw('cuts', fixture);
     const minX = Math.min(...cuts.flatMap((s) => [s.a.x, s.b.x]));
     const maxY = Math.max(...cuts.flatMap((s) => [s.a.y, s.b.y]));
     return segs.map((s) => ({
@@ -56,8 +64,8 @@ function dxfSegments(layer: string): Seg[] {
         b: { x: s.b.x - minX, y: maxY - s.b.y },
     }));
 }
-function dxfSegmentsRaw(layer: string): Seg[] {
-    const text = readFileSync(new URL('../../fixtures/dielines/polygonal-lid-181220-60x180-white-0.5mm-reference.dxf', import.meta.url), 'utf8');
+function dxfSegmentsRaw(layer: string, fixture: string): Seg[] {
+    const text = readFileSync(new URL(`../../fixtures/dielines/${fixture}`, import.meta.url), 'utf8');
     const lines = text.split(/\r?\n/);
     const segs: Seg[] = [];
     let inEntities = false;
@@ -198,14 +206,91 @@ describe('polygonal-lid-181220 (Pacdora 181220, L60 H180 white 0.5)', () => {
         expect(flapFields({ ...seed, unit: 'in' }).polygonSides.value).toBe(5);
     });
 
-    it('leaves material availability unknown instead of inventing a greyed list', () => {
-        expect(hasBoxStock(seed)).toBe(false);
-        for (const slug of ['white-350g', 'white-400g', 'kraft-120g', 'art-200g', 'corrugated-n', 'corrugated-e', 'corrugated-custom']) {
-            expect(boxStock(seed, slug), slug).toBeNull();
+    it('matches the corrugated DXF cut, fold and bleed edges segment by segment (N/F/Custom sheet)', () => {
+        expect(corrugated.overallSize.width).toBeCloseTo(479.9872, 3);
+        expect(corrugated.overallSize.height).toBeCloseTo(523.2724, 3);
+        expect(corrugated.bleed).toBe(5);
+        const panel = (id: string) => bounds([corrugated.panels.find((p) => p.id === id)!.polygon]);
+        // Lid apothem 64 (wall 92.997, last 91.997); base wall 87.185, last 86.185.
+        expect(panel('lid-wall-2').width).toBeCloseTo(92.9974, 3);
+        expect(panel('lid-wall-4').width).toBeCloseTo(91.9974, 3);
+        expect(panel('base-wall-2').width).toBeCloseTo(87.1851, 3);
+        expect(panel('base-wall-4').width).toBeCloseTo(86.1851, 3);
+        expect(panel('lid-flap-0').height).toBe(29);
+        expect(panel('base-flap-0').height).toBe(27);
+        expect(panel('lid-wall-2').height).toBe(36);
+        expect(panel('base-wall-2').height).toBe(180);
+        const fields = flapFields(corrugatedParams);
+        expect(fields.lidFlap.value).toBe(29);
+        expect(fields.dust.value).toBe(27);
+        expect(fields.telescopeFit.value).toBe(4);
+        expect(fields.bleed.value).toBe(5);
+        for (const side of ['outside', 'inside'] as const) {
+            const marks = flapMarks(corrugated, corrugatedParams, side, null);
+            expect(marks.map((m) => m.key)).toEqual(
+                ['polygonSides', 'lidDepth', 'lidFlap', 'dust', 'glue', 'telescopeFit', 'partGap', 'bleed']);
+            expect(marks.every((m) => m.reference)).toBe(true);
         }
+        const dims = pickBasicDimensions(corrugated, 'outside', corrugatedParams);
+        expect(dims.map((d) => Math.round(d.valueMm * 1000) / 1000)).toEqual([87.185, 180, 36, 60]);
+        expect(dims.every((d) => d.placement === 'inside' && d.color === '#008cff')).toBe(true);
+
+        const cut = pathSegments(corrugated.cutPath);
+        const dxfCut = dxfSegments('cuts', CORRUGATED_FIXTURE);
+        expect(dxfCut).toHaveLength(50);
+        expect(worstCover(dxfCut, cut)).toBeLessThan(0.01);
+        expect(worstCover(cut, dxfCut)).toBeLessThan(0.01);
+        const folds = corrugated.creasePaths.flatMap(pathSegments);
+        const dxfFolds = dxfSegments('folds', CORRUGATED_FIXTURE).filter((s) => Math.hypot(s.b.x - s.a.x, s.b.y - s.a.y) > 0.01);
+        expect(dxfFolds).toHaveLength(20);
+        expect(worstCover(dxfFolds, folds)).toBeLessThan(0.01);
+        expect(worstCover(folds, dxfFolds)).toBeLessThan(0.01);
+        const bleed = pathSegments(corrugated.bleedPath);
+        const dxfBleed = dxfSegments('bleeds', CORRUGATED_FIXTURE);
+        expect(dxfBleed).toHaveLength(38);
+        expect(worstCover(dxfBleed, bleed)).toBeLessThan(0.05);
+        expect(worstCover(bleed, dxfBleed)).toBeLessThan(0.05);
     });
 
-    it('is seeded in the catalogue at the reference size and exports cut/fold/bleed', () => {
+    it('enables only N/F/Custom corrugated, greys E and thicker, caps board at 1 mm', () => {
+        expect(hasBoxStock(seed)).toBe(true);
+        for (const slug of ['corrugated-n', 'corrugated-f', 'corrugated-custom']) {
+            expect(boxStock(seed, slug), slug).toBe('on');
+            expect(catalogueCaliper(seed, slug, 1.2), slug).toBe(1);
+            expect(drawingForMaterial(seed, slug).measuredEditorStock).toBe(slug);
+        }
+        for (const slug of ['corrugated-e', 'corrugated-b', 'corrugated-c', 'corrugated-be', 'corrugated-a',
+            'corrugated-bb', 'corrugated-bc', 'corrugated-ab', 'corrugated-ac', 'corrugated-aa',
+            'corrugated-bcb', 'corrugated-bac', 'corrugated-baa', 'corrugated-aca', 'corrugated-aaa']) {
+            expect(boxStock(seed, slug), slug).toBe('greyed');
+        }
+        const items = pickerMaterialGroups(seed).flatMap((g) => g.items);
+        const item = (slug: string) => items.find((i) => i.value === slug);
+        for (const slug of ['corrugated-n', 'corrugated-f', 'corrugated-custom']) expect(item(slug)?.disabled, slug).toBeFalsy();
+        for (const slug of ['corrugated-e', 'corrugated-b', 'corrugated-a']) expect(item(slug)?.disabled, slug).toBe(true);
+        // Thickness stays editable inside each enabled stock's range.
+        expect(thicknessRange(seed, 'corrugated-n')).toEqual({ min: 0.8, max: 1, fixed: false });
+        expect(thicknessRange(seed, 'corrugated-f')).toEqual({ min: 1, max: 1, fixed: false });
+        expect(thicknessRange(seed, 'corrugated-custom')).toEqual({ min: 0.8, max: 1, fixed: false });
+        expect(thicknessRange(seed, 'white-custom')).toEqual({ min: 0.2, max: 0.8, fixed: false });
+    });
+
+    it('regenerates the corrugated sheet when thickness is edited down and up', () => {
+        const thin = generateDieline({ ...corrugatedParams, thickness: 0.8 });
+        expect(thin.bleed).toBe(5); // still corrugated stock at 0.8
+        expect(thin.overallSize.width).toBeLessThan(corrugated.overallSize.width);
+        expect(thin.overallSize.height).toBeLessThan(corrugated.overallSize.height);
+        expect(resolveFlaps({ ...corrugatedParams, thickness: 0.8 }).telescopeFit).toBeCloseTo(3.2, 6);
+        const paperThin = generateDieline({ ...seed, thickness: 0.35, measuredEditorStock: 'white-250g' });
+        expect(paperThin.bleed).toBe(3);
+        expect(paperThin.overallSize.width).toBeLessThan(sheet.overallSize.width);
+        const paperThick = generateDieline({ ...seed, thickness: 0.8, measuredEditorStock: 'white-custom' });
+        expect(paperThick.bleed).toBe(3);
+        expect(paperThick.overallSize.width).toBeGreaterThan(sheet.overallSize.width);
+        expect(paperThick.overallSize.height).toBeGreaterThan(sheet.overallSize.height);
+    });
+
+    it('is seeded in the catalogue at the reference size and exports cut/fold/bleed', async () => {
         const preset = catalogueMeasurement(seed, 'variable-quantity-polygonal-box-with-lid');
         expect(preset?.material).toBe('white-350g');
         expect(preset?.params).toMatchObject({ style: 'polygonal-lid-181220', length: 60, width: 60, depth: 180, thickness: 0.5 });
@@ -214,6 +299,12 @@ describe('polygonal-lid-181220 (Pacdora 181220, L60 H180 white 0.5)', () => {
         expect(dxf).toContain('FOLD');
         expect(dxf).toContain('BLEED');
         expect(dielineToSvg(sheet, { params: seed })).toContain(sheet.cutPath);
+        const corrDxf = dielineToDxf(corrugated);
+        for (const layer of ['CUT', 'FOLD', 'BLEED']) expect(corrDxf).toContain(layer);
+        expect(dielineToSvg(corrugated, { params: corrugatedParams })).toContain(corrugated.cutPath);
+        const pdf = await buildPrintPdf([{ name: 'Outside', result: corrugated, artwork: null }],
+            { title: 'Polygonal lid 181220', params: corrugatedParams });
+        expect(new TextDecoder('latin1').decode(pdf.slice(0, 5))).toBe('%PDF-');
     });
 
     it('folds into a pentagonal tube with the lid over the base (3D unverified vs Pacdora)', () => {
@@ -235,5 +326,18 @@ describe('polygonal-lid-181220 (Pacdora 181220, L60 H180 white 0.5)', () => {
         expect(lidPiece.position[1] + lidWorld.max.y).toBeGreaterThan(180);
         expect(lidPiece.position[1] + lidWorld.min.y).toBeGreaterThan(180 - 36 - 2);
         expect(lidPiece.position[1] + lidWorld.min.y).toBeLessThan(180);
+        // Corrugated board: same telescope, lid clears the base all round.
+        const corrClosed = buildAssembly(seed.style, corrugated, 1, 1);
+        const corrLid = foldedBounds(corrClosed[1].result.panels, corrClosed[1].fold, corrClosed[1].orientation);
+        const corrBase = foldedBounds(corrClosed[0].result.panels, corrClosed[0].fold, corrClosed[0].orientation);
+        expect(corrLid.max.x - corrLid.min.x).toBeGreaterThan(corrBase.max.x - corrBase.min.x);
+        expect(corrLid.max.z - corrLid.min.z).toBeGreaterThan(corrBase.max.z - corrBase.min.z);
+        expect(corrClosed[1].position[1] + corrLid.max.y).toBeGreaterThan(180);
+        expect(corrClosed[1].position[1] + corrLid.min.y).toBeLessThan(180);
+        expect(corrClosed[1].position[1] + corrLid.min.y).toBeGreaterThan(180 - 36 - 2);
+        const corrOpen = buildAssembly(seed.style, corrugated, 0, 1);
+        expect(corrOpen.map((p) => p.key)).toEqual(['base', 'lid']);
+        // Open lid stands beside the base, not floating over it.
+        expect(corrOpen[1].position[0]).toBeLessThan(corrOpen[0].position[0]);
     });
 });

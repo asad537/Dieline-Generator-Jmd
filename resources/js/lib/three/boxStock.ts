@@ -58,8 +58,10 @@ const STOCK: Partial<Record<BoxStyle, Stock>> = {
     'tuck-lid': { flutes: TO_B },
     // 110090 verified 2026-12-23: N/F/E/B/C/BE + Custom on; A + multiwall greyed.
     'tuck-lid-110090': { allKraft: true, flutes: TO_BE },
-    // 112060 picker not swept live; heart-tab family list until verified.
-    'christmas-heart-112060': { allKraft: true, flutes: TO_BE },
+    // 112060 corrugated DXFs 2026-12-24: N/F/E/B + Custom on, C and thicker greyed.
+    'christmas-heart-112060': { allKraft: true, flutes: TO_B },
+    // 112100 verified live 2026-12-24: corrugated enabled ONLY N, F and Custom.
+    'barbie-favor-112100': { flutes: TO_F },
     'tuck-roof-type': { flutes: TO_BE },
     'tuck-tongue-inserts': { flutes: TO_BE },
     'tuck-bottom-buckles': { flutes: TO_BE },
@@ -71,10 +73,11 @@ const STOCK: Partial<Record<BoxStyle, Stock>> = {
     // 110080 verified 2026-12-23: corrugated N/F/E/B + Custom enabled,
     // C..AAA greyed; kraft 120g greyed (see boxStock special case).
     'tuck-round-lock': { allKraft: true, flutes: TO_B },
-    // 156004 (unverified greyed list, follows snap-lock 102010): N/F/E/B + Custom on.
-    'tuck-snap-lock': { flutes: TO_B },
-    // 106010 back-open auto-lock: tuck-end family listing (flutes to B);
-    // live greyed sweep unverified (no DXF / signed-in check this run).
+    // 156004 verified 2026-12-24: corrugated N/F/E/B/C/BE + Custom on;
+    // A + multiwall greyed (see boxStock special case).
+    'tuck-snap-lock': { flutes: TO_BE },
+    // 106010 back-open auto-lock, verified 2026-12-24: corrugated
+    // N/F/E/B + Custom enabled; C/BE/A and multiwall greyed (see boxStock).
     'back-open-auto-lock': { flutes: TO_B },
 
     // Paper
@@ -96,9 +99,9 @@ const STOCK: Partial<Record<BoxStyle, Stock>> = {
     // 157080 (cloud-verified 2026-12-23): white/art all on, kraft-120 greyed;
     // corrugated N/F/E/B/custom on, C/BE/A and multiwall greyed (see boxStock).
     'flip-top-renovate': { allKraft: true, flutes: TO_B },
-    // 150083: grade list UNVERIFIED (only the white-350g DXF is measured);
-    // follows the closest 150xxx flip tops (15001103 / 150170, flutes to A).
-    'flip-top-rectangle-150083': { flutes: TO_A },
+    // 150083 (DXFs 2026-12-24): corrugated N/F + Custom on; E and above
+    // greyed on Pacdora (see boxStock for the multiwall greyed rule).
+    'flip-top-rectangle-150083': { flutes: TO_F },
     'octagon-flip-top': { flutes: ['e'] }, // 158080 archived reference only
     display: { flutes: TO_A }, // 171002 at 250 × 150 × 120 mm
     'tuck-top-display': { flutes: ['n'] }, // 15130001
@@ -107,21 +110,22 @@ const STOCK: Partial<Record<BoxStyle, Stock>> = {
     'insert-tuck': { flutes: [...TO_A, ...DOUBLE_WALL] }, // 310190 legacy sizes
     'insert-covered': { flutes: TO_A }, // 310270 (its double wall boards are greyed)
     'insert-divider': { flutes: TO_E }, // 311050: at its size only N and F are on, but E is its default, so kept
-    'divider-folds': { flutes: TO_A, allKraft: true }, // 311030: B-flute default (DXF); flutes to A on, multiwall greyed (live sweep unverified)
+    'divider-folds': { flutes: TO_A, allKraft: true }, // 311030 verified 2026-12-24: N/F/E/B/C/BE/A + custom on, multiwall greyed
     'square-mailer': { flutes: TO_B }, // 15001001
     'hex-lid-base': { allKraft: true, flutes: TO_F }, // 161080
     'roll-lid-base': { flutes: TO_A }, // 160160
     'lock-lid-base': { flutes: TO_A }, // 160024
     'tree-holiday': { flutes: ['n'] }, // 181600 verified 2026-12-23: white all on; kraft-120 and art-200 greyed; corrugated only N + custom on, every other flute greyed
     'flower-lid-base': { white: 350, allKraft: true, flutes: [] }, // 163020: white-400g greyed, corrugated all greyed
-    // 151240 greyed list UNVERIFIED (only the white t=0.5 DXF is measured):
-    // sensible flip-top list — white/art all on, kraft-120g greyed,
-    // corrugated N/F/E/B + custom on, thicker greyed.
-    'four-sided-corner-flip-top': { flutes: TO_B },
-    'square-lid-base': { white: 350, flutes: [] }, // 188260 stock list unverified: mirrors 161015 lid-base - white-400g, kraft-120g and corrugated greyed
-    'double-ears-lid-base': { allKraft: true, flutes: TO_F }, // 161013: greyed list unverified, thin flute only provisional
+    // 151240: corrugated N + custom only, F+ greyed (N t=0.8 DXF 2026-12-24).
+    'four-sided-corner-flip-top': { flutes: ['n'] },
+    'square-lid-base': { white: 350, flutes: TO_F }, // 188260: white-400g/kraft-120g greyed; corrugated N/F/Custom on, E+ greyed (DXF 2026-12-24)
+    // 161013 verified live 2026-12-24: corrugated only N + Custom on.
+    'double-ears-lid-base': { allKraft: true, flutes: ['n'] },
+    // 181220 (2026-12-24): corrugated only N/F/Custom enabled, E+ greyed.
+    'polygonal-lid-181220': { allKraft: true, flutes: TO_F },
     'flip-cover-151070': { flutes: TO_A }, // 151070
-    'flip-top-handle': { flutes: TO_A }, // 156200, greyed list taken from the similar flip-top boxes (151070/150170), unverified live
+    'flip-top-handle': { flutes: TO_A }, // 156200 verified 2026-12-24: N/F/E/B/C/BE/A + custom on, multiwall greyed
 
     // Mailers and shipping boxes
     mailer: { flutes: TO_A }, // 150010
@@ -130,8 +134,7 @@ const STOCK: Partial<Record<BoxStyle, Stock>> = {
     'half-slotted': { flutes: TO_A }, // 201010
     'five-panel-folder': { flutes: TO_A }, // 151011
     'fefco-0409': { flutes: [...TO_A, ...DOUBLE_WALL] },
-    // 150040: only E-flute t=1.5 is DXF-verified; the enabled/greyed grade and
-    // flute list was not swept on Pacdora, so this tray-family list is provisional.
+    // 150040 verified 2026-12-24: N/F/E/B/C/BE/A + custom on, multiwall greyed.
     'fefco-0421': { flutes: TO_A },
 };
 
@@ -222,12 +225,17 @@ export function boxStock(params: StockParams, slug: string): 'on' | 'greyed' | '
     if (params.style === 'tree-holiday' && slug === 'art-200g') return 'greyed';
     if (params.style === 'tree-holiday' && /^corrugated-/.test(slug)
         && slug !== 'corrugated-n' && slug !== 'corrugated-custom') return 'greyed';
+    // 112100 verified live 2026-12-24: only N/F/Custom corrugated enabled;
+    // E/B/C/BE/A and every multiwall grade shown greyed, not hidden.
+    if ((params.style === 'barbie-favor-112100' || params.style === 'polygonal-lid-181220') && /^corrugated-/.test(slug)
+        && !['corrugated-n', 'corrugated-f', 'corrugated-custom'].includes(slug)) return 'greyed';
     // 110080: kraft 120g and every flute past B are shown greyed on Pacdora.
     if ((params.style === 'tuck-round-lock' || params.style === 'back-open-auto-lock')
         && (slug === 'kraft-120g' || /^corrugated-(c|be|a|bb|bc|ab|ac|aa|bcb|bac|baa|aca|aaa)$/.test(slug))) return 'greyed';
-    // 156004: kraft 120g and every flute past B shown greyed (assumed, unverified).
+    // 156004: A and every multiwall grade shown greyed (verified
+    // 2026-12-24); kraft 120g greyed (not in that sweep, kept as before).
     if (params.style === 'tuck-snap-lock'
-        && (slug === 'kraft-120g' || /^corrugated-(c|be|a|bb|bc|ab|ac|aa|bcb|bac|baa|aca|aaa)$/.test(slug))) return 'greyed';
+        && (slug === 'kraft-120g' || /^corrugated-(a|bb|bc|ab|ac|aa|bcb|bac|baa|aca|aaa)$/.test(slug))) return 'greyed';
     // 157080 lists 120g kraft (0.17 mm) greyed out, not selectable.
     if (slug === 'kraft-120g' && params.style === 'flip-top-renovate') return 'greyed';
     // 157080 corrugated past B-flute (C/BE/A/multiwall) is listed greyed.
@@ -237,8 +245,11 @@ export function boxStock(params: StockParams, slug: string): 'on' | 'greyed' | '
     if (params.style === 'tuck-lid-110090' || params.style === 'christmas-heart-112060') {
         // Authoritative sweep 2026-12-23: kraft 190/250/350 + Custom on,
         // 120g greyed (earlier 200/300/400 report was wrong); A + multiwall greyed.
+        // 112060 stops at B-flute: C/BE greyed too (DXF sweep 2026-12-24).
         if (slug === 'kraft-120g') return 'greyed';
         if (['kraft-200g', 'kraft-300g', 'kraft-400g'].includes(slug)) return 'none';
+        if (params.style === 'christmas-heart-112060'
+            && /^corrugated-(c|be|a|bb|bc|ab|ac|aa|bcb|bac|baa|aca|aaa)$/.test(slug)) return 'greyed';
         if (/^corrugated-(a|bb|bc|ab|ac|aa|bcb|bac|baa|aca|aaa)$/.test(slug)) return 'greyed';
     }
     if (NOT_THERE.includes(slug)) return 'none';
@@ -247,8 +258,7 @@ export function boxStock(params: StockParams, slug: string): 'on' | 'greyed' | '
     const doubleWall = /^corrugated-(bb|bc|ab|ac|aa|bcb|bac|baa|aca|aaa)$/.exec(slug)?.[1];
     if (doubleWall && DOUBLE_WALL.includes(doubleWall) && measuredFlipGiftStock(params)) return 'on';
     if (doubleWall && (publicRscSize(params) || publicHscSize(params)) && !stock.flutes.includes(doubleWall)) return 'greyed';
-    if (doubleWall) return stock.flutes.includes(doubleWall) ? 'on' : params.style === 'flower-lid-base' || params.style === 'four-sided-corner-flip-top' ? 'greyed' : 'none';
-    if (doubleWall) return stock.flutes.includes(doubleWall) ? 'on' : params.style === 'flower-lid-base' || params.style === 'square-lid-base' ? 'greyed' : 'none';
+    if (doubleWall) return stock.flutes.includes(doubleWall) ? 'on' : ['flower-lid-base','four-sided-corner-flip-top','double-ears-lid-base','flip-top-rectangle-150083','square-lid-base'].includes(params.style) ? 'greyed' : 'none';
     const flute = /^corrugated-(n|f|e|b|c|be|a|custom)$/.exec(slug)?.[1];
     if (flute) return when(flute === 'custom' ? stock.flutes.length > 0 : stock.flutes.includes(flute));
     const white = /^white-(210|250|300|350|400)g$/.exec(slug)?.[1];
@@ -304,8 +314,11 @@ export const CUSTOM_FLUTE_MIN = 0.8;
 export function boxMaxThickness(params: Pick<BoxParams, 'style' | 'options'>): number | null {
     if (params.style === 'octagon-flip-top') return measuredOctagonStock(params) ? 3 : 1.5;
     if (measuredTuckStock(params)) return 15;
+    // 112100/150083: F-flute DXF at t=1.2 (2026-12-24), F editable full 1-1.2.
+    if (params.style === 'barbie-favor-112100' || params.style === 'flip-top-rectangle-150083') return 1.2;
+    if (params.style === 'square-lid-base') return 1.2; // 188260 enables N/F only, F tops at 1.2
     if (params.style === 'tuck-round-lock') return 3; // 110080 enables flutes to B only
-    if (params.style === 'tuck-snap-lock') return 3; // 156004 enables flutes to B only (assumed)
+    // 156004 enables flutes to BE: generic rule below caps board at 4 (BE bottom).
     if (params.style === 'back-open-auto-lock') return 3; // flutes to B only
     if (measuredCartonStock(params)) return 10;
     const flutes = stockOf(params)?.flutes ?? [];

@@ -16,6 +16,23 @@ export function clamp(value: number, min: number, max: number): number {
 }
 
 /**
+ * An allowance measured on Pacdora DXFs at the six single-wall flute
+ * thicknesses (N 1, F 1.2, E 1.5, B 3, C/BE 4, A 5 mm), interpolated
+ * piecewise for edited/custom thickness. Below corrugated range the
+ * legacy paper value is kept (paper geometry unverified for these).
+ */
+export function fluteMeasured(t: number, values: readonly number[], legacy = values[0]): number {
+    if (t < 0.8) return legacy;
+    const ts = [1, 1.2, 1.5, 3, 4, 5];
+    if (t <= ts[0]) return values[0] + ((t - ts[0]) * (values[1] - values[0])) / (ts[1] - ts[0]);
+    for (let i = 1; i < ts.length; i++) {
+        if (t <= ts[i]) return values[i - 1] + ((t - ts[i - 1]) * (values[i] - values[i - 1])) / (ts[i] - ts[i - 1]);
+    }
+    const n = ts.length;
+    return values[n - 1] + ((t - ts[n - 1]) * (values[n - 1] - values[n - 2])) / (ts[n - 1] - ts[n - 2]);
+}
+
+/**
  * A flap hinged on segment a→b, sticking out by `height` towards `out` (a unit vector,
  * perpendicular to the hinge). The free edge is pulled in by `taperA` at the a end and
  * `taperB` at the b end, so neighbouring flaps only touch at the hinge corners.

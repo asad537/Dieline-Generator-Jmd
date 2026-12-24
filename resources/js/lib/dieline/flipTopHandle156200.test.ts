@@ -8,7 +8,7 @@ import { dielineToSvg } from '../export/svg';
 import { buildAssembly } from '../three/assembly';
 import { boxStock } from '../three/boxStock';
 import { foldedBounds } from '../three/foldShape';
-import { buildFoldTree, panelMatrices, toWorld } from '../three/foldTree';
+import { buildFoldTree, panelMatrices, styleOrientation, toWorld } from '../three/foldTree';
 import { catalogueMeasurement } from './catalogueMeasurements';
 import { flapFields, flapGroups } from './flaps';
 import { bounds, centroid } from './geometry';
@@ -119,5 +119,21 @@ describe('flip top box with handle 156200', () => {
         const dxf = dielineToDxf(sheet);
         expect(dxf).toContain('\n8\nBLEED\n');
         expect(dxf).toContain('842.5');
+    });
+
+    it('matches Pacdora overall on every flute (DXFs 2026-12-24)', () => {
+        // N/F/E/B/C/BE/A + custom(E thickness): 566 wide, heights below.
+        for (const [thickness, height] of [[1, 843], [1.2, 842.8], [1.5, 842.5], [3, 843], [4, 845], [4, 845], [5, 846]] as const) {
+            const sheet = generateFlipTopHandle({ ...params, thickness });
+            expect(sheet.overallSize.width, `t${thickness}`).toBeCloseTo(566, 6);
+            expect(sheet.overallSize.height, `t${thickness}`).toBeCloseTo(height, 6);
+            expect(sheet.bleed).toBe(5);
+            const flat = foldedBounds(sheet.panels, 0, styleOrientation(params.style));
+            const closed = foldedBounds(sheet.panels, 1, styleOrientation(params.style));
+            expect([flat, closed].every((b) => [b.min.x, b.max.x, b.min.y, b.max.y].every(Number.isFinite))).toBe(true);
+        }
+        for (const slug of ['corrugated-bb', 'corrugated-bc', 'corrugated-ab', 'corrugated-ac', 'corrugated-aa']) {
+            expect(boxStock(params, slug), slug).not.toBe('on');
+        }
     });
 });

@@ -5,28 +5,36 @@ import { dielineToDxf } from '../export/dxf';
 import { buildPrintPdf } from '../export/pdf';
 import { dielineToSvg } from '../export/svg';
 import { buildAssembly } from '../three/assembly';
-import { boxStock } from '../three/boxStock';
+import { boxMaxThickness, boxStock } from '../three/boxStock';
 import { foldShape, foldedBounds } from '../three/foldShape';
+import { thicknessRange, withMaterialBoard } from '../three/materials';
 import { pickerMaterialGroups } from '../../components/editor/pickerMaterialGroups';
-import { catalogueMeasurement, drawingForMaterial, isManufactureTemplate } from './catalogueMeasurements';
+import { catalogueCaliper, catalogueMeasurement, drawingForMaterial, isManufactureTemplate } from './catalogueMeasurements';
 import { extractPart, generateDieline, newBoxParams } from './index';
 import { svgPathToPolylines } from './svgPath';
 
-// Pacdora 161013 boxes with lid, double ears. Evidence: DXF downloaded at defaults
-// 2026-12-24 (202.6 x 201.6 x 40.6 mm Manufacture, 350g white, t=0.5, cut bounds
-// 841 x 416, bleed 3). Greyed materials, alternate-stock DXFs, flap bounds and the
-// Pacdora 3D look are unverified; the thickness model steps layer insets by t.
+// Pacdora 161013 boxes with lid, double ears. Evidence: DXFs downloaded 2026-12-24
+// at defaults (202.6 x 201.6 x 40.6 mm Manufacture): 350g white t=0.5, cut bounds
+// 841 x 416, bleed 3; and signed-in N-flute, cut bounds 839.8 x 415.4, bleed 5,
+// whose returns (D-0.8), ear-hinge insets (0.8/1.6) and slit arcs (r0.8) show the
+// board is 0.8 mm - only N + Custom corrugated are enabled live, F/E/B/C/BE/A and
+// multiwall greyed, so 0.8 is the box maximum. Flap bounds, paper grades beyond
+// white-350g and the Pacdora 3D look are unverified; insets step by t.
 const slug = 'boxes-with-lid-double-ears';
 const seed: BoxParams = { style: 'double-ears-lid-base', length: 202.6, width: 201.6, depth: 40.6, thickness: 0.5, unit: 'mm', construction: 'folding' };
 const fresh = newBoxParams(catalogueMeasurement(seed, slug)!.params);
 const sheet = generateDieline(drawingForMaterial(fresh, 'white-350g'));
+const nParams = withMaterialBoard(fresh, 'corrugated-n');
+const nSheet = generateDieline(drawingForMaterial(nParams, 'corrugated-n'));
 
 type Pt = { x: number; y: number };
-/** DXF sheet -> generator sheet: cut x 30..871, y 63..479 (y up) onto 841 x 416 (y down). */
-const map = (x: number, y: number): Pt => ({ x: x - 30, y: 479 - y });
+/** DXF sheet -> generator sheet (y up onto y down): paper cut x 30..871, y 63..479. */
+const paperMap = (x: number, y: number): Pt => ({ x: x - 30, y: 479 - y });
+/** N cut x 30..869.8, y 65..480.4 onto 839.8 x 415.4. */
+const nMap = (x: number, y: number): Pt => ({ x: x - 30, y: 480.4 - y });
 
-function dxfEntities() {
-    const text = readFileSync(new URL('../../fixtures/dielines/double-ears-161013-202.6x201.6x40.6-white-350g-0.5mm-reference.dxf', import.meta.url), 'utf8');
+function dxfEntities(file: string) {
+    const text = readFileSync(new URL(`../../fixtures/dielines/${file}`, import.meta.url), 'utf8');
     const lines = text.split(/\r?\n/);
     type Ent = { type: string; layer: string; v: Record<string, number[]> };
     const ents: Ent[] = [];
@@ -51,7 +59,7 @@ function dxfEntities() {
 }
 
 /** Sampled points of one DXF entity, in generator coordinates. */
-function entPoints(e: ReturnType<typeof dxfEntities>[number]): Pt[] {
+function entPoints(e: ReturnType<typeof dxfEntities>[number], map: (x: number, y: number) => Pt): Pt[] {
     if (e.type === 'LINE') {
         const a = map(e.v['10'][0], e.v['20'][0]);
         const b = map(e.v['11'][0], e.v['21'][0]);
@@ -81,6 +89,33 @@ const distToPaths = (p: Pt, paths: { pts: Pt[]; closed?: boolean }[]) =>
         ...(closed && pts.length > 2 ? [distToSeg(p, pts[pts.length - 1], pts[0])] : []),
     ]));
 
+/** Worst cut/crease distances (mm) between a generated sheet and a DXF fixture, both ways. */
+function dxfDiffs(result: typeof sheet, file: string, map: (x: number, y: number) => Pt) {
+    const ents = dxfEntities(file);
+    const cutPaths = svgPathToPolylines(result.cutPath, { precise: true });
+    const creasePaths = result.creasePaths.flatMap((d) => svgPathToPolylines(d, { precise: true }));
+    let worstCut = 0;
+    let worstCrease = 0;
+    for (const e of ents) {
+        if (e.layer === 'cuts') for (const p of entPoints(e, map)) worstCut = Math.max(worstCut, distToPaths(p, cutPaths));
+        // The DXF also carries a zero-length marker fold in the gap between the pieces.
+        if (e.layer === 'folds' && e.type === 'LINE' && Math.hypot(e.v['11'][0] - e.v['10'][0], e.v['21'][0] - e.v['20'][0]) > 0.01)
+            for (const p of entPoints(e, map)) worstCrease = Math.max(worstCrease, distToPaths(p, creasePaths));
+    }
+    const dxfCut = ents.filter((e) => e.layer === 'cuts').map((e) => ({ pts: entPoints(e, map) }));
+    const dxfFold = ents.filter((e) => e.layer === 'folds').map((e) => ({ pts: entPoints(e, map) }));
+    let worstBack = 0;
+    for (const path of cutPaths) for (const p of path.pts) worstBack = Math.max(worstBack, distToPaths(p, dxfCut));
+    let worstFoldBack = 0;
+    for (const path of creasePaths) for (const p of path.pts) worstFoldBack = Math.max(worstFoldBack, distToPaths(p, dxfFold));
+    const bleed = svgPathToPolylines(result.bleedPath, { precise: true }).flatMap((p) => p.pts);
+    return {
+        worstCut, worstCrease, worstBack, worstFoldBack,
+        bleedWidth: Math.max(...bleed.map((p) => p.x)) - Math.min(...bleed.map((p) => p.x)),
+        bleedHeight: Math.max(...bleed.map((p) => p.y)) - Math.min(...bleed.map((p) => p.y)),
+    };
+}
+
 describe('161013 double ears lid', () => {
     it('preset is Manufacture 202.6 x 201.6 x 40.6 on white-350g', () => {
         expect(fresh).toMatchObject({ length: 202.6, width: 201.6, depth: 40.6, thickness: 0.5, measuredPaperPreset: true });
@@ -92,57 +127,81 @@ describe('161013 double ears lid', () => {
         expect(sheet.panels).toHaveLength(42);
     });
 
-    it('generator matches the DXF fixture point by point, cut and crease, both ways', { timeout: 120_000 }, () => {
-        const ents = dxfEntities();
-        const cutPaths = svgPathToPolylines(sheet.cutPath, { precise: true });
-        const creasePaths = sheet.creasePaths.flatMap((d) => svgPathToPolylines(d, { precise: true }));
-        let worstCut = 0;
-        let worstCrease = 0;
-        for (const e of ents) {
-            if (e.layer === 'cuts') for (const p of entPoints(e)) worstCut = Math.max(worstCut, distToPaths(p, cutPaths));
-            // The DXF also carries a zero-length marker fold in the gap between the pieces.
-            if (e.layer === 'folds' && e.type === 'LINE' && Math.hypot(e.v['11'][0] - e.v['10'][0], e.v['21'][0] - e.v['20'][0]) > 0.01)
-                for (const p of entPoints(e)) worstCrease = Math.max(worstCrease, distToPaths(p, creasePaths));
-        }
-        expect(worstCut).toBeLessThan(0.05);
-        expect(worstCrease).toBeLessThan(0.05);
-        // Reverse: every generator cut/crease vertex lies on a DXF entity of its layer.
-        const dxfCut = ents.filter((e) => e.layer === 'cuts').map((e) => ({ pts: entPoints(e) }));
-        const dxfFold = ents.filter((e) => e.layer === 'folds').map((e) => ({ pts: entPoints(e) }));
-        let worstBack = 0;
-        for (const path of cutPaths) for (const p of path.pts) worstBack = Math.max(worstBack, distToPaths(p, dxfCut));
-        expect(worstBack).toBeLessThan(0.05);
-        let worstFoldBack = 0;
-        for (const path of creasePaths) for (const p of path.pts) worstFoldBack = Math.max(worstFoldBack, distToPaths(p, dxfFold));
-        expect(worstFoldBack).toBeLessThan(0.05);
+    it('generator matches the paper DXF fixture point by point, cut and crease, both ways', { timeout: 120_000 }, () => {
+        const d = dxfDiffs(sheet, 'double-ears-161013-202.6x201.6x40.6-white-350g-0.5mm-reference.dxf', paperMap);
+        expect(d.worstCut).toBeLessThan(0.05);
+        expect(d.worstCrease).toBeLessThan(0.05);
+        expect(d.worstBack).toBeLessThan(0.05);
+        expect(d.worstFoldBack).toBeLessThan(0.05);
         // Bleed bounds: DXF bleeds span 847 x 422, 3 mm round the cut.
-        const bleed = svgPathToPolylines(sheet.bleedPath, { precise: true }).flatMap((p) => p.pts);
-        expect(Math.max(...bleed.map((p) => p.x)) - Math.min(...bleed.map((p) => p.x))).toBeCloseTo(847, 0);
-        expect(Math.max(...bleed.map((p) => p.y)) - Math.min(...bleed.map((p) => p.y))).toBeCloseTo(422, 0);
+        expect(d.bleedWidth).toBeCloseTo(847, 0);
+        expect(d.bleedHeight).toBeCloseTo(422, 0);
     });
 
-    it('every grade and edited thickness regenerates the geometry; bleed 3 paper, 5 corrugated', { timeout: 300_000 }, () => {
-        // Sheet = 843-4t wide, 417-2t tall under the t-stepped inset model.
-        for (const t of [0.14, 0.2, 0.26, 0.27, 0.32, 0.33, 0.35, 0.42, 0.46, 0.5, 0.55, 0.8, 1, 1.2]) {
+    it('N-flute is 0.8 mm board: overall 839.8 x 415.4, bleed 5, matches the signed-in DXF', { timeout: 120_000 }, () => {
+        // Selecting N sets 0.8 mm (the DXF insets), not the generic 1 mm caliper.
+        expect(catalogueCaliper(fresh, 'corrugated-n', 1)).toBe(0.8);
+        expect(catalogueCaliper(fresh, 'corrugated-custom', null)).toBe(0.8);
+        expect(nParams.thickness).toBe(0.8);
+        expect(boxMaxThickness(fresh)).toBe(0.8);
+        expect(thicknessRange(fresh, 'corrugated-n')).toEqual({ min: 0.8, max: 0.8, fixed: false });
+        expect(thicknessRange(fresh, 'corrugated-custom')).toEqual({ min: 0.8, max: 0.8, fixed: false });
+        expect(nSheet.overallSize.width).toBeCloseTo(839.8, 2);
+        expect(nSheet.overallSize.height).toBeCloseTo(415.4, 2);
+        expect(nSheet.bleed).toBe(5);
+        const d = dxfDiffs(nSheet, 'double-ears-161013-202.6x201.6x40.6-corrugated-n-0.8mm-reference.dxf', nMap);
+        expect(d.worstCut).toBeLessThan(0.05);
+        expect(d.worstCrease).toBeLessThan(0.05);
+        expect(d.worstBack).toBeLessThan(0.05);
+        expect(d.worstFoldBack).toBeLessThan(0.05);
+        // Bleed bounds: DXF bleeds span 849.8 x 425.4, 5 mm round the cut.
+        expect(d.bleedWidth).toBeCloseTo(849.8, 0);
+        expect(d.bleedHeight).toBeCloseTo(425.4, 0);
+        // Edge to edge at N: ears 67/69, lid height 42.6, returns D-0.8 / 42.6-0.8,
+        // tips 20, base-to-lid spacing 20 (all read off the DXF folds above).
+        const span = (id: string, axis: 'x' | 'y') => {
+            const pts = nSheet.panels.find((q) => q.id === id)!.polygon.map((q) => q[axis]);
+            return Math.max(...pts) - Math.min(...pts);
+        };
+        expect(span('base-ear-back-left', 'x')).toBeCloseTo(67, 2);
+        expect(span('lid-ear-back-left', 'x')).toBeCloseTo(69, 2);
+        expect(span('lid-wall-back', 'y')).toBeCloseTo(42.6, 2);
+        expect(span('base-return-back', 'y')).toBeCloseTo(39.8, 2);
+        expect(span('lid-return-back', 'y')).toBeCloseTo(41.8, 2);
+        expect(span('base-tip-back', 'y')).toBeCloseTo(20, 2);
+        expect(span('lid-tip-back', 'y')).toBeCloseTo(20, 2);
+        const baseMaxX = Math.max(...nSheet.panels.filter((q) => q.part === 'base').flatMap((q) => q.polygon.map((r) => r.x)));
+        const lidMinX = Math.min(...nSheet.panels.filter((q) => q.part === 'lid').flatMap((q) => q.polygon.map((r) => r.x)));
+        expect(lidMinX - baseMaxX).toBeCloseTo(20, 2);
+    });
+
+    it('every grade and edited thickness regenerates; only N + Custom corrugated enabled', { timeout: 300_000 }, () => {
+        // Sheet = 843-4t wide, 417-2t tall under the t-stepped inset model
+        // (measured at t=0.5 paper and t=0.8 N; 0.8 is the thickest board).
+        for (const t of [0.14, 0.2, 0.26, 0.27, 0.32, 0.33, 0.35, 0.42, 0.46, 0.5, 0.55, 0.8]) {
             const result = generateDieline({ ...fresh, thickness: t });
             expect(result.overallSize.width, `t=${t}`).toBeCloseTo(843 - 4 * t, 1);
             expect(result.overallSize.height, `t=${t}`).toBeCloseTo(417 - 2 * t, 1);
         }
-        const paper = generateDieline(drawingForMaterial({ ...fresh, thickness: 0.27 }, 'white-210g'));
+        // Bleed keys off the stock: paper stays 3 even at 0.8 mm custom.
+        const paper = generateDieline(drawingForMaterial({ ...fresh, thickness: 0.8 }, 'white-custom'));
         expect(paper.bleed).toBe(3);
-        const flute = generateDieline(drawingForMaterial({ ...fresh, thickness: 1.2 }, 'corrugated-f'));
-        expect(flute.bleed).toBe(5);
-        const bleed = svgPathToPolylines(flute.bleedPath, { precise: true }).flatMap((p) => p.pts);
-        expect(Math.max(...bleed.map((p) => p.x)) - Math.min(...bleed.map((p) => p.x))).toBeCloseTo(flute.overallSize.width + 10, 0);
-        // Provisional stock list (greyed unverified): thin flute on, thicker flutes greyed.
+        expect(paper.overallSize.width).toBeCloseTo(839.8, 2);
+        // Custom paper thickness stays editable inside its range.
+        expect(thicknessRange(fresh, 'white-custom')).toEqual({ min: 0.2, max: 0.8, fixed: false });
+        // Live greyed sweep 2026-12-24: corrugated N + Custom on, every other
+        // flute and multiwall grade shown greyed, none selectable.
         expect(boxStock(fresh, 'corrugated-n')).toBe('on');
-        expect(boxStock(fresh, 'corrugated-f')).toBe('on');
-        expect(boxStock(fresh, 'corrugated-e')).toBe('greyed');
-        expect(boxStock(fresh, 'corrugated-b')).toBe('greyed');
+        expect(boxStock(fresh, 'corrugated-custom')).toBe('on');
+        for (const f of ['f', 'e', 'b', 'c', 'be', 'a', 'bb', 'bc', 'ab', 'ac', 'aa', 'bcb', 'bac', 'baa', 'aca', 'aaa'])
+            expect(boxStock(fresh, `corrugated-${f}`), f).toBe('greyed');
         const groups = pickerMaterialGroups(fresh);
         const corrugated = groups.find((g) => g.group === 'Corrugated Board')!;
-        expect(corrugated.items.find((i) => i.value === 'corrugated-e')?.disabled).toBe(true);
-        expect(corrugated.items.find((i) => i.value === 'corrugated-f')?.disabled).toBeFalsy();
+        expect(corrugated.items.filter((i) => !i.disabled).map((i) => i.value).sort())
+            .toEqual(['corrugated-custom', 'corrugated-n']);
+        for (const f of ['f', 'e', 'b', 'c', 'be', 'a'])
+            expect(corrugated.items.find((i) => i.value === `corrugated-${f}`)?.disabled, f).toBe(true);
+        expect(corrugated.items.some((i) => i.disabled && /^corrugated-(bb|bc|ab)$/.test(i.value))).toBe(true);
     });
 
     it('exports SVG, DXF and PDF with cut/crease/bleed layers, per part too', { timeout: 120_000 }, async () => {
@@ -188,6 +247,26 @@ describe('161013 double ears lid', () => {
         const lidBounds = foldedBounds(lid.result.panels, lid.fold, lid.orientation);
         expect(lid.position[1] + lidBounds.max.y).toBeGreaterThan(40.6);
         expect(lid.position[1] + lidBounds.min.y).toBeLessThan(3);
+        // Same assembly on N board (0.8 mm): open, half and closed all finite,
+        // base walls still D tall, closed lid wraps it with rim at the table.
+        for (const p of [0, 0.5, 1]) {
+            const nPieces = buildAssembly('double-ears-lid-base', nSheet, p, 0.8);
+            expect(nPieces.map((q) => q.key)).toEqual(['base', 'lid']);
+            for (const piece of nPieces) {
+                const b = foldedBounds(piece.result.panels, piece.fold, piece.orientation);
+                expect(Number.isFinite(b.min.x + b.max.y + b.min.z)).toBe(true);
+            }
+        }
+        const nBase = foldedBounds(extractPart(nSheet, 'base').panels, 1);
+        // Folded bounds include the board: wall depth D plus one thickness.
+        expect(nBase.max.y - nBase.min.y).toBeCloseTo(40.6 + 0.8, 1);
+        const nLid = buildAssembly('double-ears-lid-base', nSheet, 1, 0.8).find((q) => q.key === 'lid')!;
+        const nLidBounds = foldedBounds(nLid.result.panels, nLid.fold, nLid.orientation);
+        expect(nLid.position[1] + nLidBounds.max.y).toBeGreaterThan(40.6);
+        expect(nLid.position[1] + nLidBounds.min.y).toBeLessThan(3);
+        // Lid footprint clears the base footprint on both axes when closed.
+        expect(nLidBounds.max.x - nLidBounds.min.x).toBeGreaterThan(nBase.max.x - nBase.min.x);
+        expect(nLidBounds.max.z - nLidBounds.min.z).toBeGreaterThan(nBase.max.z - nBase.min.z);
     });
 
     it('custom size and flap edits regenerate', { timeout: 300_000 }, () => {

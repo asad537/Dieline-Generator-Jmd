@@ -4,7 +4,7 @@ import { arcPoints, pt } from '../geometry';
 import { buildDielineResult } from '../result';
 import { dims } from './parts';
 import { withWindow } from './options';
-import { guideTuckInsertion, tuckEndPanels } from './tuck';
+import { backOpen106010Board, guideTuckInsertion, tuckEndPanels } from './tuck';
 
 /**
  * Pacdora 106010 "Back open boxes auto lock bottom" (cartridge).
@@ -19,8 +19,15 @@ import { guideTuckInsertion, tuckEndPanels } from './tuck';
  * four-flap crash / auto-lock bottom and 45-degree glue tabs.
  * Unlike 105014 there is no front lock tab and no slot in the tuck.
  * Board-dependent details (lid raise, lock drop/notch, last-wall
- * trim, tuck inset, dust gap) follow pacdoraTuckBoard in tuck.ts,
- * measured on this family; only the t = 0.5 sheet is DXF-verified.
+ * trim, tuck inset, dust gap/relief, bottom relief) follow
+ * backOpen106010Board in tuck.ts, DXF-verified at t = 0.5 (white
+ * 350g, 377.9 x 284.75) and on corrugated N t=1 / F t=1.2 / E t=1.5 /
+ * B t=3 (377.4 wide; 284.5 / 284.3 / 284 / 282.5 high), downloaded
+ * 2026-12-24. Greyed on Pacdora: corrugated C, BE, A and multiwall;
+ * N, F, E, B and Custom enabled. The live Details fields read
+ * glue 15 / tuck 22 / dust 35 / auto-lock 28, which do not match the
+ * DXF geometry (16 / 15 / 38 / 18); the fields keep the DXF sizes and
+ * the geometry follows the DXF.
  * Bleed: 3 mm on paperboard/art/kraft, 5 mm on corrugated.
  */
 export function backOpen106010Bleed(params: BoxParams): number {
@@ -29,26 +36,29 @@ export function backOpen106010Bleed(params: BoxParams): number {
 }
 
 /**
- * DXF bottom-corner reliefs: an r0.5 arc (centre 0.3 below the bottom
- * crease) joins each bottom flap root (0.4 in from the corner) to the
- * wall corner. Each wall carries its half of the arc; the glue-joint
- * edge (side-2 right) has none.
+ * DXF bottom-corner reliefs: an arc (r0.5, centre 0.3 below the bottom
+ * crease on paper/N/F; r1/0.7 on E, r2/1.3 on B) joins each bottom
+ * flap root (bottomGap in from the corner) to the wall corner. Each
+ * wall carries its half of the arc; the glue-joint edge (side-2
+ * right) has none.
  */
-function bottomReliefs(panels: Panel[]): Panel[] {
+function bottomReliefs(panels: Panel[], params: BoxParams): Panel[] {
+    const board = backOpen106010Board(dims(params).t);
+    const r = board.bottomReliefRadius, c = board.bottomReliefCentre, gap = board.bottomGap;
     const walls = ['back', 'side-1', 'front', 'side-2'];
     return panels.map((panel) => {
         if (!walls.includes(panel.id)) return panel;
         const xs = panel.polygon.map((q) => q.x), ys = panel.polygon.map((q) => q.y);
         const [minX, maxX, maxY] = [Math.min(...xs), Math.max(...xs), Math.max(...ys)];
         const arc = (cx: number, from: number, to: number): Pt[] =>
-            arcPoints(pt(cx, maxY + 0.3), 0.5, from, to, 6);
+            arcPoints(pt(cx, maxY + c), r, from, to, 6);
         const polygon: Pt[] = [];
         for (const q of panel.polygon) {
             const bottom = Math.abs(q.y - maxY) < 1e-9;
             if (bottom && Math.abs(q.x - minX) < 1e-9) {
-                polygon.push(...arc(minX, Math.atan2(-0.3, 0.4), -Math.PI / 2));
+                polygon.push(...arc(minX, Math.atan2(-c, gap), -Math.PI / 2));
             } else if (bottom && Math.abs(q.x - maxX) < 1e-9 && panel.id !== 'side-2') {
-                polygon.push(...arc(maxX, -Math.PI / 2, Math.atan2(-0.3, -0.4)));
+                polygon.push(...arc(maxX, -Math.PI / 2, Math.atan2(-c, -gap)));
             } else polygon.push(q);
         }
         return { ...panel, polygon };
@@ -64,7 +74,7 @@ export function generateBackOpen106010(params: BoxParams): DielineResult {
         // details; real flap edits keep the shaped-flap path.
         flapSizes: edited ? params.flapSizes : undefined,
     };
-    const panels = bottomReliefs(withWindow(tuckEndPanels(net, 'straight'), 'front', params.options?.window));
+    const panels = bottomReliefs(withWindow(tuckEndPanels(net, 'straight'), 'front', params.options?.window), params);
     guideTuckInsertion(panels, dims(params).W);
     const bleed = backOpen106010Bleed(params);
     // Pacdora's DXF bleed wraps the whole cut outline, glue flap included.

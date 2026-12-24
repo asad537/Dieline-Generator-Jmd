@@ -87,6 +87,44 @@ export function pacdoraTuckBoard(t: number) {
 }
 const BOARD_050 = pacdoraTuckBoard(0.5);
 
+/** Linear between measured calipers, clamped outside them (106010 tables below). */
+const clampTable = (table: readonly (readonly [number, number])[], x: number) => {
+    if (x <= table[0][0]) return table[0][1];
+    for (let i = 1; i < table.length; i++) {
+        const [x0, y0] = table[i - 1], [x1, y1] = table[i];
+        if (x <= x1) return y0 + ((y1 - y0) * (x - x0)) / (x1 - x0);
+    }
+    return table[table.length - 1][1];
+};
+
+/**
+ * Pacdora 106010 board details beyond pacdoraTuckBoard, from its DXFs at
+ * t = 0.5 (white 350g), 1 (N), 1.2 (F), 1.5 (E) and 3 (B), Manufacture
+ * 120.6 x 60.6 x 161.6: overall 377.9 x 284.75 on paper and 377.4 wide
+ * on corrugated, 284.5 / 284.3 / 284 / 282.5 high. The bottom-corner
+ * relief arc (radius, centre below the bottom crease) and the dust
+ * crease's inset from the back corner are tabled at the measured
+ * calipers and interpolated between them (unverified between points).
+ * The glue tab's 45-degree crease sits half a board off the V relief
+ * (notchOffset along both axes) and its foot shifts with the board
+ * less the bottom gap's growth (creaseShift).
+ */
+export function backOpen106010Board(t: number) {
+    const bottomReliefRadius = clampTable([[0.5, 0.5], [1.2, 0.5], [1.5, 1], [3, 2]], t);
+    const bottomReliefCentre = clampTable([[0.5, 0.3], [1.2, 0.3], [1.5, 0.7], [3, 1.3]], t);
+    const bottomGap = Math.sqrt(Math.max(0, bottomReliefRadius ** 2 - bottomReliefCentre ** 2));
+    return {
+        ...pacdoraTuckBoard(t),
+        bottomReliefRadius,
+        bottomReliefCentre,
+        /** Where the relief arc meets the bottom crease: the bottom flaps' corner gap. */
+        bottomGap,
+        dustCreaseInset: clampTable([[0.5, 0.4204], [1, 1.415], [1.2, 1.7339], [1.5, 2.2395], [3, 3.7639]], t),
+        creaseShift: t <= 0.5 ? 0 : Math.SQRT1_2 * (t - 0.5) - (bottomGap - 0.4),
+        notchOffset: Math.max(t, 0.5) * Math.SQRT1_2 / 2,
+    };
+}
+
 /** Pacdora's crease step between neighbouring walls on its corrugated-capable nets (109020). */
 const boardStep = (t: number) => (t <= 1.5 ? t : Math.max(1, t - 1));
 
@@ -136,7 +174,9 @@ export function tuckEndPanels(params: BoxParams, mode: 'reverse' | 'straight', m
     const pac = bottom === 'auto-lock';
     // 106010 back-open auto-lock: board moves raise/drop/trim like the measured tuck family.
     const backOpen = params.style === 'back-open-auto-lock' && pac && mode === 'straight';
-    const backBoard = backOpen ? pacdoraTuckBoard(t) : null;
+    const backBoard = backOpen ? backOpen106010Board(t) : null;
+    /** 106010: a board-sized detail the customer has not edited follows the board. */
+    const backField = (key: string) => backOpen && (params.flapSizes as Record<string, unknown> | undefined)?.[key] === undefined;
     const auto105014 = pac && !measured && mode === 'reverse' ? autoLock105014(params) : undefined;
     // Pacdora's "Double Tray" (100242 / 100010): a plain tuck TOP with a crash / auto-lock BOTTOM.
     // Gated behind options.doubleTray so it never touches other tuck boxes; the top path stays the
@@ -263,8 +303,9 @@ export function tuckEndPanels(params: BoxParams, mode: 'reverse' | 'straight', m
             : plainReverse ? Math.min(14.5, D / 2) : Math.min(clamp(W * 0.25, 8, 25), D / 2);
     const shoulder = set ? set.lock : pac ? Math.min(AUTO_LOCK_TOP.shoulder, L * 0.08) : Math.min(6, L * 0.07);
     const snapDrop = t <= .5 ? round05(lerpTable([[.2,.3],[.26,.4],[.27,.4],[.32,.5],[.35,.5],[.42,.65],[.46,.7],[.5,.75]], t)) : t;
-    const drop = snap102010 ? snapDrop : backBoard && !set ? backBoard.lockOffset : set ? set.lockOffset : pac ? (auto105014?.drop ?? AUTO_LOCK_TOP.drop) : TUCK_DROP;
-    const nick = set ? set.lockNotch : pac ? AUTO_LOCK_TOP.nick : TUCK_NICK;
+    const drop = snap102010 ? snapDrop : backBoard && backField('lockOffset') ? backBoard.lockOffset : set ? set.lockOffset : pac ? (auto105014?.drop ?? AUTO_LOCK_TOP.drop) : TUCK_DROP;
+    // 106010 DXFs: the shoulder nick runs one board past the tuck crease.
+    const nick = backField('lockNotch') ? Math.max(t, 0.5) : set ? set.lockNotch : pac ? AUTO_LOCK_TOP.nick : TUCK_NICK;
     const tuckRadius = set ? set.tuckRadius : pac ? Math.min(AUTO_LOCK_TOP.radius, tuck * 0.55) : Math.min(11, tuck * 0.7);
     // Pacdora measures the tuck from its crease; pacdoraTuckFlap from the lid's top edge.
     const tuckHeight = snap102010 ? Math.max(1, 15 - drop) : shaped ? tuck - drop : Math.max(0, tuck - plainBoard);
@@ -272,25 +313,37 @@ export function tuckEndPanels(params: BoxParams, mode: 'reverse' | 'straight', m
     // Custom calipers without an exact stock drawing keep the 102010 dust reach.
     const dustHeight = snap102010 && snapCustomCaliper(params, params.measuredEditorStock ?? '') !== undefined
         ? 38 : dust * .85;
-    const corner = backOpen ? cornerRelief(set?.dustRelief ?? 0.65, raise) : set ? cornerRelief(set.dustRelief, set.dustOffset) : { standOff: AUTO_LOCK_TOP.dustRelief, dip: [] };
+    // 106010: the dust relief radius grows with the board (0.65 at t=0.5,
+    // 1.2/1.45/1.8/3 on N/F/E/B); a fixed 0.65 made asin(raise/r) NaN on
+    // corrugated, emptying the dust flaps and the overall size.
+    const backRelief = backField('dustRelief') ? backBoard!.dustRelief : set?.dustRelief ?? 0.65;
+    const corner = backOpen ? cornerRelief(backRelief, raise) : set ? cornerRelief(set.dustRelief, set.dustOffset) : { standOff: AUTO_LOCK_TOP.dustRelief, dip: [] };
     const dustShape: DustShape | undefined = backOpen && !set
         ? {
-            angle: 13, radius: 9, gap: AUTO_LOCK_TOP.dustGap, foot: 6,
-            shoulder: pt(3, 3), lidFoot: pt(3.5, 3.5), lidTop: 4.5,
-            standOff: 1.065,
+            angle: 13, radius: 9, gap: backBoard!.dustGap, foot: 6,
+            shoulder: pt(3, 3), lidFoot: pt(backBoard!.dustLidFoot, backBoard!.dustLidFoot), lidTop: backBoard!.dustLidTop,
+            standOff: corner.standOff,
         }
         : set
         ? {
             angle: set.dustAngle,
             radius: set.dustRadius,
-            gap: set.dustGap,
+            gap: backField('dustGap') ? backBoard!.dustGap : set.dustGap,
             foot: set.dustFoot,
             shoulder: pt(set.dustShoulderWidth, set.dustShoulderHeight),
-            lidFoot: pt(set.dustLidGap, buttonhole ? set.dustLidGap : set.dustLidFoot),
-            lidTop: buttonhole ? set.dustLidFoot + (board ? board.dustLidTop - board.dustLidFoot - 1 : 0) : set.dustLidTop,
+            lidFoot: backOpen
+                ? pt(backField('dustLidGap') ? backBoard!.dustLidFoot : set.dustLidGap,
+                    backField('dustLidFoot') ? backBoard!.dustLidFoot : set.dustLidFoot)
+                : pt(set.dustLidGap, buttonhole ? set.dustLidGap : set.dustLidFoot),
+            lidTop: backField('dustLidTop') ? backBoard!.dustLidTop
+                : buttonhole ? set.dustLidFoot + (board ? board.dustLidTop - board.dustLidFoot - 1 : 0) : set.dustLidTop,
             standOff: corner.standOff,
         }
         : undefined;
+    const backLockRadius = backField('lockRadius') ? backBoard!.lockRadius : set?.lockRadius ?? backBoard?.lockRadius;
+    const backTuckGap = backField('tuckGap') ? backBoard!.tuckGap : set?.tuckGap ?? backBoard?.tuckGap ?? TUCK_INSET;
+    /** 106010: wall creases stop at the bottom relief arc's top. */
+    const wallCreaseEnd = backBoard ? D - (backBoard.bottomReliefRadius - backBoard.bottomReliefCentre) : D;
     const dustGap = dustShape?.gap ?? backBoard?.dustGap ?? AUTO_LOCK_TOP.dustGap;
     const tab = set?.hangTab ?? clamp(D * 0.3, 25, 50);
     const euro = { width: set?.hangHoleWidth ?? Math.min(L * 0.4, 32), height: set?.hangHoleHeight ?? 8 };
@@ -318,8 +371,8 @@ export function tuckEndPanels(params: BoxParams, mode: 'reverse' | 'straight', m
     const sideWall = (n: '1' | '2', x: number, w: number): Pt[] => {
         const bite = (lidOn: 'back' | 'front', start: boolean) =>
             nextToLid(n, lidOn) && lidAtStart(n, lidOn) === start
-                ? (backOpen && lidOn === topParent && (set?.dustRelief ?? 0.65) > raise
-                    ? arcPoints(pt(set?.dustRelief ?? 0.65, -raise), set?.dustRelief ?? 0.65, Math.PI, Math.asin(raise / (set?.dustRelief ?? 0.65)), 12)
+                ? (backOpen && lidOn === topParent && backRelief > raise
+                    ? arcPoints(pt(backRelief, -raise), backRelief, Math.PI, Math.asin(raise / backRelief), 12)
                     : measured && set ? arcPoints(pt(set.dustRelief, -raise), set.dustRelief, Math.PI, Math.asin(raise / set.dustRelief), 30) : corner.dip)
                     .map((q) => pt(start ? x + q.x : x + w - q.x, q.y))
                 : [];
@@ -343,7 +396,7 @@ export function tuckEndPanels(params: BoxParams, mode: 'reverse' | 'straight', m
         id: 'back',
         name: 'Back',
         polygon: hang ? rect(xBack, -tab, L, D + tab + (set && bottom === 'tuck' && bottomOn === 'back' ? raise : 0)) : longWall('back', xBack),
-        hinge: hinge(pt(xSide1, measured || buttonhole ? -raise : 0), pt(xSide1, backOpen ? D - 0.2 : D)),
+        hinge: hinge(pt(xSide1, measured || buttonhole ? -raise : 0), pt(xSide1, backOpen ? wallCreaseEnd : D)),
         parentId: 'side-1',
         foldAngle: 90,
         side: 'outside',
@@ -358,7 +411,7 @@ export function tuckEndPanels(params: BoxParams, mode: 'reverse' | 'straight', m
             id: 'side-1',
             name: 'Side 1',
             polygon: sideWall('1', xSide1, W),
-            hinge: hinge(pt(xFront, backOpen ? -raise : -frontOver), pt(xFront, backOpen ? D - 0.2 : D + frontOver + (measured ? t : 0))),
+            hinge: hinge(pt(xFront, backOpen ? -raise : -frontOver), pt(xFront, backOpen ? wallCreaseEnd : D + frontOver + (measured ? t : 0))),
             parentId: 'front',
             foldAngle: 90,
             side: 'outside',
@@ -376,7 +429,7 @@ export function tuckEndPanels(params: BoxParams, mode: 'reverse' | 'straight', m
             id: 'side-2',
             name: 'Side 2',
             polygon: sideWall('2', xSide2, W2),
-            hinge: hinge(pt(xSide2, backOpen ? -raise : -frontOver), pt(xSide2, backOpen ? D - 0.2 : D + frontOver + (measured ? t : 0))),
+            hinge: hinge(pt(xSide2, backOpen ? -raise : -frontOver), pt(xSide2, backOpen ? wallCreaseEnd : D + frontOver + (measured ? t : 0))),
             parentId: 'front',
             foldAngle: 90,
             side: 'outside',
@@ -385,7 +438,7 @@ export function tuckEndPanels(params: BoxParams, mode: 'reverse' | 'straight', m
             id: 'glue',
             name: 'Glue Flap',
             polygon: pac ? autoLockGlueFlap(glue, D, set?.glueAngle) : flap(pt(0, 0), pt(0, D), LEFT, glue, glueTaper),
-            hinge: pac ? hinge(pt(0, 0), pt(0, D - AUTO_LOCK_TOP.glueFoot)) : hinge(pt(0, 0), pt(0, D)),
+            hinge: pac ? hinge(pt(0, 0), pt(0, backOpen ? wallCreaseEnd : D - AUTO_LOCK_TOP.glueFoot)) : hinge(pt(0, 0), pt(0, D)),
             parentId: 'back',
             foldAngle: 90,
             side: 'inside',
@@ -393,19 +446,19 @@ export function tuckEndPanels(params: BoxParams, mode: 'reverse' | 'straight', m
         {
             id: 'top-lid',
             name: 'Top Lid',
-            polygon: pacdoraLidPolygon(pt(xTop, lidY), pt(xTop + L, lidY), UP, W, shoulder, drop, set?.lockRadius ?? backBoard?.lockRadius, buttonhole),
+            polygon: pacdoraLidPolygon(pt(xTop, lidY), pt(xTop + L, lidY), UP, W, shoulder, drop, backOpen ? backLockRadius : set?.lockRadius ?? backBoard?.lockRadius, buttonhole),
             hinge: hinge(pt(xTop, lidY), pt(xTop + L, lidY)),
             parentId: topParent,
             foldAngle: 90,
             side: 'outside',
-            slits: tuckShoulderSlits(pt(xTop, lidY - W), pt(xTop + L, lidY - W), UP, shoulder, drop, nick, set?.lockRadius ?? backBoard?.lockRadius),
+            slits: tuckShoulderSlits(pt(xTop, lidY - W), pt(xTop + L, lidY - W), UP, shoulder, drop, nick, backOpen ? backLockRadius : set?.lockRadius ?? backBoard?.lockRadius),
         },
         {
             id: 'top-tuck',
             name: 'Top Tuck',
             polygon: pacdoraTuckFlap(
                 ...([pt(xTop, lidY - W), pt(xTop + L, lidY - W), UP, tuckHeight, tuckRadius] as const),
-                ...([set?.tuckGap ?? backBoard?.tuckGap ?? TUCK_INSET, shoulder, drop, set?.tuckAngle ?? 0, set?.lockRadius ?? backBoard?.lockRadius, measured || buttonhole ? 36 : undefined, buttonhole] as const),
+                ...([backOpen ? backTuckGap : set?.tuckGap ?? backBoard?.tuckGap ?? TUCK_INSET, shoulder, drop, set?.tuckAngle ?? 0, backOpen ? backLockRadius : set?.lockRadius ?? backBoard?.lockRadius, measured || buttonhole ? 36 : undefined, buttonhole] as const),
             ),
             hinge: hinge(pt(xTop + shoulder, lidY - W + drop), pt(xTop + L - shoulder, lidY - W + drop)),
             parentId: 'top-lid',
@@ -428,13 +481,14 @@ export function tuckEndPanels(params: BoxParams, mode: 'reverse' | 'straight', m
         const shape = ((measured || macaron || backOpen) && dustShape) ? { ...dustShape, gap } : dustShape;
         return {
             polygon: autoLockDustFlap(pt(x, y), pt(x + w, y), out, dust, lidAtA, standOff, shape,
-                backOpen ? { radius: set?.dustRelief ?? 0.65, rise: raise }
+                backOpen ? { radius: backRelief, rise: raise }
                     : (measured || (buttonhole && set && set.dustRelief > 0)) ? { radius: set!.dustRelief, rise: raise } : undefined),
-            // 106010 DXF crease extents: dust-1 runs 0.42 in from the back
-            // corner to 1.065 from the front corner; dust-2 (glue-joint
-            // side) runs from 1.065 to the sheet edge.
-            hinge: backOpen && !set
-                ? (n === '1' ? hinge(pt(x + 0.42, y), pt(x + w - 1.065, y)) : hinge(pt(x + 1.065, y), pt(x + w, y)))
+            // 106010 DXF crease extents: dust-1 runs dustCreaseInset in
+            // from the back corner to the relief stand-off from the front
+            // corner; dust-2 (glue-joint side) from the stand-off to the
+            // sheet edge. Both grow with the board.
+            hinge: backOpen
+                ? (n === '1' ? hinge(pt(x + backBoard!.dustCreaseInset, y), pt(x + w - corner.standOff, y)) : hinge(pt(x + corner.standOff, y), pt(x + w, y)))
                 : lidAtA ? hinge(pt(x + relief, y), pt(x + w - gap, y)) : hinge(pt(x + gap, y), pt(x + w - relief, y)),
         };
     };
@@ -449,12 +503,16 @@ export function tuckEndPanels(params: BoxParams, mode: 'reverse' | 'straight', m
                 hookRadius: set?.autoRadius ?? AUTO_LOCK.r,
                 step: set?.autoStep ?? AUTO_LOCK.step,
                 lean: set?.autoAngle ?? AUTO_LOCK.lean,
-                gap: set?.autoGap ?? AUTO_LOCK.gap,
+                gap: backField('autoGap') ? backBoard!.bottomGap : set?.autoGap ?? AUTO_LOCK.gap,
                 tabEdge: set?.autoTabGap ?? AUTO_LOCK.tabEdge,
                 tabRadius: set?.autoTabRadius ?? AUTO_LOCK.r,
                 sideLean: set?.autoSideAngle ?? AUTO_LOCK.sideLean,
                 notch: set?.autoRelief ?? AUTO_LOCK.notch,
                 exact106010: true,
+                bottomReliefRadius: backBoard!.bottomReliefRadius,
+                bottomReliefCentre: backBoard!.bottomReliefCentre,
+                creaseShift: backBoard!.creaseShift,
+                notchOffset: backBoard!.notchOffset,
             }
         : set && pac
             ? {
