@@ -199,14 +199,14 @@ export function pickBasicDimensions(result: DielineResult, side: BoxSide, params
         result.parts?.includes('base-board') || result.panels.some((panel) => panel.part === 'base-board');
     // Rigid lid & base (Pacdora 366010), the double door box (362081) and the magnetic gift box (36101102): their sizes on the base board, as Pacdora marks them. The
     // board's floor is the inside length × width; the depth is its wall less the floor board (a lid & base: its whole wall).
-    const lidBaseFloor = params && ['rigid-lid-base', 'rigid-double-door', 'rigid-double-door-open', 'rigid-magnetic-gift'].includes(params.style) ? result.panels.find((panel) => panel.id === 'base-board-floor') : undefined;
+    const lidBaseFloor = params && ['rigid-lid-base', 'rigid-double-door', 'rigid-double-door-open', 'rigid-magnetic-gift', 'rigid-flip-magnetic'].includes(params.style) ? result.panels.find((panel) => panel.id === 'base-board-floor') : undefined;
     const lidBaseWall = lidBaseFloor && result.panels.find((panel) => panel.id === 'base-board-back');
     if (lidBaseFloor && lidBaseWall) {
         const flip = (poly: Pt[]) => (side === 'inside' ? mirrorPolygonX(poly, result.overallSize.width) : poly);
         const f = bounds([flip(lidBaseFloor.polygon)]);
         const w = bounds([flip(lidBaseWall.polygon)]);
         const board = Math.max(0, (w.width - f.width) / 2);
-        const depth = params?.style === 'rigid-lid-base' ? w.height : w.height - (params?.style === 'rigid-magnetic-gift' ? toMm(params.rigid?.boardThickness ?? params.thickness, params.unit) : board);
+        const depth = params?.style === 'rigid-lid-base' || params?.style === 'rigid-flip-magnetic' ? w.height : w.height - (params?.style === 'rigid-magnetic-gift' ? toMm(params.rigid?.boardThickness ?? params.thickness, params.unit) : board);
         const x = side === 'inside' ? f.minX + f.width * 0.2 : f.maxX - f.width * 0.2;
         const font = { fontSizeMm: Math.min(f.width, f.height) * 0.1 };
         const dim = (x1: number, y1: number, x2: number, y2: number, valueMm: number, orientation: 'horizontal' | 'vertical'): DimensionSpec => ({

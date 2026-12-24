@@ -266,6 +266,23 @@ class ProductSeeder extends Seeder
                 ],
             ],
             [
+                'name' => 'Flip Top Magnetic Perfume Box',
+                'slug' => 'flip-top-magnetic-perfume-box',
+                'style' => 'rigid-flip-magnetic',
+                'construction' => 'rigid',
+                // Pacdora 36101109 DXF 184 x 130 x 42.15 mm, board 2 mm; depth is inside (42.15-2).
+                'default_params' => [
+                    'style' => 'rigid-flip-magnetic',
+                    'length' => 184,
+                    'width' => 130,
+                    'depth' => 40.15,
+                    'thickness' => 2,
+                    'unit' => 'mm',
+                    'construction' => 'rigid',
+                    'rigid' => ['boardThickness' => 2, 'turnIn' => 30.3, 'lidDepth' => 44.65, 'lidClearance' => 1.5, 'magnet' => true],
+                ],
+            ],
+            [
                 'name' => 'Double Door Open Luxury Box',
                 'slug' => 'double-door-open-luxury-box',
                 'style' => 'rigid-double-door-open',

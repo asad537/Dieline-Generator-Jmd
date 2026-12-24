@@ -115,8 +115,8 @@ export function buildAssembly(style: BoxStyle | undefined, result: DielineResult
     if ((style === 'rigid-double-door' || style === 'rigid-double-door-open') && result.parts.includes('lid') && result.parts.includes('base')) {
         return doubleDoorAssembly(result, p, board);
     }
-    if (style === 'rigid-magnetic-gift' && result.parts.includes('lid') && result.parts.includes('base')) {
-        return magneticGiftAssembly(result, p, board);
+    if ((style === 'rigid-magnetic-gift' || style === 'rigid-flip-magnetic') && result.parts.includes('lid') && result.parts.includes('base')) {
+        return magneticGiftAssembly(result, p, board, style === 'rigid-flip-magnetic');
     }
     if (style === 'rigid-magnetic' && result.parts.includes('lid') && result.parts.includes('base')) {
         return magneticAssembly(result, p, board);
@@ -1742,7 +1742,7 @@ const GIFT_LID_EASE = 2.2;
 const GIFT_FLAP_OPEN_DEG = 55;
 const GIFT_FLAP_STEP: Step = [0.85, 1];
 
-function magneticGiftSheets(result: DielineResult, board: number): MagneticGiftSheets {
+function magneticGiftSheets(result: DielineResult, board: number, partialFlap = false): MagneticGiftSheets {
     const cached = magneticGiftCache.get(result);
     if (cached) return cached;
     // The corner ears and the edges glued to the floor are under other papers: nothing of them shows.
@@ -1756,7 +1756,8 @@ function magneticGiftSheets(result: DielineResult, board: number): MagneticGiftS
     // On the sheet the cover has a little play round the tray. Closed, its top lies on the tray's rim, its
     // flap reaches the bottom board and the bottom ends under the flap: no gap shows between them.
     const high = 2 * board + wall + 4 * PAPER_MM;
-    const size = { 'lid-flap': high - board - PAPER_MM, 'lid-top': top.height, 'lid-spine': high, 'lid-bottom': top.height };
+    // 36101109's flap drops only part-way down the front; 36101102's reaches the bottom board.
+    const size = { 'lid-flap': partialFlap ? flap.height : high - board - PAPER_MM, 'lid-top': top.height, 'lid-spine': high, 'lid-bottom': top.height };
     const ends = { top: top.minY, spine: spine.minY, bottom: bottom.minY };
     /** Down the sheet: every face keeps its place in the cover and gets its length in 3D. */
     const at = (y: number, face: keyof typeof size) => {
@@ -1811,11 +1812,11 @@ function magneticGiftSheets(result: DielineResult, board: number): MagneticGiftS
  * spine, and neither moves. As the box opens the front flap comes off the magnets, then the top turns up about the
  * spine's upper edge until it leans back.
  */
-function magneticGiftAssembly(result: DielineResult, p: number, board: number): AssemblyPiece[] {
+function magneticGiftAssembly(result: DielineResult, p: number, board: number, partialFlap = false): AssemblyPiece[] {
     const none = new Quaternion();
     const faceUp = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), Math.PI);
     const surface = result.combinedSheet ? { surface: 'main' } : {};
-    const { tray, cover, linings } = magneticGiftSheets(result, board);
+    const { tray, cover, linings } = magneticGiftSheets(result, board, partialFlap);
     const opened = GIFT_LID_OPEN_DEG * (1 - p ** GIFT_LID_EASE);
     const bent = GIFT_FLAP_OPEN_DEG + (90 - GIFT_FLAP_OPEN_DEG) * smoothStep(GIFT_FLAP_STEP, p);
     const panels = cover.panels.map((panel) => (panel.id === 'lid-top' ? { ...panel, foldAngle: 90 - opened } : panel.id === 'lid-flap' ? { ...panel, foldAngle: bent } : panel));

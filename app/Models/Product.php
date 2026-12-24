@@ -25,6 +25,7 @@ class Product extends Model
         'rigid-double-door-open' => 'Double Door Open Luxury Box',
         'rigid-double-door' => 'Rigid Double Door',
         'rigid-magnetic-gift' => 'Magnetic Gift Box',
+        'rigid-flip-magnetic' => 'Flip Top Magnetic Perfume Box',
         'rigid-tube' => 'Paper Tube Box (cylinder)',
         'rsc' => 'Shipping Box (FEFCO 0201 / 0200 / 0203)',
         'full-overlap' => 'Full Overlap Carton (0203)',

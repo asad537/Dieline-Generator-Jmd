@@ -49,6 +49,7 @@ import { generatePopcorn } from './styles/popcorn';
 import { generateRigidLidBase } from './styles/rigid-lid-base';
 import { generateRigidDoubleDoor } from './styles/rigid-double-door';
 import { generateRigidMagneticGift } from './styles/rigid-magnetic-gift';
+import { generateRigidFlipMagnetic } from './styles/rigid-flip-magnetic';
 import { generateRigidBook } from './styles/rigid-book';
 import { generateLockFlipTop } from './styles/lock-flip-top';
 import { generateDoubleDoor } from './styles/doubleDoor';
@@ -74,6 +75,7 @@ export * from './geometry';
 export * from './size';
 export { BLEED_MM, buildDielineResult, SAFE_MM, sheetBoxes } from './result';
 export { magneticSizes, type MagneticSizes } from './styles/magnetic';
+export { flipMagneticSizes, type FlipMagneticSizes } from './styles/rigid-flip-magnetic';
 export { rigidSizes, WRAP_MM, type RigidSizes } from './styles/rigid';
 export * from './uploadedSvg';
 
@@ -103,6 +105,7 @@ const GENERATORS: Partial<Record<BoxStyle, Generator>> = {
     'rigid-double-door-open': generateRigidDoubleDoor,
     'rigid-double-door': generateRigidDoubleDoor,
     'rigid-magnetic-gift': generateRigidMagneticGift,
+    'rigid-flip-magnetic': generateRigidFlipMagnetic,
     'rigid-tube': generateTube,
     rsc: generateSlotted,
     'lid-base': (params) => params.options?.perfumeLid ? generatePerfumeLid(params) : generateLidBase(params),
@@ -260,7 +263,7 @@ export function validateParams(params: BoxParams): string[] {
         const r = params.rigid;
         const depth = toMm(params.depth, params.unit);
         // The magnetic gift box's turn-ins are on its cover, not on the tray's walls: the generator fits them to it.
-        const turnInLimit = params.style === 'rigid-magnetic-gift' ? Infinity : depth;
+        const turnInLimit = params.style === 'rigid-magnetic-gift' || params.style === 'rigid-flip-magnetic' ? Infinity : depth;
         if (r.turnIn !== undefined && (toMm(r.turnIn, params.unit) < 5 || toMm(r.turnIn, params.unit) >= turnInLimit)) {
             errors.push('Turn-in must be at least 5 mm and less than the depth.');
         }

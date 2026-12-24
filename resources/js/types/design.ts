@@ -35,6 +35,7 @@ export type BoxStyle =
     | 'rigid-double-door-open'
     | 'rigid-double-door'
     | 'rigid-magnetic-gift'
+    | 'rigid-flip-magnetic'
     | 'rigid-tube'
     | 'rsc'
     | 'lid-base'
