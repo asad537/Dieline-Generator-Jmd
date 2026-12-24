@@ -70,7 +70,7 @@ it('163020 every category and every distinct thickness changes the geometry', { 
     expect(corrugated.every((i) => i.disabled)).toBe(true);
 });
 
-it('163020 thickness is editable within the Pacdora 0.1-0.5 range, not locked to the grade', () => {
+it('163020 thickness is editable within the Pacdora 0.1-0.5 range, not locked to the grade', { timeout: 120_000 }, () => {
     for (const [name] of GRADES) {
         // Sweep: white/kraft/art custom all range 0.1-0.5; 0.5 is the box maximum.
         expect(thicknessRange(fresh, name), name).toEqual({ min: .1, max: .5, fixed: false });

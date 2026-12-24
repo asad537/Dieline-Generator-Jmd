@@ -9,7 +9,7 @@
 - Two pieces, lid left, base right, 20 mm gap. Lid 301.8 square: central 100.6 top, petal sides
   reaching 100.6 out (straight to 75.45, then two semicircular lobes r=25.15), corner fans with
   radial pleat creases at 22.5 degree steps and four small lobes r=14.72 per corner.
-  Base 497 square: floor 105.6, walls 90.6, outer flaps 90.1, tips 15, corner flaps 42 deep.
+  Base 497 square: floor 105.6, walls 90.6, outer flaps 90.1, tips 15, corner flaps 41.5 deep at t=0.5.
 - Materials: white 210/250/300/350 + custom (no 400g), kraft 120/190/250/350 + custom,
   art 200/350 + custom. Corrugated all disabled on Pacdora (max board 0.5 mm); picker mirrors it.
 - Exact design areas (mm) at factory size, full per-grade sweep 2026-12-23: white-210 t0.27
@@ -20,5 +20,15 @@
   the generic .14/.26/.33/.46 (an earlier menu-label reading .16/.25/.37/.5 was wrong). Custom
   stocks all range 0.1-0.5 mm. White-400g greyed, corrugated all greyed. Shrink is 2 mm per mm
   of board on both axes, taken on the base outer flaps.
+- Edge-to-edge alternate-stock DXFs downloaded 2026-12-24 (signed-in free download, no payment):
+  kraft-350g t0.46, white-210g t0.27, art-200g t0.2, fixtures alongside the t0.5 one. They show
+  the lid unchanged by thickness (only shifting with the sheet), base floor/walls/tips fixed,
+  outer flaps taking (0.5-t) a side, and the 0.5/1/2 mm clearances at t0.5 really being t/2t/4t
+  (centre span-2t, side span-4t, tip span-6t, corner depth 42-t, notch arc radius t; the 3 mm
+  insets stay 3 mm). Generator matches all three DXFs cut (<0.04 mm, arc sampling), crease (<0.06 mm) and
+  bleed (base lines <0.01 mm; lid bleed is Pacdora's spline approximation of the 3 mm offset,
+  <0.11 mm DXF-to-generator, generator junction points up to 0.21 mm from the spline).
+  Regression: `flowerLid163020Thickness.test.ts`. Still unverified: Inside/Outside mode switch,
+  custom-size exactness, edited flap values at non-default thickness, 3D texture compare.
 - Inner shrinks and outer grows with thickness (browser Info panel); local sizes use fitted
   coefficients, exact only at the recorded points above.

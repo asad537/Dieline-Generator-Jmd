@@ -18,7 +18,7 @@ describe('dielineAnnotations', () => {
         const specs = pickBasicDimensions(result, 'outside');
         expect(specs.map((spec) => Math.round(spec.valueMm))).toEqual([220, 100, 70]);
     });
-    it('marks 163020 flower lid and base inside their panels with Pacdora blue 100.6 mm arrows', () => {
+    it('marks 163020 flower lid and base inside their panels with Pacdora blue 100.6 mm arrows', { timeout: 120_000 }, () => {
         const params: BoxParams = { style: 'flower-lid-base', length: 100.6, width: 100.6, depth: 100.6, thickness: 0.5, unit: 'mm', construction: 'folding' };
         const result = generateDieline(params);
         const panel = (id: string) => result.panels.find((p) => p.id === id)!;

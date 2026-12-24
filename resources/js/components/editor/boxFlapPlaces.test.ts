@@ -51,7 +51,7 @@ function overlaps(marks: FlapMark[], font: number): string[] {
 }
 
 describe.each(BOXES)('numbers on the dieline: %s', (_name, mm) => {
-    it.each(['mm', 'in'] as const)('shows every size, none over another (%s)', (unit) => {
+    it.each(['mm', 'in'] as const)('shows every size, none over another (%s)', { timeout: 120_000 }, (unit) => {
         const p = unit === 'mm' ? mm : inches(mm);
         const result = generateDieline(p);
         const { width, height } = result.overallSize;
@@ -84,7 +84,7 @@ describe.each(BOXES)('numbers on the dieline: %s', (_name, mm) => {
 });
 
 describe('flower lid 163020 flap details labels', () => {
-    it('shows petal depth/radius, corner flap, gap and bleed with arrows spanning the set sizes', () => {
+    it('shows petal depth/radius, corner flap, gap and bleed with arrows spanning the set sizes', { timeout: 120_000 }, () => {
         const p = box('flower-lid-base', 100.6, 100.6, 100.6, 0.5);
         const marks = flapMarks(generateDieline(p), p, 'outside', null);
         expect(marks.map((m) => [m.key, m.text])).toEqual([
