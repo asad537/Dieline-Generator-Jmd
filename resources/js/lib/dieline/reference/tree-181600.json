@@ -20,7 +20,7 @@
   "sidePanelGlueFlapAngleDeg": 15
  },
  "dxfGeometryMm": {
-  "bleedOffsetMm": 3,
+  "bleedOffsetMm": 5,
   "bodyBandHeight": 60,
   "bodyBandPanelWidths": [
    219.32,

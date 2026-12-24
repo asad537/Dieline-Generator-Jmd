@@ -37,16 +37,18 @@ are in `resources/js/lib/dieline/reference/tree-181600.json`.
   the multiwall flutes are listed on Pacdora but were not selected in the
   sweep; they are offered locally with the same fixed-design-area behaviour
   and are not claimed as matched.
-- Internal geometry at thicknesses other than 0.5 mm: only the fixed design
-  area was observed. Locally, thickness moves the sloping-flap insets and
-  trunk-notch clearance (per-template allowance in `styles/tree-holiday.ts`)
-  so each grade's cut geometry differs while the design area stays fixed.
+- Rechecked 2026-12-24: DXFs downloaded at N-flute 0.8, white, kraft and
+  art are entity-identical, so cut, crease and bleed do not move with
+  material/thickness. Bleed is 5 mm (straight edges 5 mm outside the cut,
+  apex mitre 12.18 mm past the cut), matching the Details value; an earlier
+  local 3 mm bleed was wrong and is fixed. Only inner/outer figures change
+  with board thickness.
 - Add-window options were not opened; no window option is offered locally.
 
 ## Local verification
 
 `resources/js/lib/dieline/tree181600.test.ts` checks the exact design area
-and distinct cut geometry for every offered grade/flute one by one, that
+and identical cut/crease/bleed for every offered grade/flute one by one, that
 changing each Details/flap field changes the dieline, the picker list,
 catalogue preset and saved-design bypass, SVG/DXF/PDF export layers, and the
 two-piece 3D assembly. The PHP migration test

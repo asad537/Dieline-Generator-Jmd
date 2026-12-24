@@ -38,7 +38,7 @@ it('181600 catalogue preset is the measured Manufacture 180 x 200 x 60 on white-
     expect(result.overallSize.width).toBeCloseTo(715.24, 2);
     expect(result.overallSize.height).toBeCloseTo(628, 2);
     expect(result.parts).toEqual(['base', 'lid']);
-    expect(result.bleed).toBe(3); // DXF bleed offset; Details panel shows 5
+    expect(result.bleed).toBe(5); // DXF bleed straight edges 5 mm outside cut; Details panel shows 5
     // Two tree panels + band strip + glue + five sloping flaps per piece.
     for (const part of ['base', 'lid']) {
         const panels = result.panels.filter((p) => p.part === part);
@@ -60,7 +60,7 @@ it('181600 Details defaults match Pacdora and every flap field changes the dieli
     expect(f.treeLidGlueAngle).toBe(15);
     expect(f.treeSlopeFlap1).toBe(15);
     expect(f.treeSlopeFlap2).toBe(15);
-    expect(f.bleed).toBe(3);
+    expect(f.bleed).toBe(5);
     const groups = flapGroups(fresh);
     const keys = groups.flatMap((g) => [g.size, ...g.more.map((m) => m.key)]);
     expect(keys).toEqual(expect.arrayContaining(['treeL1', 'treeL2', 'treeW1', 'lidDepth', 'glue', 'glueAngle', 'treeLidGlueAngle', 'treeSlopeFlap1', 'treeSlopeFlap2', 'bleed']));
@@ -105,7 +105,7 @@ const GREYED = ['kraft-120g', 'art-200g', 'corrugated-f', 'corrugated-e', 'corru
     'corrugated-c', 'corrugated-be', 'corrugated-a', 'corrugated-bb', 'corrugated-bc',
     'corrugated-ab', 'corrugated-ac', 'corrugated-aa'];
 
-it('181600 every material category and grade changes geometry, design area fixed as on Pacdora', () => {
+it('181600 every material category and grade: cut/crease/bleed identical as Pacdora DXFs, design area fixed', () => {
     const items = pickerMaterialGroups(fresh).flatMap((g) => g.items);
     const choices = items.filter((i) => !i.disabled).map((i) => i.value);
     for (const [material] of GRADES) expect(choices, material).toContain(material);
@@ -128,34 +128,25 @@ it('181600 every material category and grade changes geometry, design area fixed
     expect(catalogueCaliper(fresh, 'white-custom')).toBe(0.5);
     expect(catalogueCaliper(fresh, 'art-custom')).toBe(0.2);
 
-    const byThickness = new Map<number, string>();
+    // Pacdora DXFs re-downloaded 2026-12-24 at N-flute 0.8, white, kraft
+    // and art are entity-identical: cut, crease and 5 mm bleed do not move
+    // with material/thickness on this template (unlike other boxes).
+    const base = geomKey(fresh);
+    const baseCrease = JSON.stringify(sheet(fresh).creasePaths);
+    const baseBleed = sheet(fresh).bleedPath;
     for (const [material, t] of GRADES) {
         const params = drawingForMaterial({ ...fresh, thickness: t }, material);
         const result = sheet(params);
-        // Pacdora: design area does not move with thickness.
         expect(result.overallSize.width, material).toBeCloseTo(715.24, 2);
         expect(result.overallSize.height, material).toBeCloseTo(628, 2);
-        // But the cut geometry must differ for every distinct thickness.
-        const key = geomKey(params);
-        const seen = byThickness.get(t);
-        if (seen === undefined) byThickness.set(t, key);
-        else expect(key, material).toBe(seen);
+        expect(geomKey(params), material).toBe(base);
+        expect(JSON.stringify(result.creasePaths), material).toBe(baseCrease);
+        expect(result.bleedPath, material).toBe(baseBleed);
+        expect(result.bleed, material).toBe(5);
         // Inner shrinks / outer grows with board thickness.
         expect(result.sizes!.inner.length).toBeCloseTo(180 - 2 * t, 3);
         expect(result.sizes!.outer.length).toBeCloseTo(182 + 2 * t, 3);
     }
-    const distinct = [...byThickness.values()];
-    expect(new Set(distinct).size).toBe(distinct.length);
-    // Crease lines move with thickness too (band creases shift with the
-    // trunk-notch clearance), not just the cut outline.
-    const creaseKey = (p: BoxParams) => JSON.stringify(sheet(p).creasePaths);
-    const baseCrease = creaseKey(fresh);
-    for (const t of [0.27, 0.46, 0.32, 0.8]) {
-        expect(creaseKey({ ...fresh, thickness: t }), `t=${t}`).not.toBe(baseCrease);
-    }
-    // Category representatives all differ from the white-350g default.
-    const base = geomKey(fresh);
-    for (const t of [0.46, 0.32, 0.8]) expect(geomKey({ ...fresh, thickness: t })).not.toBe(base);
 });
 
 it('181600 dimension lines sit inside the tree and band panels as on Pacdora', () => {
@@ -240,9 +231,11 @@ it('181600 cut geometry matches the Pacdora DXF point by point at defaults', () 
     expect(panel('glue-flap').polygon[1]).toEqual({ x: 0, y: 264.019 });
     expect(result.cutPath).toContain('294.32');
     expect(result.cutPath).toContain('706.82');
-    // Bleed: 3 mm mitred offset, apex point 7.31 mm past the cut apex.
-    expect(result.bleed).toBe(3);
-    expect(result.bleedPath).toContain('-7.31');
+    // Bleed: 5 mm mitred offset (DXF straight edges 5 mm outside the cut,
+    // apex point 12.18 mm past the cut apex, right edge at 715.24 + 5).
+    expect(result.bleed).toBe(5);
+    expect(result.bleedPath).toContain('-12.18');
+    expect(result.bleedPath).toContain('720.24');
     expect(result.panels.some((p) => p.holes?.length)).toBe(false);
 });
 
@@ -289,7 +282,7 @@ it('181600 final audit: flap ranges, sizes, glue, safe area, exports, 3D materia
     const ranges: Record<string, [number, number, number]> = {
         treeL1: [60, 5, 300], treeL2: [72, 5, 170], treeW1: [30, 2, 200], lidDepth: [30, 5, 300], glue: [15, 3, 60],
         glueAngle: [15, 0, 45], treeLidGlueAngle: [15, 0, 45],
-        treeSlopeFlap1: [15, 2, 60], treeSlopeFlap2: [15, 2, 60], bleed: [3, 0, 15],
+        treeSlopeFlap1: [15, 2, 60], treeSlopeFlap2: [15, 2, 60], bleed: [5, 0, 15],
     };
     for (const [key, [value, min, max]] of Object.entries(ranges)) {
         expect(fields[key as FlapKey], key).toMatchObject({ value, min, max });
@@ -304,8 +297,8 @@ it('181600 final audit: flap ranges, sizes, glue, safe area, exports, 3D materia
         expect(Math.max(...xs) - Math.min(...xs), id).toBe(15);
     }
     expect(result.panels.every((p) => !p.holes?.length && !p.slits?.length)).toBe(true);
-    // Bleed 3 mitred + safe area present and inset from the cut outline.
-    expect(result.bleed).toBe(3);
+    // Bleed 5 mitred + safe area present and inset from the cut outline.
+    expect(result.bleed).toBe(5);
     expect(result.safePath.length).toBeGreaterThan(100);
     expect(result.safePath).not.toBe(result.cutPath);
     // Export dimensions: SVG true mm size = design area + 2x18 margin; DXF mm units.
@@ -342,7 +335,7 @@ it('181600 Details names/units and blue flap labels on the dieline match Pacdora
     expect(fields.treeLidGlueAngle).toMatchObject({ value: 15, unit: '°' });
     expect(fields.treeSlopeFlap1).toMatchObject({ value: 15, unit: 'mm' });
     expect(fields.treeSlopeFlap2).toMatchObject({ value: 15, unit: 'mm' });
-    expect(fields.bleed).toMatchObject({ value: 3, unit: 'mm' });
+    expect(fields.bleed).toMatchObject({ value: 5, unit: 'mm' });
     // Every Details field has a blue label placed at its flap on the sheet.
     const places = boxFlapPlaces(sheet(fresh), fresh, 4, () => 6);
     for (const key of ['treeL1', 'treeL2', 'treeW1', 'lidDepth', 'glue', 'glueAngle', 'treeLidGlueAngle', 'treeSlopeFlap1', 'treeSlopeFlap2', 'bleed'] as FlapKey[]) {
@@ -361,7 +354,7 @@ it('181600 Details names/units and blue flap labels on the dieline match Pacdora
     const marks = flapMarks(sheet(fresh), fresh, 'outside', null);
     // Pacdora live-verified blue labels, all shown at once.
     expect(marks.map((m) => m.text).sort()).toEqual(
-        ['15 mm', '15 mm', '15 mm', '15°', '15°', '30 mm', '30 mm', '3 mm', '60 mm', '72 mm'].sort());
+        ['15 mm', '15 mm', '15 mm', '15°', '15°', '30 mm', '30 mm', '5 mm', '60 mm', '72 mm'].sort());
     const glueMarks = flapMarks(sheet(fresh), fresh, 'outside', 'glue');
     expect(glueMarks.filter((m) => m.text === '15°')).toHaveLength(2);
     // Labels update with edited values.

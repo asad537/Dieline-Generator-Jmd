@@ -18,12 +18,10 @@ import { dims, hinge } from './parts';
  * height (Details L1). Pacdora's design area was exactly 715.24 x 628 mm
  * (28.1591 x 24.7244 in) at the default 180 x 200 x 60 mm for every material
  * actually selected (white 210-400/custom, kraft 190/250/350/custom, N-flute
- * at 0.8 mm), so the outer cut bounds do not move with thickness. Board
- * thickness instead moves the internal allowances below (sloping-flap top
- * insets and trunk-notch clearance), so the cut geometry still changes with
- * every grade while the design area stays fixed, as on Pacdora. Those
- * internal moves are a local per-template allowance: only the 0.5 mm DXF
- * geometry is measured, other thicknesses are unverified internally.
+ * at 0.8 mm). Rechecked 2026-12-24: Pacdora DXFs downloaded at N-flute
+ * 0.8, white, kraft and art are entity-identical, so cut, crease and the
+ * 5 mm bleed do not move with material/thickness at all on this template;
+ * only inner/outer size figures change with board thickness.
  */
 export const TREE_181600 = {
     id: 181600,
@@ -85,10 +83,9 @@ function piecePanels(piece: Piece, o: { glue: number; t: number; x0: number; yTr
     // Trunk (Pacdora Details L2/W1, live-verified 2026-12-23; DXF body:
     // end width 72, opening 60, depth 30; lid is the same +2/+2/+1).
     // Editing L2 widens the whole trunk, keeping the DXF side taper run
-    // (end minus opening = 0.4L - L/3); thickness widens the clearance.
+    // (end minus opening = 0.4L - L/3).
     const fit = part === 'lid' ? TREE_181600.lidFit : 0;
-    const clear = o.t - 0.5;
-    const notchTop = piece.trunkWidth + fit + clear;
+    const notchTop = piece.trunkWidth + fit;
     const notchOpen = notchTop - (0.4 - 1 / 3) * (B - fit);
     const notchDepth = piece.trunkHeight + fit / 2;
     const tree = (x: number): Pt[] => [
@@ -172,13 +169,12 @@ function piecePanels(piece: Piece, o: { glue: number; t: number; x0: number; yTr
         side: 'inside',
         part,
     });
-    // Five sloping-edge glue trapezoids above the band top edge. Thickness
-    // pulls their top corners in (clearance against the tree panels).
+    // Five sloping-edge glue trapezoids above the band top edge.
     const bandW = xs[xs.length - 1] - o.x0;
     const scaleX = bandW / piece.bandRefW;
     piece.flaps.forEach(([bl, br, tl, tr], i) => {
         const yTop = bandTop - piece.slopeFlap;
-        const insetT = Math.max(0, clear);
+        const insetT = 0;
         // DXF cuts a vertical slit through flaps 2 and 4 at the band crease
         // inside them (body x 294.32 / 427.5, lid 296.55 / 433.69), splitting
         // each into two flaps so it can fold around the trunk corner.
@@ -244,7 +240,7 @@ export function generateTreeHoliday(params: BoxParams): DielineResult {
     });
     if (params.measuredPaperPreset && params.flapSizes?.standard) result.dxfBleed = true;
     // Pacdora's bleed outline is a mitred offset of the cut outline (the tree
-    // apex bleed comes to a point 7.3 mm past the cut at 3 mm bleed), where
+    // apex bleed comes to a point 12.18 mm past the cut at 5 mm bleed), where
     // the generic offset clips sharp corners. Rebuild it mitred, per piece.
     if (f.bleed > 0) {
         const miter = (polygon: Pt[], d: number): Pt[] => {
