@@ -31,7 +31,10 @@ const BOXES: [string, BoxParams][] = [
     ['bakery', box('hinged-lid-tray', 200, 150, 51, 0.5, { window: true })],
     ['hanging window', box('reverse-tuck', 100, 40, 140, 0.4, { hangTab: true, window: true })],
     ['heart lid 110090', box('tuck-lid-110090', 164, 164, 270, 0.5)],
+    ['christmas heart 112060', box('christmas-heart-112060', 120, 120, 120, 0.5)],
     ['flower lid 163020', box('flower-lid-base', 100.6, 100.6, 100.6, 0.5)],
+    ['barbie favor 112100', box('barbie-favor-112100', 150, 93, 350, 0.5)],
+    ['double ears lid 161013', box('double-ears-lid-base', 202.6, 201.6, 40.6, 0.5)],
 ];
 const inches = (p: BoxParams): BoxParams => {
     const to = (v: number) => Math.round((v / 25.4) * 10000) / 10000;
@@ -115,6 +118,24 @@ describe('110090 Flap Details blue labels', () => {
         expect(at.dust.y).toBeGreaterThan(414); // bottom closure row
         expect(at.glue.x).toBeLessThan(25); // inside the glue flap
         expect(at.bleed.x).toBeGreaterThan(result.overallSize.width); // beside the sheet edge
+    });
+});
+describe('112100 Flap Details blue labels', () => {
+    it('shows plain blue G/W2/RW/K1/slot/bleed numbers on their own flaps', { timeout: 120_000 }, () => {
+        const p = box('barbie-favor-112100', 150, 93, 350, 0.5);
+        const result = generateDieline(p);
+        const all = flapGroups(p).flatMap((g) => flapMarks(result, p, 'outside', g.key));
+        expect(Object.fromEntries(all.map((m) => [m.key, m.text]))).toEqual({
+            glue: '16', glueAngle: '15°', lidFlap: '46', handleRadius: '56',
+            notchDepth: '22', slotWidth: '3', bleed: '3',
+        });
+        for (const m of all) expect([m.reference, m.thin], m.key).toEqual([true, true]);
+        const at = Object.fromEntries(all.map((m) => [m.key, m.at]));
+        expect(at.handleRadius.y).toBeLessThan(150); // on the handle ring, above the walls
+        expect(at.lidFlap.y).toBeLessThan(150); // on the handle base flap
+        expect(at.slotWidth.x).toBeLessThan(92.5); // on the tall side flap
+        expect(at.notchDepth.y).toBeGreaterThan(500); // bottom closure row
+        expect(at.glue.x).toBeGreaterThan(485.5); // inside the glue flap
     });
 });
 describe('flower lid 163020 flap details labels', () => {

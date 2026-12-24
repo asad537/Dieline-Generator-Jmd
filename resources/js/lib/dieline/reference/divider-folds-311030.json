@@ -1,0 +1,35 @@
+{
+  "pacdoraId": 311030,
+  "slug": "custom-dimensions-inserts-dividers-folds",
+  "style": "divider-folds",
+  "observed": "2026-12-24",
+  "source": "Downloaded Pacdora DXF inserts_dividers_folds_202_154_52_mm.dxf (browser download sess-1491846762, file 11)",
+  "sizeMode": "manufacture (crease to crease, as drawn)",
+  "lengthMm": 202,
+  "widthMm": 154,
+  "depthMm": 52,
+  "material": "corrugated-b",
+  "thicknessMm": 3,
+  "sheetMm": [516, 258],
+  "bleedMm": 5,
+  "bleedSheetMm": [526, 268],
+  "entities": { "cuts": 35, "folds": 12, "bleeds": 12 },
+  "marksMm": {
+    "base": [202, 154],
+    "centralWall": [52, 151],
+    "centreBand": 8,
+    "cornerFlap": 39,
+    "tieStrap": [30, 3],
+    "wallOverhangPastBaseCrease": 2,
+    "centralWallInsetFromFrontCrease": 1.5,
+    "strapCornerRadius": 1.5,
+    "bleedNotch": [20, 48.5]
+  },
+  "unverified": [
+    "live material/flute greyed sweep",
+    "alternate stock and edited-thickness DXF",
+    "inner/outer size mode switching",
+    "Pacdora flap Details defaults and bounds",
+    "3D open/close visual comparison against Pacdora"
+  ]
+}

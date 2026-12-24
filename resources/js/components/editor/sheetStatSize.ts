@@ -2,7 +2,7 @@ import { measuredDimensionValue } from '@/lib/dieline/geometry';
 
 // Use two-decimal labels for measured catalogue routes, including material checks.
 const preciseSheetRoutes = new Set([
-    'arc-overlap-lids-box', 'snap-lock-bottom-box', 'straight-tuck', 'reverse-tuck',
+    'arc-overlap-lids-box', 'snap-lock-bottom-box', 'tuck-end-box-snap-lock', 'straight-tuck', 'reverse-tuck',
     'shopping-bag', 'carry-handle-box', 'tuck-top-tray', 'hexagon-box', 'octagon-box',
     'envelope', 'drawer-box', 'lid-base-box', 'tray', 'mailer-box', 'flip-top-gift-box',
     'window-box', 'hanging-window-box', 'auto-lock-bottom-box', 'presentation-folder',
@@ -23,6 +23,7 @@ const preciseSheetRoutes = new Set([
     'four-corner-tray',
     'shipping-box',
     'custom-dimensions-inserts-dividers-one-piece',
+    'custom-dimensions-inserts-dividers-folds',
     'custom-dimensions-inserts-dividers-full-covered',
     'seal-end',
     'burger-box',
@@ -31,7 +32,7 @@ const preciseSheetRoutes = new Set([
     'luxury-box-with-lid',
     'flip-top-box',
     'pillow-box',
-    'custom-dimensions-flip-top-flip-covers', 'boxes-with-lid-flower-types',
+    'custom-dimensions-flip-top-flip-covers', 'boxes-with-lid-flower-types', 'box-with-lid-body-lotion',
 ]);
 
 /** Formats an already generated sheet in mm; never changes manufacturing inputs. */

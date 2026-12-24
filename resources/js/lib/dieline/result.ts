@@ -41,6 +41,8 @@ export type BuildOptions = {
     bleed?: number;
     /** The bleed is the customer's own and can be wide: keep its outline free of spurs. */
     tidyBleed?: boolean;
+    /** Pacdora DXF bleed wraps the glue flap too (106010). */
+    bleedIncludesGlue?: boolean;
     safe?: number;
     parts?: string[];
     foldPlane?: DielineResult['foldPlane'];
@@ -140,7 +142,7 @@ export function buildDielineResult(rawPanels: Panel[], options: BuildOptions = {
     // Glue flaps are unprinted so ink does not block adhesion; bleed wraps printable panels only.
     // Chipboard sheets (`*-board` parts) are cut, not printed: no bleed or safe zone.
     const board = (p: Panel) => !!p.part?.endsWith('-board');
-    const printable = panels.filter((p) => p.id !== 'glue' && !p.id.endsWith('-glue') && !board(p));
+    const printable = panels.filter((p) => (options.bleedIncludesGlue || (p.id !== 'glue' && !p.id.endsWith('-glue'))) && !board(p));
     const outline = union((printable.length ? printable : panels).map((p) => options.bleedPolygon?.(p) ?? p.polygon));
     const bleedPolys = offset(outline, bleed, options.tidyBleed);
     const safePolys = offset(safeAreas(panels.some((p) => !board(p)) ? panels.filter((p) => !board(p)) : panels), -safe);

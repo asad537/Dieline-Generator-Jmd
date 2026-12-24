@@ -963,9 +963,9 @@ export default function DielineCanvas({
         const marks = showFlaps && flapParams ? (readMarks ? readMarks(result, flapParams, side, flapFocus, trayOpenGroups) : flapParams.options?.buttonholeFaceCream ? buttonholeMarks(result, flapParams, side, flapFocus, trayOpenGroups) : flapParams.style === 'display' ? displayMarks(result, flapParams, side, flapFocus, trayOpenGroups) : flapParams.style === 'carry-handle' ? carryMarks(result, flapParams, side, flapFocus, trayOpenGroups) : flapParams.style === 'flip-top' ? flipTopMarks(result, flapParams, side, flapFocus, trayOpenGroups) : flapParams.style === 'gable' ? gableMarks(result, flapParams, side, flapFocus, trayOpenGroups) : flapParams.style === 'drawer' ? drawerMarks(result, flapParams, side, flapFocus, trayOpenGroups) : flapParams.style === 'self-lock-tray' ? selfLockMarks(result, flapParams, side, flapFocus, trayOpenGroups) : flapParams.style === 'hinged-lid-tray' ? pizzaMarks(result, flapParams, side, flapFocus, trayOpenGroups) : flapMarks(result, flapParams, side, flapFocus)) : [];
         const flaps = flapMarkObjects((showBleedLine || readMarks || flapParams?.style === 'rigid-double-door-open' ? marks : marks.filter(mark => mark.key !== 'bleed')).map((mark) => ({
             ...mark,
-            text: source.kind === 'parametric' && /^-?\d+(?:\.\d+)?$/.test(mark.text) && mark.key !== 'trayLongLocks' && mark.key !== 'trayShortLocks' && source.params.style !== 'tuck-lid-110090'
+            text: source.kind === 'parametric' && /^-?\d+(?:\.\d+)?$/.test(mark.text) && mark.key !== 'trayLongLocks' && mark.key !== 'trayShortLocks' && source.params.style !== 'tuck-lid-110090' && source.params.style !== 'christmas-heart-112060' && source.params.style !== 'polygonal-lid-181220' && source.params.style !== 'barbie-favor-112100'
                 ? `${mark.text} ${source.params.unit}` : mark.text,
-        })), result, !!readMarks, !!flapParams && ['fefco-0217', 'fefco-0300', 'fefco-0331', 'flower-lid-base'].includes(flapParams.style));
+        })), result, !!readMarks, !!flapParams && ['fefco-0217', 'fefco-0300', 'fefco-0331', 'flower-lid-base', 'square-lid-base', 'double-ears-lid-base'].includes(flapParams.style));
         flapLabels.current = readMarks ? [] : flaps.boxes;
         flapParts.current = flaps.parts;
         hintFlapMark(flaps.parts, useEditorStore.getState().flapHint);

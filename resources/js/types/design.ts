@@ -25,6 +25,7 @@ export type BoxStyle =
     | 'gable'
     | 'fefco-0217'
     | 'fefco-0409'
+    | 'fefco-0421'
     | 'auto-bottom'
     | 'four-corner-tray'
     | 'rigid-lid-base'
@@ -37,14 +38,12 @@ export type BoxStyle =
     | 'rigid-magnetic-gift'
     | 'rigid-flip-magnetic'
     | 'rigid-tube'
-    | 'rsc'
     | 'lid-base'
     | 'fefco-0300'
     | 'fefco-0331'
     | 'self-lock-tray'
     | 'hinged-lid-tray'
     | 'drawer'
-    | 'gable'
     | 'carry-handle'
     | 'flip-top'
     | 'display'
@@ -61,6 +60,7 @@ export type BoxStyle =
     | 'tuck-roof-type'
     | 'tuck-lid'
     | 'tuck-lid-110090'
+    | 'christmas-heart-112060'
     | 'tuck-bottom-buckles'
     | 'tuck-auto-lock-bottom'
     | 'cake-bag'
@@ -73,8 +73,19 @@ export type BoxStyle =
     | 'flip-top-insert'
     | 'gift-sleeve'
     | 'tuck-round-lock'
+    | 'tuck-snap-lock'
+    | 'back-open-auto-lock'
     | 'lock-lid-base'
     | 'flower-lid-base'
+    | 'flip-top-rectangle-150083'
+    | 'fefco-0421-150040'
+    | 'barbie-favor-112100'
+    | 'long-sleeve-drawer-360210'
+    | 'polygonal-lid-181220'
+    | 'four-sided-corner-flip-top'
+    | 'lotion-lid-36601009'
+    | 'square-lid-base'
+    | 'double-ears-lid-base'
     | 'flip-top-easy'
     | 'flip-top-renovate'
     | 'octagon-flip-top'
@@ -82,6 +93,7 @@ export type BoxStyle =
     | 'hook-window'
     | 'fish-hang'
     | 'insert-divider'
+    | 'divider-folds'
     | 'insert-covered'
     | 'insert-tuck'
     | 'insert-support'
@@ -93,6 +105,7 @@ export type BoxStyle =
     | 'envelope'
     | 'folder'
     | 'tree-holiday'
+    | 'long-sleeve-drawer'
     | 'insert';
 
 /** How the bottom of a carton closes: tuck flap, 1-2-3 snap lock, or pre-glued auto (crash) lock. */
@@ -156,7 +169,7 @@ export type BoxParams = {
     rigidLocalPreview?: true;
     /** Keep the original catalogue route when two entries share the same drawing. */
     doubleDoorAlias?: true;
-    rigidCoreProfile?: 360101 | 360180 | 361011 | 362011 | 36001004 | 362080 | 362081 | 36101102 | 366010;
+    rigidCoreProfile?: 360101 | 360180 | 361011 | 362011 | 36201105 | 36001004 | 362080 | 362081 | 36101102 | 366010;
     sleeve240012?: true;
     pillow187000?: true;
     sealEndStock?: string;
@@ -241,7 +254,7 @@ export type ExtendedCartonFlapKey =
     | 'roundLockGlue' | 'roundLockSide' | 'roundLockLidWall' | 'roundLockArch' | 'roundLockRise'
     | 'roundLockSlotWidth' | 'roundLockSlotHeight' | 'roundLockBottom' | 'roundLockRadius' | 'roundLockNeck'
     | 'renovateWing' | 'renovateLid' | 'renovateTip' | 'renovateSleeve' | 'renovateGlue'
-    | 'ampouleSlots' | 'petalDepth' | 'petalRadius';
+    | 'ampouleSlots' | 'petalDepth' | 'petalRadius' | 'polygonSides';
 
 export type FlapKey = FlapKeyBase | ReferenceFlapKey | ExtendedCartonFlapKey;
 

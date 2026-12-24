@@ -4,6 +4,7 @@ import { buildDielineResult } from '../result';
 import { localRigidDxf } from './rigid-local-dxf';
 import { rigidSizes } from './rigid';
 import { rectangularDrawerSheets } from './rigidDrawer362011';
+import { perfumeDrawerSheets } from './rigidDrawer36201105';
 import { squareDrawerPaths as drawerPaths, squareDrawerSheets } from './rigidDrawer36201101';
 import { dims } from './parts';
 
@@ -73,7 +74,7 @@ function linerPaperPanels(L: number, W: number): Panel[] {
     return [mk('liner-base', 'Liner Base', LINER, 'inside', rectXY(0, 0, Math.max(0.1, L), Math.max(0.1, W)))];
 }
 
-function drawerPaperPanels(L: number, W: number, H: number, board: number, measured = false): Panel[] {
+function drawerPaperPanels(L: number, W: number, H: number, board: number, measured = false, turnInTab?: number): Panel[] {
     const Lp = L + PAPER.base;
     const Wp = W + PAPER.base;
     const Hp = H + PAPER.wall;
@@ -86,7 +87,7 @@ function drawerPaperPanels(L: number, W: number, H: number, board: number, measu
     const corner = measured ? Math.max(2.5, board) : b;
     // Each return panel lines the inside of its wall. The reference cuts it
     // 2 mm shorter than the wall height, with a separate 5 mm floor tip.
-    const tab = Math.max(0.1, H - (measured ? board : 2));
+    const tab = Math.max(0.1, turnInTab ?? H - (measured ? board : 2));
     const tip = 5;
     // Corner overlap measured from the supplied drawer box dieline.
     const flapW = measured ? 15 : 12;
@@ -177,7 +178,7 @@ function drawerPaperPanels(L: number, W: number, H: number, board: number, measu
 // The sleeve shoulders, tooth pitch and short side slots differ.
 type SleeveTooling = { shoulder: number; pitch: number; slot: number };
 
-function sleevePaperPanels(L: number, W: number, H: number, board: number, clearance: number, turnIn: number, tooling?: SleeveTooling): Panel[] {
+function sleevePaperPanels(L: number, W: number, H: number, board: number, clearance: number, turnIn: number, tooling?: SleeveTooling, flaps?: { glue?: number; tuck?: number }): Panel[] {
     const measured = !!tooling;
     // Reference pattern allowances include a 2.5 mm board and 1.5 mm clearance.
     // Retain its paper offsets while changing its fit with the selected materials.
@@ -196,7 +197,7 @@ function sleevePaperPanels(L: number, W: number, H: number, board: number, clear
     // Keep the relief at the fold independent of the tab's reach.
     const tabRadius = measured ? board : Math.min(2, 2 * tabScale);
     const tabRootX = xt + tabRadius;
-    const tabEndX = xt + (measured ? 20 : 15 * tabScale);
+    const tabEndX = xt + (flaps?.glue ?? (measured ? 20 : 15 * tabScale));
     const sideDepth = tooling?.shoulder ?? 10 * shoulderScale;
     const wingW = H + 5.3 + boardAdjustment + clearanceAdjustment;
     const leftCorner = measured ? 0.5 : 0.5 * shoulderScale;
@@ -206,7 +207,7 @@ function sleevePaperPanels(L: number, W: number, H: number, board: number, clear
     const leftShoulder = measured ? sideDepth + Math.SQRT1_2 - 0.5 : 10.207 * shoulderScale;
     const wingInset = measured ? 0.5 : 0.7 * shoulderScale;
     // The top overlap spans both board edges plus the requested turn-in.
-    const topFlapH = measured ? 20 : Math.max(0.1, turnIn + 2 * board);
+    const topFlapH = flaps?.tuck ?? (measured ? 20 : Math.max(0.1, turnIn + 2 * board));
     const topFlapDx = measured ? 3.52654 : Math.min(2.76, Ws / 4);
     const P = (id: string, name: string, poly: XY[], link?: Link) => mk(id, name, SLEEVE, 'outside', poly, link);
     const panels: Panel[] = [];
@@ -539,16 +540,22 @@ export function generateRigidDrawer(params: BoxParams): DielineResult {
     const { L, W, D: H } = dims(params);
 
     const rectangular = rectangularDrawerSheets(params);
-    const sheets = rectangular ?? squareDrawerSheets(params);
-    const measured = !!sheets;
+    const perfume = perfumeDrawerSheets(params);
+    // 36201105 keeps its measured tooling (shoulder 14, notch pitch 34, side
+    // slot 18) when resized or re-boarded; only the default drawing is recorded.
+    const perfumeProfile = params.rigidCoreProfile === 36201105;
+    const sheets = rectangular ?? perfume ?? squareDrawerSheets(params);
+    const measured = !!sheets || perfumeProfile;
     const tooling = rectangular ? { shoulder: 15, pitch: 36, slot: 23 }
+        : perfumeProfile ? { shoulder: 14, pitch: 34, slot: 18 }
         : measured ? { shoulder: 20, pitch: 42, slot: 30 } : undefined;
+    const flapMm = (v: number | undefined) => v === undefined || !Number.isFinite(v) ? undefined : params.unit === 'in' ? v * 25.4 : v;
     const { panels, labels } = layoutRigidDrawer([
         drawerBoardPanels(L, W, H, measured ? s.board : undefined),
-        drawerPaperPanels(L, W, H, s.board, measured),
+        drawerPaperPanels(L, W, H, s.board, measured, perfumeProfile ? flapMm(params.flapSizes?.dust) : undefined),
         linerPaperPanels(L - 2 * s.board - 1, W - 2 * s.board - 1),
         sleeveBoardPanels(L, W, H, s.board, s.clearance, tooling),
-        sleevePaperPanels(L, W, H, s.board, s.clearance, s.turnIn, tooling),
+        sleevePaperPanels(L, W, H, s.board, s.clearance, s.turnIn, tooling, perfumeProfile ? { glue: flapMm(params.flapSizes?.glue), tuck: flapMm(params.flapSizes?.tuck) } : undefined),
     ]);
 
     const chipboard: ChipboardPiece[] = [
@@ -574,16 +581,16 @@ export function generateRigidDrawer(params: BoxParams): DielineResult {
         const y = outer.y + (peak.y - outer.y) * (x - outer.x) / (peak.x - outer.x);
         return [outer, pt(x, inner.y), pt(x, y)];
     };
-    const result = { ...buildDielineResult(panels, { parts, combinedSheet: true, sheetLabels: labels, bleedPolygon }), chipboard };
+    const result = { ...buildDielineResult(panels, { parts, combinedSheet: true, sheetLabels: labels, bleedPolygon, ...(perfumeProfile && flapMm(params.flapSizes?.bleed) !== undefined ? { bleed: flapMm(params.flapSizes?.bleed) } : {}) }), chipboard };
     if (sheets) {
         const drawing = drawerPaths(result, sheets);
-        return rectangular ? { ...drawing, drawerOpensRight: true } : drawing;
+        return rectangular || perfume ? { ...drawing, drawerOpensRight: true } : drawing;
     }
     const print = localRigidDxf(params);
-    if (!print.dxfBleed) return result;
+    if (!print.dxfBleed) return perfumeProfile ? { ...result, drawerOpensRight: true as const } : result;
 
     // The generic drawer's individual print export needs the same wedge relief
     // as the combined drawing. Other pieces have ordinary margins or bare board.
     const { cutPath, creasePaths, bleedPath } = buildDielineResult(panels.filter(p => p.part === DRAWER), { bleedPolygon });
-    return { ...result, ...print, partPaths: { drawer: { cutPath, creasePaths, bleedPath } } };
+    return { ...result, ...print, ...(perfumeProfile ? { drawerOpensRight: true as const } : {}), partPaths: { drawer: { cutPath, creasePaths, bleedPath } } };
 }

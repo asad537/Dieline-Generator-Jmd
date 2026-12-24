@@ -33,8 +33,12 @@ const TRAYS: BoxStyle[] = [
     'roll-lid-base', // the same
     'lock-lid-base', // the same
     'flower-lid-base', // 163020: paperboard only, corrugated disabled on Pacdora
+    'four-sided-corner-flip-top', // 151240: paperboard or thin flute, as the flip tops (greyed list unverified)
+    'square-lid-base', // 188260: paperboard hinged-lid box, corrugated greyed (stock list unverified)
+    'double-ears-lid-base', // 161013: double-wall lid and base trays with corner ears
     'flip-top-easy', // the same
     'flip-top-renovate', // 157080: white, kraft, art and corrugated grades listed
+    'flip-top-rectangle-150083', // 150083: tray with hinged flip lid, paperboard or flute (grades unverified)
     'cake-bag', // the same
     'cake-gable', // the same
     'tuck-top-display', // the same
@@ -42,17 +46,22 @@ const TRAYS: BoxStyle[] = [
     'macaron', // the same
     'gift-sleeve', // the same
     'tuck-round-lock', // 110080: white, kraft, art and corrugated grades all listed
+    'tuck-snap-lock', // 156004: tuck top + snap-lock bottom, paperboard or thin flute
+    'back-open-auto-lock', // 106010: same tuck-end family listing
     'insert-divider', // the same
+    'divider-folds', // 311030: folding divider grid, paperboard or flute (B-flute default)
     'insert-covered', // the same
     'insert-tuck', // the same
     'insert-support', // the same
     'mailer', // a mailer made of paperboard (its construction says folding)
     'tree-holiday', // 181600: paperboard or flute, as listed on Pacdora
+    'fefco-0421', // 150040: E-flute verified; other grades unverified
+    'polygonal-lid-181220', // 181220: material list unknown/unverified, no greyed table yet
 ];
 const PAPERS: BoxStyle[] = ['shopping-bag', 'envelope'];
 
 export function boxKind({ style, construction }: Pick<BoxParams, 'style' | 'construction'>): BoxKind {
-    if (construction === 'rigid' || style.startsWith('rigid-')) return 'rigid';
+    if (construction === 'rigid' || style.startsWith('rigid-') || style === 'lotion-lid-36601009') return 'rigid'; // 36601009 rigid lid & base
     if (construction === 'corrugated') return style === 'mailer' ? 'mailer' : 'corrugated';
     if (PAPERS.includes(style)) return 'paper';
     return TRAYS.includes(style) ? 'tray' : 'folding';

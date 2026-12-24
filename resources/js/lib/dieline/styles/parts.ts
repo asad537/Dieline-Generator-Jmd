@@ -151,8 +151,8 @@ export function roundedFlap(a: Pt, b: Pt, out: Pt, height: number, radius: numbe
  * Pacdora-style tuck flap: small relief step inward at both ends of the lid crease,
  * then straight sides up to rounded top corners.
  */
-function reliefCorner(corner: Pt, along: Pt, out: Pt, drop: number, available: number, radius = drop * 0.7, precise = false): Pt[] {
-    const r = Math.min(radius, drop, available * (precise ? 1 : .5));
+function reliefCorner(corner: Pt, along: Pt, out: Pt, drop: number, available: number, radius?: number, precise = false): Pt[] {
+    const r = Math.min(radius ?? drop * 0.7, drop, available * (precise ? 1 : .5));
     if (r <= 0) return [corner];
     const center = sub(sub(corner, scale(along, r)), scale(out, r));
     const samples = precise ? 20 : 4;

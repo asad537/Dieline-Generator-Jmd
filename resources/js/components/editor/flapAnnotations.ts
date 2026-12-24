@@ -287,6 +287,48 @@ export function flapMarks(result: DielineResult, params: BoxParams | null, side:
         ];
         return (focus ? marks.filter((mark) => mark.group === focus) : marks).map((mark) => ({ ...mark, thin: true }));
     }
+    if (params.style === 'flip-top-rectangle-150083') {
+        // Pacdora Details style: plain blue numbers on the dieline at each flap,
+        // clickable to edit, matching the Flap Details fields one-for-one.
+        const fields = flapFields(params);
+        const panel = (id: string) => result.panels.find((q) => q.id === id);
+        const [gusset, lidSide, lidReturn, tuck, wing, base] =
+            ['gusset-front-left', 'lid-side-left', 'lid-return-left', 'tuck', 'tuck-wing-left', 'base'].map(panel);
+        if (!gusset || !lidSide || !lidReturn || !tuck || !wing || !base) return [];
+        const b = (q: typeof gusset) => bounds([q.polygon]);
+        const [gb, ab, rb, tb, wb, bb] = [b(gusset), b(lidSide), b(lidReturn), b(tuck), b(wing), b(base)];
+        const font = fontFor(result) * 0.55;
+        const mirror = (q: Pt) => side === 'inside' ? { x: result.overallSize.width - q.x, y: q.y } : q;
+        const seg = (a: Pt, z: Pt) => {
+            const [ma, mz] = [mirror(a), mirror(z)];
+            return { a: ma.x + ma.y <= mz.x + mz.y ? ma : mz, b: ma.x + ma.y <= mz.x + mz.y ? mz : ma };
+        };
+        const mark = (group: FlapGroupKey, key: FlapKey, at: Pt, extra: Pick<FlapMark, 'line' | 'to'> = {}): FlapMark & { group: FlapGroupKey } =>
+            ({ group, key, text: String(fields[key].value), at: mirror(at), ...extra, font, thin: true, reference: true });
+        const gussetY = gb.minY + gb.height * 0.55;
+        const lidY = ab.minY + ab.height * 0.3;
+        const marks: (FlapMark & { group: FlapGroupKey })[] = [
+            mark('cornerFlap', 'cornerFlap', { x: (gb.minX + gb.maxX) / 2, y: gussetY - font * 1.1 },
+                { line: seg({ x: gb.minX, y: gussetY }, { x: gb.maxX, y: gussetY }) }),
+            mark('cornerFlap', 'cornerRadius', { x: gb.minX + font * 2, y: gb.maxY - font * 1.6 },
+                { to: mirror({ x: gb.minX + font * 0.4, y: gb.maxY - font * 0.4 }) }),
+            mark('lidFlap', 'lidFlap', { x: (ab.minX + ab.maxX) / 2, y: lidY - font * 1.1 },
+                { line: seg({ x: ab.minX, y: lidY }, { x: ab.maxX, y: lidY }) }),
+            mark('lidFlap', 'innerWall', { x: (rb.minX + rb.maxX) / 2, y: lidY - font * 1.1 },
+                { line: seg({ x: rb.maxX - toMm(fields.innerWall.value, params.unit), y: lidY }, { x: rb.maxX, y: lidY }) }),
+            mark('lidFlap', 'slotLength', { x: rb.minX + font * 2.2, y: (rb.minY + rb.maxY) / 2 },
+                { line: seg({ x: rb.minX + font * 0.8, y: (rb.minY + rb.maxY) / 2 - toMm(fields.slotLength.value, params.unit) / 2 },
+                    { x: rb.minX + font * 0.8, y: (rb.minY + rb.maxY) / 2 + toMm(fields.slotLength.value, params.unit) / 2 }) }),
+            mark('tuck', 'tuck', { x: (tb.minX + tb.maxX) / 2, y: (tb.minY + tb.maxY) / 2 },
+                { line: seg({ x: (tb.minX + tb.maxX) / 2, y: tb.minY }, { x: (tb.minX + tb.maxX) / 2, y: tb.maxY }) }),
+            mark('tuck', 'wing', { x: (wb.minX + wb.maxX) / 2, y: (wb.minY + wb.maxY) / 2 - font * 1.1 },
+                { line: seg({ x: wb.minX, y: (wb.minY + wb.maxY) / 2 }, { x: wb.maxX, y: (wb.minY + wb.maxY) / 2 }) }),
+            mark('bleed', 'bleed', { x: bb.minX + font * 3, y: bb.maxY - font * 1.8 },
+                { to: mirror({ x: bb.minX + font * 3, y: bb.maxY + toMm(fields.bleed.value, params.unit) }) }),
+        ];
+        return focus ? marks.filter((m) => m.group === focus)
+            : marks.filter((m) => !['cornerRadius', 'innerWall', 'slotLength', 'wing'].includes(m.key));
+    }
     if (params.style === 'flip-top-renovate') {
         // Pacdora Details style: plain blue numbers on the dieline at each flap,
         // clickable to edit, matching the Flap Details fields one-for-one.
@@ -355,6 +397,41 @@ export function flapMarks(result: DielineResult, params: BoxParams | null, side:
         marks.push({ key: 'bleed', text: text('bleed'), at: mirror({ x: base.maxX - font * 5, y: b.minY + font * 1.6 }), to: mirror({ x: base.maxX - font, y: b.minY - bleedSize }) });
         return focus ? marks.filter((mark) => mark.key === focus) : marks;
     }
+    if (params.style === 'tuck-snap-lock') {
+        // Pacdora 156004 Details: blue numbers at each flap (glue 15,
+        // tuck 28, dust 22, snap 15, bleed), updating with the field.
+        const fields = flapFields(params);
+        const panel = (id: string) => result.panels.find((p) => p.id === id);
+        const [tuckP, dustP, snapP, glueP, tongueP] =
+            ['top-tuck', 'snap-side-1', 'snap-flap', 'glue-1', 'snap-tongue'].map(panel);
+        if (!tuckP || !dustP || !snapP || !glueP || !tongueP) return [];
+        const [tuck, dust, glue, tongue] = [tuckP, dustP, glueP, tongueP].map((p) => bounds([p.polygon]));
+        const font = fontFor(result) * 0.65;
+        const mirror = (p: Pt): Pt => (side === 'inside' ? { x: result.overallSize.width - p.x, y: p.y } : p);
+        const text = (key: FlapKey) => `${fields[key].value} ${fields[key].unit}`;
+        const mm = (key: FlapKey) => toMm(fields[key].value, params.unit);
+        type Mark = FlapMark & { group: FlapGroupKey };
+        const line = (group: FlapGroupKey, key: FlapKey, at: Pt, a: Pt, b: Pt): Mark =>
+            ({ group, key, text: text(key), at: mirror(at), line: { a: mirror(a), b: mirror(b) }, font, thin: true, reference: true });
+        const cx = (tuck.minX + tuck.maxX) / 2;
+        const marks: Mark[] = [
+            // Tuck 28: tab tip to the finger-notch foot below the lid edge.
+            line('tuck', 'tuck', { x: cx + font * 3.2, y: tuck.minY + mm('tuck') / 2 },
+                { x: cx, y: tuck.minY }, { x: cx, y: tuck.minY + mm('tuck') }),
+            // Dust 22: measured down the snap side flap from its crease.
+            line('dust', 'dust', { x: dust.minX + dust.width * 0.25 + font * 3.2, y: dust.minY + mm('dust') / 2 },
+                { x: dust.minX + dust.width * 0.25, y: dust.minY }, { x: dust.minX + dust.width * 0.25, y: dust.minY + mm('dust') }),
+            // Snap 15: measured along the snap tongue from its fold.
+            line('snap', 'lock', { x: tongue.maxX + font * 3.2, y: tongue.minY + mm('lock') / 2 },
+                { x: tongue.maxX, y: tongue.minY }, { x: tongue.maxX, y: tongue.minY + mm('lock') }),
+            // Glue 15: overlap width at the inner glue panel's free edge.
+            line('glue', 'glue', { x: glue.minX + mm('glue') / 2, y: (glue.minY + glue.maxY) / 2 + font * 2 },
+                { x: glue.minX, y: (glue.minY + glue.maxY) / 2 }, { x: glue.minX + mm('glue'), y: (glue.minY + glue.maxY) / 2 }),
+            line('bleed', 'bleed', { x: dust.minX + font * 3.2, y: dust.maxY - font * 2 },
+                { x: dust.minX, y: dust.maxY }, { x: dust.minX - mm('bleed'), y: dust.maxY }),
+        ];
+        return (focus ? marks.filter((mark) => mark.group === focus) : marks).map(({ group: _group, ...mark }) => mark);
+    }
     if (params.style === 'tuck-round-lock') {
         // Pacdora 110080 Details: every flap size is a blue number on the
         // dieline at its flap (glue, side strip, lid wall, arch, slot,
@@ -400,9 +477,9 @@ export function flapMarks(result: DielineResult, params: BoxParams | null, side:
     }
     const fields = flapFields(params);
     const font = fontFor(result);
-    // Pacdora 110090 Details shows plain blue numbers on the flaps, no chip and no
+    // Pacdora 110090 / 181220 Details show plain blue numbers on the flaps, no chip and no
     // unit (the unit is in the Details panel), like its other templates.
-    const pacdora110090 = params.style === 'tuck-lid-110090';
+    const pacdora110090 = params.style === 'tuck-lid-110090' || params.style === 'fefco-0421' || params.style === 'christmas-heart-112060' || params.style === 'polygonal-lid-181220' || params.style === 'barbie-favor-112100' || params.rigidCoreProfile === 36201105 || params.style === 'back-open-auto-lock';
     const text = (key: FlapKey) => {
         const { value, unit } = fields[key];
         if (pacdora110090) return unit === '°' ? `${value}°` : `${value}`;

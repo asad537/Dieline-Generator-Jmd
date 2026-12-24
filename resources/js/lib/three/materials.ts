@@ -273,6 +273,7 @@ const DEFAULT_MATERIALS: Record<BoxKind, string[]> = {
  */
 export function materialFor(params: BoxParams, current: Design['material']): Design['material'] {
     if (params.style === 'octagon-flip-top') return 'corrugated-e';
+    if (params.style === 'divider-folds') return 'corrugated-b'; // 311030 opens on B-flute
     if (params.options?.lockFlipTop || params.options?.bodyLotion) return 'white-350g';
     if (params.options?.arcOverlap || params.options?.perfumeLid) return 'corrugated-e';
     if (params.style === 'tuck-tongue-inserts') return 'corrugated-e';
@@ -395,7 +396,7 @@ export function materialGroupsFor(params: BoxParams | null): MaterialGroup[] {
     }
     const place = (item: MaterialOption) => (params.style === 'tray-handles' && item.value === 'kraft-350g' ? 1 : item.disabled ? (item.value === 'kraft-120g' ? 0 : item.customizable ? 2 : 3) : item.customizable ? 2 : 1);
     let shown = items;
-    if (params.style === 'tuck-lid-110090') {
+    if (params.style === 'tuck-lid-110090' || params.style === 'christmas-heart-112060') {
         // Show this template's swept calipers in the labels.
         shown = shown.map((item) => {
             const mm = catalogueCaliper(params, item.value, item.thicknessMm);
@@ -490,7 +491,7 @@ const COLOUR_RANGE: Record<string, readonly [number, number]> = { white: [0.2, 0
  * box's wrap, a custom colour, a material an admin has added): then only the editor's general limits hold.
  */
 export function thicknessRange(params: BoxParams | null, material: string): ThicknessRange | null {
-    if (params?.style === 'tuck-round-lock') {
+    if (params?.style === 'tuck-round-lock' || params?.style === 'tuck-snap-lock') {
         // Pacdora 110080 sweep 2026-12-23: thickness is editable inside each
         // stock's range, never locked to the selection caliper.
         const ranges: Record<string, readonly [number, number]> = {
@@ -506,6 +507,22 @@ export function thicknessRange(params: BoxParams | null, material: string): Thic
     // the deployed material library names the stock with a caliper suffix
     // (e.g. corrugated-b-275), which otherwise fell through to a locked
     // fixed-thickness spec. Fixed paper weights keep their own caliper.
+    // 151240: thickness editable inside the same ranges as the
+    // verified flip tops — flutes in their flute range, customs in theirs.
+    if (params?.style === 'four-sided-corner-flip-top') {
+        const slug = material.toLowerCase();
+        if (slug.includes('custom')) {
+            if (slug.includes('art')) return { min: 0.2, max: 0.5, fixed: false };
+            if (slug.includes('corrugated') || slug.includes('flute')) return { min: CUSTOM_FLUTE_MIN, max: 3, fixed: false };
+            return { min: 0.2, max: 0.8, fixed: false };
+        }
+        const flute = /(?:corrugated-|^)(n|f|e|b)(?:-flute|flute)?(?:-|$)/.exec(slug)?.[1]
+            ?? /^([nfeb])-flute/.exec(slug)?.[1];
+        if (flute && FLUTE_RANGE[flute]) {
+            const [min, max] = FLUTE_RANGE[flute];
+            return { min, max, fixed: false };
+        }
+    }
     if (params?.style === 'flip-top-renovate') {
         const slug = material.toLowerCase();
         if (slug.includes('custom')) {
@@ -520,7 +537,7 @@ export function thicknessRange(params: BoxParams | null, material: string): Thic
             return { min, max, fixed: false };
         }
     }
-    if (params?.style === 'tuck-lid-110090' && material === 'corrugated-custom') return { min: 0.8, max: 4, fixed: false };
+    if ((params?.style === 'tuck-lid-110090' || params?.style === 'christmas-heart-112060') && material === 'corrugated-custom') return { min: 0.8, max: 4, fixed: false };
     // 110090: flutes stay editable inside their Pacdora range (B-flute 2.5~3, as
     // the user screenshot shows), paper customs inside theirs; only fixed-weight
     // paper grades lock, via the generic rules below.
@@ -543,6 +560,11 @@ export function thicknessRange(params: BoxParams | null, material: string): Thic
         if (material === 'corrugated-f') return { min: 1, max: 1, fixed: true };
         if (material === 'white-custom' || material === 'kraft-custom') return { min: .1, max: .8, fixed: false };
         if (material === 'art-custom') return { min: .1, max: .5, fixed: false };
+    }
+    if (params?.style === 'square-lid-base') {
+        // 188260 (DXF only at t=0.5): paperboard only, thickness editable 0.1-0.5 mm
+        // like the other paperboard lid & base boxes, never locked to the grade.
+        if (/^(white|kraft|art)-/.test(material)) return { min: .1, max: .5, fixed: false };
     }
     if (params?.style === 'flower-lid-base' && params.measuredPaperPreset) {
         // Pacdora 163020 (design-area sweep 2026-12-23): every custom stock ranges 0.1-0.5 mm

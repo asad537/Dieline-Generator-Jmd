@@ -40,7 +40,7 @@ export default function EditorSidebar({
     const octagon = useEditorStore((s) => s.design.source.kind === 'parametric' && s.design.source.params.style === 'polygon' && s.design.source.params.options?.sides === 8);
     const setActiveTab = useEditorStore((s) => s.setActiveTab);
     const doubleDoor = useEditorStore((s) => s.design.source.kind === 'parametric' && !!s.design.source.params.options?.doubleDoor);
-    const hideFlaps = useEditorStore((s) => s.design.source.kind === 'parametric' && ['burger', 'tuck-top-display', 'rigid-lid-base', 'rigid-magnetic', 'rigid-drawer', 'rigid-shoulder', 'rigid-book', 'hexagon-tuck-variation', 'tray-handles', 'tuck-tongue-inserts', 'tuck-roof-type', 'tuck-lid', 'hanging-display', 'hook-window', 'fish-hang', 'insert-divider', 'insert-covered', 'insert-tuck', 'rigid-magnetic-gift', 'rigid-flip-magnetic'].includes(s.design.source.params.style));
+    const hideFlaps = useEditorStore((s) => s.design.source.kind === 'parametric' && s.design.source.params.rigidCoreProfile !== 36201105 && ['burger', 'tuck-top-display', 'rigid-lid-base', 'rigid-magnetic', 'rigid-drawer', 'rigid-shoulder', 'rigid-book', 'hexagon-tuck-variation', 'tray-handles', 'tuck-tongue-inserts', 'tuck-roof-type', 'tuck-lid', 'hanging-display', 'hook-window', 'fish-hang', 'insert-divider', 'insert-covered', 'insert-tuck', 'rigid-magnetic-gift', 'rigid-flip-magnetic'].includes(s.design.source.params.style));
     const [mobileOpen, setMobileOpen] = useState(false);
     const [collapsed, setCollapsed] = useState(false);
     useEffect(() => {

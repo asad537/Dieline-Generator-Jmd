@@ -9,6 +9,7 @@ import { generateTuckTopDisplay } from './styles/tuck-top-display';
 import { generateCube } from './styles/cube';
 import { generateFivePanelFolder } from './styles/corrugated';
 import { generateFefco0409 } from './styles/fefco-0409';
+import { generateFefco0421_150040 } from './styles/fefco-0421-150040';
 import { generateEnvelope, generateFolder } from './styles/flat';
 import { generateSealEnd } from './styles/folding-extra';
 import { generateEditorFourCorner } from './styles/fourCorner120100';
@@ -16,16 +17,28 @@ import { generateCarryHandle, generateFlipTop, generateGable } from './styles/ha
 import { generateHexLidBase } from './styles/hex-lid-base';
 import { generateGiftSleeve } from './styles/gift-sleeve';
 import { generateTuckRoundLock } from './styles/tuck-round-lock';
+import { generateTuckSnapLock } from './styles/tuck-snap-lock-156004';
+import { generateBackOpen106010 } from './styles/backOpen106010';
 import { generateRollLidBase } from './styles/roll-lid-base';
 import { generateLockLidBase } from './styles/lock-lid-base';
 import { generateFlipTopRenovate } from './styles/flip-top-renovate';
+import { generateFlipTopRectangle150083 } from './styles/flip-top-rectangle-150083';
 import { generateFlowerLidBase } from './styles/flower-lid-base';
+import { generateChristmasHeart112060 } from './styles/christmas-heart-112060';
+import { generateBarbieFavor112100 } from './styles/barbie-favor-112100';
+import { generateLongSleeveDrawer360210 } from './styles/long-sleeve-drawer-360210';
+import { generatePolygonalLid181220 } from './styles/polygonal-lid-181220';
+import { generateFourSidedCornerFlipTop } from './styles/four-sided-corner-flip-top';
+import { generateLotionLid36601009 } from './styles/lotionLid36601009';
+import { generateSquareLidBase } from './styles/square-lid-base';
+import { generateDoubleEarsLidBase } from './styles/double-ears-lid-base';
 import { generateFlipTopEasy } from './styles/flip-top-easy';
 import { generateOctagonFlipTop, matchesOctagon158080 } from './styles/octagon-flip-top';
 import { generateHangingDisplay } from './styles/hanging-display';
 import { generateHookWindow } from './styles/hook-window';
 import { generateFishHang } from './styles/fish-hang';
 import { generateInsertDivider } from './styles/insert-divider';
+import { generateDividerFolds } from './styles/divider-folds';
 import { generateInsertCovered } from './styles/insert-covered';
 import { generateInsertTuck } from './styles/insert-tuck';
 import { measuredCartonStock } from '../three/boxStock';
@@ -94,6 +107,7 @@ const GENERATORS: Partial<Record<BoxStyle, Generator>> = {
     'half-slotted': generateSlotted,
     'five-panel-folder': generateFivePanelFolder,
     'fefco-0409': generateFefco0409,
+    'fefco-0421': generateFefco0421_150040,
     'seal-end': generateSealEnd,
     'auto-bottom': generateAutoBottom,
     'four-corner-tray': generateEditorFourCorner,
@@ -143,12 +157,22 @@ const GENERATORS: Partial<Record<BoxStyle, Generator>> = {
     'tuck-roof-type': generateGiftTuck,
     'tuck-lid': generateGiftTuck,
     'tuck-lid-110090': generateTuckLid110090,
+    'christmas-heart-112060': generateChristmasHeart112060,
     'tuck-bottom-buckles': generateGiftTuck,
     'tuck-auto-lock-bottom': generateGiftTuck,
     'hex-lid-base': generateHexLidBase,
     'roll-lid-base': generateRollLidBase,
     'lock-lid-base': generateLockLidBase,
     'flower-lid-base': generateFlowerLidBase,
+    'flip-top-rectangle-150083': generateFlipTopRectangle150083,
+    'fefco-0421-150040': generateFefco0421_150040,
+    'barbie-favor-112100': generateBarbieFavor112100,
+    'long-sleeve-drawer-360210': generateLongSleeveDrawer360210,
+    'polygonal-lid-181220': generatePolygonalLid181220,
+    'four-sided-corner-flip-top': generateFourSidedCornerFlipTop,
+    'lotion-lid-36601009': generateLotionLid36601009,
+    'square-lid-base': generateSquareLidBase,
+    'double-ears-lid-base': generateDoubleEarsLidBase,
     'flip-top-easy': generateFlipTopEasy,
     'flip-top-renovate': generateFlipTopRenovate,
     'octagon-flip-top': generateOctagonFlipTop,
@@ -156,15 +180,19 @@ const GENERATORS: Partial<Record<BoxStyle, Generator>> = {
     'hook-window': generateHookWindow,
     'fish-hang': generateFishHang,
     'insert-divider': generateInsertDivider,
+    'divider-folds': generateDividerFolds,
     'insert-covered': generateInsertCovered,
     'insert-tuck': generateInsertTuck,
     'insert-support': generateInsertSupport,
     'gift-sleeve': generateGiftSleeve,
     'tuck-round-lock': generateTuckRoundLock,
+    'tuck-snap-lock': generateTuckSnapLock,
+    'back-open-auto-lock': generateBackOpen106010,
     envelope: generateEnvelope,
     folder: generateFolder,
     insert: generateInsert,
     'tree-holiday': generateTreeHoliday,
+    'long-sleeve-drawer': generateLongSleeveDrawer360210,
 };
 
 // Default product params are reused by the style-card previews and the active editor. Reuse
@@ -191,8 +219,12 @@ export const STYLE_OPTIONS: Partial<Record<BoxStyle, (keyof BoxOptions)[]>> = {
     polygon: ['sides', 'window'],
     envelope: ['window'],
     'tuck-round-lock': ['window'],
+    'tuck-snap-lock': ['window'],
+    'back-open-auto-lock': ['window'],
     'flip-top-renovate': ['window'],
+    'flip-top-rectangle-150083': ['window'],
     'tuck-lid-110090': ['window'],
+    'christmas-heart-112060': ['window'],
     insert: ['holes'],
 };
 
@@ -296,7 +328,7 @@ export function validateParams(params: BoxParams): string[] {
     // The measured 310190 multiwall sheets exceed the usual 10 mm limit.
     // The 13 mm BAA profile also reaches a quarter of the 52 mm depth.
     // Require the exact stock, caliper, unedited flaps and Manufacture dimensions.
-    const thickInsert = t > LIMITS.thickness.max && (isTuck310190(params) || (params.style === 'tuck-lid-110090' && t <= 15));
+    const thickInsert = t > LIMITS.thickness.max && (isTuck310190(params) || ((params.style === 'tuck-lid-110090' || params.style === 'christmas-heart-112060') && t <= 15));
     // 110080 lists multiwall flutes up to AAA (15 mm) and its factory width is
     // only 10 mm; listed grades beyond white 300/350/400g are unverified.
     // 157080 corrugated is enabled only to B-flute (3 mm); past that greyed.

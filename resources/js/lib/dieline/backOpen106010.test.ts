@@ -1,0 +1,195 @@
+import { describe, expect, it } from 'vitest';
+import { buildOverallDimensionSpecs, pickBasicDimensions } from '@/components/editor/dielineAnnotations';
+import { flapMarks } from '@/components/editor/flapAnnotations';
+import type { BoxParams } from '@/types/design';
+import { dielineToDxf } from '../export/dxf';
+import { buildPrintPdf } from '../export/pdf';
+import { dielineToSvg } from '../export/svg';
+import { boxStock } from '../three/boxStock';
+import { buildFoldTree, panelMatrices, styleOrientation } from '../three/foldTree';
+import { foldShape } from '../three/foldShape';
+import { thicknessRange } from '../three/materials';
+import { catalogueMeasurement, drawingForMaterial, isManufactureTemplate } from './catalogueMeasurements';
+import { bounds, flapFields, flapGroups, generateDieline, isStyleSupported } from './index';
+
+// Pacdora 106010 back-open auto-lock bottom, from the Pacdora DXF
+// downloaded 2026-12-24 (back_open_boxes_auto_lock_bottom_
+// 120.6_60.6_161.6_mm.dxf; two copies of the net offset 30/60):
+// 350g white paperboard t=0.5, Manufacture 120.6 x 60.6 x 161.6 mm,
+// sheet 377.9 x 284.75, bleed 3. Lid hinged on the FRONT panel
+// (tuck inserts at the back), glue 16, tuck 15, dust 38, auto-lock
+// hook 18 past W/2. Coordinates below are DXF cuts/folds with
+// y flipped (287.75 - y). Live greyed sweep remains unverified.
+const base: BoxParams = {
+    style: 'back-open-auto-lock', length: 120.6, width: 60.6, depth: 161.6,
+    thickness: 0.5, unit: 'mm', construction: 'folding',
+};
+const fresh = catalogueMeasurement(base, 'back-open-auto-lock')!;
+
+describe('106010 back-open auto-lock bottom', () => {
+    it('preset: 120.6 x 60.6 x 161.6, white-350g, Manufacture, standard flaps', () => {
+        expect(isStyleSupported('back-open-auto-lock')).toBe(true);
+        expect(fresh.material).toBe('white-350g');
+        expect(fresh.params).toMatchObject({ ...base, flapSizes: { standard: true }, measuredPaperPreset: true });
+        expect(isManufactureTemplate(fresh.params)).toBe(true);
+        expect(drawingForMaterial(fresh.params, 'corrugated-e').measuredEditorStock).toBe('corrugated-e');
+    });
+
+    it('DXF pattern: lid hinged on front (back-open), dust + glue, auto-lock bottom, no front lock tab', { timeout: 30000 }, () => {
+        const sheet = generateDieline(fresh.params);
+        const ids = sheet.panels.map((p) => p.id);
+        expect(ids).toEqual(expect.arrayContaining([
+            'back', 'side-1', 'front', 'side-2', 'glue', 'top-lid', 'top-tuck',
+            'top-dust-1', 'top-dust-2', 'bottom-side-1', 'bottom-side-2',
+            'bottom-back', 'bottom-back-hook', 'bottom-back-glue-tab',
+            'bottom-front', 'bottom-front-hook', 'bottom-front-glue-tab',
+        ]));
+        expect(ids).not.toContain('front-lock-tab');
+        const panel = (id: string) => sheet.panels.find((p) => p.id === id)!;
+        expect(panel('top-lid').parentId).toBe('front');
+        // DXF folds (y flipped): lid crease, tuck crease, dust creases,
+        // wall creases stopping 0.2 above the bottom crease, diagonal
+        // auto-lock glue-tab creases.
+        expect(sheet.creasePaths).toHaveLength(14);
+        expect(sheet.creasePaths).toEqual(expect.arrayContaining([
+            'M197.2 74.85 L317.8 74.85', 'M205.2 15 L309.8 15',
+            'M137.02 75.35 L196.135 75.35', 'M318.865 75.35 L377.9 75.35',
+            'M16 75.35 L16 236.25', 'M136.6 75.35 L136.6 236.25',
+            'M197.2 74.85 L197.2 236.25', 'M317.8 74.85 L317.8 236.25',
+            'M16.4 236.45 L136.2 236.45', 'M137 236.45 L196.8 236.45',
+            'M197.6 236.45 L317.4 236.45', 'M318.2 236.45 L377.9 236.45',
+            'M106.254 266.75 L130.72 242.284', 'M287.454 266.75 L311.92 242.284',
+        ]));
+        // DXF cut corners: tuck, dust feet/shoulders/tops, glue foot,
+        // auto-lock hook/tab/side-flap feet.
+        const cut = sheet.cutPath;
+        for (const pt of ['197.7 14.25', '317.3 14.25', '205.7 0', '309.3 0',
+            '136.9 69.35', '139.9 66.35', '153.754 37.35', '192.7 37.35', '193.7 71.85',
+            '321.3 71.85', '322.3 37.35', '361.046 37.35', '374.9 66.35', '377.9 69.35',
+            '0 79.637', '20.699 284.75', '62.3 284.75', '76.3 269.09', '124.254 284.75',
+            '134.6 246.164', '148.028 266.75', '166.5 266.75', '329.228 266.75', '347.6 266.75',
+        ]) expect(cut, pt).toContain(pt);
+        expect(sheet.dxfBleed).toBe(true);
+        expect(panel('top-tuck').parentId).toBe('top-lid');
+        expect(panel('bottom-back-glue-tab').hinge).toBeTruthy();
+        expect(sheet.overallSize).toEqual({ width: 377.9, height: 284.75 });
+        expect(sheet.bleed).toBe(3);
+        expect(sheet.cutPath).not.toMatch(/NaN|Infinity/);
+        expect(sheet.creasePaths.length).toBeGreaterThan(10);
+        expect(sheet.bleedPath).toBeTruthy();
+        expect(bounds([panel('front').polygon]).width).toBeCloseTo(120.6, 5);
+    });
+
+    it('every material grade/flute + edited thickness changes geometry; bleed paper 3 / corrugated 5', () => {
+        const grades: [string, number][] = [
+            ['art-200g', 0.2], ['kraft-190g', 0.26], ['white-210g', 0.27], ['art-350g', 0.32],
+            ['kraft-250g', 0.33], ['white-250g', 0.35], ['white-300g', 0.42], ['kraft-350g', 0.46],
+            ['white-350g', 0.5], ['white-400g', 0.55],
+            ['corrugated-n', 1], ['corrugated-f', 1.2], ['corrugated-e', 1.5], ['corrugated-b', 3],
+        ];
+        const heights = new Set<number>();
+        for (const [stock, t] of grades) {
+            expect(boxStock(fresh.params, stock), stock).toBe('on');
+            const sheet = generateDieline({ ...fresh.params, thickness: t, measuredEditorStock: stock });
+            expect(sheet.bleed, stock).toBe(stock.startsWith('corrugated-') ? 5 : 3);
+            expect(sheet.cutPath, stock).not.toMatch(/NaN|Infinity/);
+            heights.add(sheet.overallSize.height);
+        }
+        expect(heights.size).toBeGreaterThan(8);
+        // Thickness decreased and increased on the same flute.
+        const thin = generateDieline({ ...fresh.params, thickness: 1.1, measuredEditorStock: 'corrugated-e' });
+        const thick = generateDieline({ ...fresh.params, thickness: 2, measuredEditorStock: 'corrugated-e' });
+        expect(thin.cutPath).not.toBe(thick.cutPath);
+        expect(thin.bleed).toBe(5);
+        // Editable thickness ranges, not locked.
+        expect(thicknessRange(fresh.params, 'corrugated-e')).toMatchObject({ fixed: false });
+        expect(thicknessRange(fresh.params, 'white-custom')).toMatchObject({ fixed: false });
+    }, 30000);
+
+    it('greyed grades stay greyed: kraft-120g and flutes past B', () => {
+        for (const slug of ['kraft-120g', 'corrugated-c', 'corrugated-be', 'corrugated-a', 'corrugated-bb', 'corrugated-aaa']) {
+            expect(boxStock(fresh.params, slug), slug).toBe('greyed');
+        }
+        for (const slug of ['white-custom', 'kraft-custom', 'art-custom', 'corrugated-custom']) {
+            expect(boxStock(fresh.params, slug), slug).toBe('on');
+        }
+    });
+
+    it('flap Details groups/fields and blue flap labels on the dieline', { timeout: 30000 }, () => {
+        const groups = flapGroups(fresh.params);
+        expect(groups.map((g) => g.key)).toEqual(['glue', 'tuck', 'dust', 'autoLock', 'bleed']);
+        const fields = flapFields(fresh.params);
+        expect(fields.glue.value).toBe(16);
+        expect(fields.tuck.value).toBe(15);
+        expect(fields.dust.value).toBe(38);
+        expect(fields.autoHook.value).toBe(18);
+        expect(fields.bleed.value).toBe(3);
+        const corr = { ...fresh.params, thickness: 1.5, measuredEditorStock: 'corrugated-e' };
+        expect(flapFields(corr).bleed.value).toBe(5);
+        const sheet = generateDieline(fresh.params);
+        const marks = flapMarks(sheet, fresh.params, 'outside', null);
+        expect(marks.length).toBeGreaterThanOrEqual(4);
+        expect(marks.every((m) => m.reference && m.thin)).toBe(true);
+        // Blue labels carry the DXF flap sizes: glue 16, tuck 15, dust 38,
+        // auto-lock hook 18, bleed 3.
+        const texts = marks.map((m) => m.text);
+        for (const label of ['16', '15', '38', '18', '3']) expect(texts, label).toContain(label);
+        // Edited flap size regenerates the net.
+        const edited = generateDieline({ ...fresh.params, flapSizes: { standard: true, tuck: 12 } });
+        expect(edited.overallSize.height).not.toBe(sheet.overallSize.height);
+        for (const flapSizes of [{ glue: 12 }, { dust: 30 }, { autoHook: 14 }, { bleed: 5 }]) {
+            const changed = generateDieline({ ...fresh.params, flapSizes: { standard: true, ...flapSizes } });
+            expect(changed.cutPath + changed.bleedPath, JSON.stringify(flapSizes)).not.toBe(sheet.cutPath + sheet.bleedPath);
+        }
+    });
+
+    it('dimension lines inside panels + large overall dimension lines', () => {
+        const sheet = generateDieline(fresh.params);
+        const dims = pickBasicDimensions(sheet, 'outside', fresh.params);
+        expect(dims.map((d) => d.valueMm)).toEqual([120.6, 60.6, 161.6]);
+        expect(dims.every((d) => d.placement === 'inside')).toBe(true);
+        const overall = buildOverallDimensionSpecs(sheet);
+        expect(overall.map((d) => d.valueMm)).toEqual([377.9, 284.75]);
+    });
+
+    it('3D open/close folds finite, front-facing upright', () => {
+        const sheet = generateDieline(fresh.params);
+        const tree = buildFoldTree(sheet.panels);
+        for (const fold of [0, 0.5, 0.73, 1]) {
+            const matrices = panelMatrices(tree, fold);
+            expect([...matrices.values()].every((m) => m.elements.every(Number.isFinite))).toBe(true);
+        }
+        expect(styleOrientation('back-open-auto-lock').length()).toBeCloseTo(1, 6);
+        // Closed: lid spans front-to-back on top, tuck hangs inside the
+        // BACK wall (back-open), dust under the lid, bottom flush.
+        const closed = foldShape(sheet.panels, 1);
+        const at = (id: string) => sheet.panels.find((p) => p.id === id)!.polygon
+            .map((q) => closed.place(id, q).point);
+        const lid = at('top-lid'), tuck = at('top-tuck'), dust = at('top-dust-1');
+        expect(Math.max(...lid.map((v) => v.y)) - Math.min(...lid.map((v) => v.y))).toBeCloseTo(60.6, 1);
+        expect(Math.min(...tuck.map((v) => v.y))).toBeGreaterThan(55);
+        expect(Math.min(...dust.map((v) => v.z))).toBeGreaterThan(Math.min(...lid.map((v) => v.z)));
+        for (const id of ['bottom-back', 'bottom-front', 'bottom-side-1', 'bottom-side-2']) {
+            const zs = at(id).map((v) => v.z);
+            expect(Math.max(...zs) - Math.min(...zs), id).toBeLessThan(0.01);
+        }
+        // Open (fold 0) is the flat net; lid parent is the front wall.
+        expect(sheet.panels.find((p) => p.id === 'top-tuck')!.parentId).toBe('top-lid');
+    });
+
+    it('custom size regenerates; SVG/DXF/PDF exports carry the sheet', { timeout: 30000 }, async () => {
+        const custom = generateDieline({ ...fresh.params, length: 90, width: 50, depth: 140 });
+        expect(custom.overallSize.width).toBeLessThan(377.9);
+        const sheet = generateDieline(fresh.params);
+        const svg = dielineToSvg(sheet);
+        expect(svg).toContain('377.9');
+        expect(svg).not.toMatch(/NaN|Infinity/);
+        const dxf = dielineToDxf(sheet);
+        expect(dxf).toContain('SECTION');
+        expect(dxf).toContain('BLEED');
+        expect(dxf).not.toMatch(/NaN|Infinity/);
+        const pdf = await buildPrintPdf([{ result: sheet }], { title: '106010', params: fresh.params, material: 'white-350g' });
+        expect(pdf.length).toBeGreaterThan(1000);
+        expect(new TextDecoder().decode(pdf.slice(0, 4))).toBe('%PDF');
+    });
+});

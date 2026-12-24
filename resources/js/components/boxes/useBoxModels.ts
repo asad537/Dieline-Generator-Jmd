@@ -36,7 +36,9 @@ const FOLDS: Partial<Record<BoxStyle, number>> = {
     macaron: 0.88,
     'rigid-shoulder': 0.88,
     'lid-base': 0.88,
+    'lotion-lid-36601009': 0.66, // rigid lid & base, as 366010
     'hex-lid-base': 0.95,
+    'polygonal-lid-181220': 0.95,
     'roll-lid-base': 0.94,
     'lock-lid-base': 0.94,
     'flip-top': 0.88,
@@ -47,6 +49,7 @@ const FOLDS: Partial<Record<BoxStyle, number>> = {
     'gift-sleeve': 0.88,
     envelope: 0.88,
     'hinged-lid-tray': 0.88,
+    'fefco-0421': 0.88,
     burger: 0.94,
     rsc: 0.94,
     'full-overlap': 0.94,

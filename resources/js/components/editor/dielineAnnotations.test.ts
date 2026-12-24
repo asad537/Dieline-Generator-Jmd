@@ -94,6 +94,23 @@ describe('dielineAnnotations', () => {
         }
     });
 
+    it('marks 161013 double ears base and lid inside their panels, overall per part', { timeout: 120_000 }, () => {
+        const params: BoxParams = { style: 'double-ears-lid-base', length: 202.6, width: 201.6, depth: 40.6, thickness: 0.5, unit: 'mm', construction: 'folding' };
+        const result = generateDieline(params);
+        for (const side of ['outside', 'inside'] as const) {
+            const specs = pickBasicDimensions(result, side, params);
+            expect(specs.map((s) => [s.orientation, s.valueMm, s.color, s.placement])).toEqual([
+                ['horizontal', 202.6, '#008cff', 'inside'],
+                ['vertical', 201.6, '#008cff', 'inside'],
+                ['horizontal', 202.6, '#008cff', 'inside'],
+                ['vertical', 201.6, '#008cff', 'inside'],
+            ]);
+        }
+        // Overall dimension lines: base 404 x 403, lid 417 x 416 at defaults (DXF).
+        expect(buildOverallDimensionSpecs(result).map((s) => Math.round(s.valueMm * 100) / 100))
+            .toEqual([404, 403, 417, 416]);
+    });
+
     it('formats dimensions cleanly in mm and inches', () => {
         expect(formatDimension(220, 'mm')).toBe('220 mm');
         expect(formatDimension(5.56, 'mm')).toBe('5.56 mm');
