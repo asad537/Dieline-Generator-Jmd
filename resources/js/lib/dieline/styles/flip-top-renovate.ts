@@ -40,6 +40,7 @@ export const RENOVATE_157080_CALIBRATION = {
         [1.0, 384.0, 400.85], // corrugated N
         [1.2, 387.6, 401.45], // corrugated F
         [1.5, 387.0, 402.35], // corrugated E / corrugated custom
+        [2.5, 385.0, 405.35], // corrugated B edited thickness, DXF 2026-12-24
         [3.0, 384.0, 406.85], // corrugated B
     ] as const,
     /**
@@ -70,15 +71,18 @@ export const RENOVATE_157080_CALIBRATION = {
 
 /** Editable flap defaults (mm at factory size); every field moves geometry. */
 export function renovateFlapSpecs(params: BoxParams) {
-    const { L, W, D } = dims(params);
+    const { L, W, D, t } = dims(params);
+    // DXF 2026-12-24 per flute: gap 6 paper/N, 10 F/E/B; bleed 3 paper, 5 corrugated.
+    const gap = t > 1 ? 10 : 6;
+    const wingDefault = W + 9.5 + RENOVATE_157080_CALIBRATION.offset(t).width / 2 - (gap - 6) / 2;
     return {
-        wing: [Math.max(10, W + 9.5), 5, Math.max(10, W * 1.5)],
+        wing: [Math.max(10, wingDefault), 5, Math.max(10, W * 1.5)],
         lid: [D + 24.853, Math.max(10, D * 0.5), D * 2 + 40],
         tip: [13, 0, 60],
         sleeveBand: [Math.max(20, L * 0.6), 10, Math.max(20, L)],
         sleeveGlue: [13, 0, 40],
-        spacing: [6, 0, 80],
-        bleed: [3, 0, 10],
+        spacing: [t > 1 ? 10 : 6, 0, 80],
+        bleed: [t >= 0.8 ? 5 : 3, 0, 10],
     } as const;
 }
 
@@ -99,7 +103,7 @@ export function generateFlipTopRenovate(params: BoxParams) {
         return clamp(mm, min, max);
     };
     const off = RENOVATE_157080_CALIBRATION.offset(t);
-    const wing = Math.max(5, take('wing', 'renovateWing') + off.width / 2);
+    const wing = Math.max(5, take('wing', 'renovateWing')); // default already calibrated per flute in specs
     const lidH = Math.max(10, take('lid', 'renovateLid') + off.height);
     const tip = take('tip', 'renovateTip');
     const sleeveBand = take('sleeveBand', 'renovateSleeve');
@@ -273,8 +277,30 @@ export function generateFlipTopRenovate(params: BoxParams) {
 
     // Separate sleeve strip (DXF x 0..90, y 34.603..296.103): panels
     // 62/62.5/62/62 then a glue trapezoid 13 with 3.483 insets.
-    const sleevePanel = (W + D) / 2 + 1.5 + t;
-    const sleeveHeights = [sleevePanel, sleevePanel + 0.5, sleevePanel, sleevePanel];
+    // Sleeve panel heights from DXF folds per flute 2026-12-24:
+    // N 268, F 270.8, E 275, B2.5 289, B3 296 total incl. 13 glue.
+    const sleevePts: [number, number[]][] = [
+        [0.5, [62, 62.5, 62, 62]], [1, [63.5, 63.5, 64.5, 63.5]],
+        [1.2, [64.3, 64.1, 65.3, 64.1]], [1.5, [65.5, 65, 66.5, 65]],
+        [2.5, [69.5, 68, 70.5, 68]], [3, [71.5, 69.5, 72.5, 69.5]],
+    ];
+    let sleeveBase: number[];
+    if (t < 0.5) {
+        const sleevePanel = (W + D) / 2 + 1.5 + t;
+        sleeveBase = [sleevePanel, sleevePanel + 0.5, sleevePanel, sleevePanel];
+    } else {
+        let i = sleevePts.findIndex(([pt]) => t <= pt);
+        if (i < 0) i = sleevePts.length - 1;
+        if (i === 0) sleeveBase = sleevePts[0][1];
+        else {
+            const [t0, a] = sleevePts[i - 1], [t1, b] = sleevePts[i];
+            const f = (t - t0) / (t1 - t0);
+            sleeveBase = a.map((v, k) => v + (b[k] - v) * f);
+        }
+        const scale = (W + D) / 120;
+        sleeveBase = sleeveBase.map((v) => v * scale);
+    }
+    const sleeveHeights = sleeveBase;
     const sleeveH = sleeveGlue + sleeveHeights.reduce((a, b) => a + b, 0);
     const sleeveY = Math.max(0, (sheetH - sleeveH) * 0.251);
     const sleeve = { side: 'outside' as const, part: 'sleeve' as const };

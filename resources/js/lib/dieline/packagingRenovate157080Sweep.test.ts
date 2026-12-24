@@ -45,21 +45,28 @@ describe('157080 design-area sweep calibration', () => {
             const r = generateDieline(params);
             expect(r.overallSize.width, `${stock} sheet width`).toBeCloseTo(width, 6);
             expect(r.overallSize.height, `${stock} sheet height`).toBeCloseTo(height, 2); // sweep display precision
-            // Piece labels recalc from the same geometry: Box = sheet minus
-            // sleeve band (90) and gap (6); Sleeve = 90 x (259.5 + 4t).
+            // DXF 2026-12-24 per flute: gap 6 paper/N, 10 F/E/B;
+            // sleeve totals N268 F270.8 E275 B296 (paper 259.5+4t).
+            const gap = t > 1 ? 10 : 6;
             const box = extractPart(r, 'tray').overallSize;
-            expect(box.width, `${stock} box width`).toBeCloseTo(width - 96, 6);
+            expect(box.width, `${stock} box width`).toBeCloseTo(width - 90 - gap, 6);
             expect(box.height, `${stock} box height`).toBeCloseTo(height, 2);
             const sleeve = extractPart(r, 'sleeve').overallSize;
+            const sleeveH = ({ 0.55: 262.15, 1: 268, 1.2: 270.8, 1.5: 275, 3: 296 } as Record<number, number>)[t] ?? 259.5 + 4 * t;
             expect(sleeve.width, `${stock} sleeve width`).toBeCloseTo(90, 6);
-            expect(sleeve.height, `${stock} sleeve height`).toBeCloseTo(259.5 + 4 * t, 6);
+            expect(sleeve.height, `${stock} sleeve height`).toBeCloseTo(sleeveH, 6);
         }
     });
 
-    it('B-flute piece labels are Box 288x406.85, Sleeve 90x271.5 (not 324 wide)', () => {
+    it('B-flute DXF: Box 284x406.85 Sleeve 90x296; B2.5 Box 285x405.35 Sleeve 90x289', () => {
         const r = generateDieline(drawingForMaterial({ ...fresh, thickness: 3 }, 'corrugated-b'));
-        expect(extractPart(r, 'tray').overallSize.width).toBeCloseTo(288, 6);
+        expect(extractPart(r, 'tray').overallSize.width).toBeCloseTo(284, 6);
         expect(extractPart(r, 'tray').overallSize.height).toBeCloseTo(406.85, 2);
-        expect(extractPart(r, 'sleeve').overallSize).toEqual({ width: 90, height: 271.5 });
+        expect(extractPart(r, 'sleeve').overallSize).toEqual({ width: 90, height: 296 });
+        const r25 = generateDieline({ ...fresh, thickness: 2.5 });
+        expect(r25.overallSize.width).toBeCloseTo(385, 6);
+        expect(extractPart(r25, 'tray').overallSize.width).toBeCloseTo(285, 6);
+        expect(extractPart(r25, 'tray').overallSize.height).toBeCloseTo(405.35, 2);
+        expect(extractPart(r25, 'sleeve').overallSize).toEqual({ width: 90, height: 289 });
     });
 });

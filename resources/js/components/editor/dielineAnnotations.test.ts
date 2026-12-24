@@ -56,10 +56,10 @@ describe('dielineAnnotations', () => {
             expect(pieces[1].height).toBeCloseTo(result.overallSize.height, 6);
             expect(pickBasicDimensions(result, 'outside', params).map((s) => s.valueMm)).toEqual([150, 60, 60]);
         }
-        // User screenshot case, B-flute t=3: labels read Sleeve 90 x 271.5, Box 324 x 406.85.
+        // User screenshot case, B-flute t=3: DXF 2026-12-24 B3: Sleeve 90 x 296, Box 284 x 406.85.
         const bFlute = generateDieline({ style: 'flip-top-renovate', length: 150, width: 60, depth: 60, thickness: 3, unit: 'mm', construction: 'folding' });
         expect(buildOverallDimensionSpecs(bFlute).map((s) => Math.round(s.valueMm * 100) / 100))
-            .toEqual([90, 271.5, 324, 406.85]);
+            .toEqual([90, 296, 284, 406.85]);
     });
 
     it('formats dimensions cleanly in mm and inches', () => {
