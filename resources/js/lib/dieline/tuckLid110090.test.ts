@@ -215,6 +215,100 @@ describe('Pacdora 110090 tuck-end (lid)', () => {
         expect(thick.overallSize.height).toBeCloseTo(529, 5);
     });
 
+    it('B-flute t=3 edge-to-edge vs Pacdora DXF (2026-12-24): bleed 5, crease, cut', () => {
+        // Fixture: tuck-lid-110090-164x164x270-corrugated-b-3mm-reference.dxf
+        // Pacdora design 680x529, cut length 3909.94, crease length 2586.56.
+        const params = drawingForMaterial({ ...base, thickness: 3 }, 'corrugated-b');
+        const r = generateDieline(params);
+        expect(r.overallSize.width).toBeCloseTo(680, 5);
+        expect(r.overallSize.height).toBeCloseTo(529, 5);
+        expect(resolveFlaps(params).bleed).toBe(5);
+        const panel = (id: string) => r.panels.find((p) => p.id === id)!;
+        const has = (id: string, x: number, y: number) =>
+            panel(id).polygon.some((q) => Math.abs(q.x - x) < 0.01 && Math.abs(q.y - y) < 0.01);
+        // Lid relief inset 2, centre slit 10.5 wide x 37.75 long r5.25.
+        for (const [x, y] of [[27, 142], [27, 62], [101.75, 62], [101.75, 99.75], [107, 94.5], [112.25, 62], [187, 62]] as const) {
+            expect(has('lid-back', x, y), `lid ${x},${y}`).toBe(true);
+        }
+        // Heart unchanged from paper DXF.
+        expect(has('heart-back', 86.5, 62)).toBe(true);
+        expect(has('heart-back', 107, 14.597)).toBe(true);
+        // Tuck: lobe half 42.5, step 84 deep, tip r3, slit 6.5 wide to 54.25 deep.
+        for (const [x, y] of [[230.5, 62], [228.5, 60], [228.5, 44], [231.5, 41], [264.75, 41], [267.75, 44], [267.75, 89.75], [271, 86.5], [313.5, 60]] as const) {
+            expect(has('tuck-side-1', x, y), `tuck ${x},${y}`).toBe(true);
+        }
+        // Bottom: root gap 1.3, notch 52 wide, trapezoid diag/far depths 56/69/77.
+        for (const [x, y] of [[27, 415.3], [27, 529], [81, 496], [133, 496], [187, 529]] as const) {
+            expect(has('bottom-back', x, y), `bottom ${x},${y}`).toBe(true);
+        }
+        for (const [x, y] of [[190.52, 414], [271, 470], [271, 483], [279, 491], [351, 491], [351, 415.3]] as const) {
+            expect(has('bottom-side-1', x, y), `diag ${x},${y}`).toBe(true);
+        }
+        expect(has('glue', 0, 150.699)).toBe(true);
+        expect(has('glue', 0, 406.601)).toBe(true);
+        // Creases: bottom inset 1.52, heart/tuck hinge split by widened slits.
+        const creases = r.creasePaths.join(' ');
+        for (const seg of ['M26.52 414 L187.48 414', 'M518.52 414 L680 414',
+            'M86.5 62 L101.75 62', 'M112.25 62 L127.5 62',
+            'M230.5 62 L267.75 62', 'M274.25 62 L311.5 62']) {
+            expect(creases, seg).toContain(seg);
+        }
+        // Bleed 5mm: bounds 20..685 x, -5..534 y in sheet coords (glue excluded).
+        const nums = r.bleedPath.match(/-?\d+\.?\d*/g)!.map(Number);
+        const xs = nums.filter((_, i) => i % 2 === 0), ys = nums.filter((_, i) => i % 2 === 1);
+        expect(Math.min(...xs)).toBeCloseTo(20, 0);
+        expect(Math.max(...xs)).toBeCloseTo(685, 0);
+        expect(Math.min(...ys)).toBeCloseTo(-5, 0);
+        expect(Math.max(...ys)).toBeCloseTo(534, 0);
+        // Edited thickness (B 2.5) interpolates: distinct cut/crease/bleed, same overall.
+        const edited = generateDieline(drawingForMaterial({ ...base, thickness: 2.5 }, 'corrugated-b'));
+        expect(edited.overallSize.width).toBeCloseTo(680, 5);
+        expect(edited.cutPath).not.toBe(r.cutPath);
+        expect(edited.creasePaths.join('|')).not.toBe(r.creasePaths.join('|'));
+        expect(has('lid-back', 27, 62)).toBe(true);
+        const editedLid = edited.panels.find((p) => p.id === 'lid-back')!;
+        expect(Math.min(...editedLid.polygon.map((q) => q.x))).toBeCloseTo(27, 5); // B2.5 DXF relief capped 2
+    });
+
+    it('har flute edge-to-edge vs Pacdora DXFs 2026-12-24 (N/F/E/B2.5/B3/C/BE)', () => {
+        // sess-27499702 DXFs -13 N1, -17 F1.2, -21 E1.5, -6 B2.5, -1 B3, -8 C4, -23 BE4.
+        // [slug,t,lidX,centreSlitHalf,slitEndY,tuckLobeX,tuckStepY,tuckSlitHalf,bottomX,rootY,notchX,creaseInset,diagY,farY]
+        const rows = [
+            ['corrugated-n', 1, 26, 2.25, 101.75, 229.5, 61, 1.25, 25.5, 414.3, 79.5, 0.4, 468.5, 490.5],
+            ['corrugated-f', 1.2, 26.2, 2.65, 101.55, 229.3, 61, 1.45, 25.5, 414.3, 79.5, 0.4, 468.5, 490.5],
+            ['corrugated-e', 1.5, 26.5, 3.25, 101.25, 229, 61, 1.75, 26, 414.7, 80, 0.714, 469, 491],
+            ['corrugated-b', 2.5, 27, 4.75, 100.25, 228.5, 61, 2.75, 26.5, 415, 80.5, 1.118, 469.5, 490.5],
+            ['corrugated-b', 3, 27, 5.25, 99.75, 228.5, 60, 3.25, 27, 415.3, 81, 1.52, 470, 491],
+            ['corrugated-c', 4, 27, 6.25, 98.75, 228.5, 60, 4.25, 27.5, 415.7, 81.5, 1.833, 470.5, 490.5],
+            ['corrugated-be', 4, 27, 6.25, 98.75, 228.5, 60, 4.25, 27.5, 415.7, 81.5, 1.833, 470.5, 490.5],
+        ] as const;
+        for (const [slug, t, lidX, cHalf, slitY, lobeX, stepY, tHalf, botX, rootY, notchX, inset, diagY, farY] of rows) {
+            const params = drawingForMaterial({ ...base, thickness: t }, slug);
+            const r = generateDieline(params);
+            const tag = `${slug}@${t}`;
+            expect(r.overallSize.width, tag).toBeCloseTo(680, 5);
+            expect(r.overallSize.height, tag).toBeCloseTo(529, 5);
+            expect(resolveFlaps(params).bleed, tag).toBe(5);
+            const panel = (id: string) => r.panels.find((q) => q.id === id)!;
+            const has = (id: string, x: number, y: number) =>
+                panel(id).polygon.some((q) => Math.abs(q.x - x) < 0.01 && Math.abs(q.y - y) < 0.01);
+            expect(has('lid-back', lidX, 62), `${tag} lid relief`).toBe(true);
+            expect(has('lid-back', 107 - cHalf, slitY), `${tag} centre slit`).toBe(true);
+            expect(has('tuck-side-1', lobeX, stepY), `${tag} tuck lobe/step`).toBe(true);
+            expect(has('tuck-side-1', 271 - tHalf, [91.75, 91.55, 91.25, 90.25, 89.75, 88.75, 88.75][rows.findIndex((r2) => r2[0] === slug && r2[1] === t)]), `${tag} tuck slit end`).toBe(true);
+            expect(has('bottom-back', botX, rootY), `${tag} bottom relief/root`).toBe(true);
+            expect(has('bottom-back', notchX, 496), `${tag} notch`).toBe(true);
+            expect(has('bottom-side-1', 271, diagY), `${tag} diag`).toBe(true);
+            expect(Math.max(...panel('bottom-side-1').polygon.map((q) => q.y)), `${tag} far`).toBeCloseTo(farY, 5);
+            expect(r.creasePaths.join(' '), `${tag} bottom crease`).toContain(`M${25 + inset} 414`);
+            // Bleed 5 bounds every flute.
+            const nums = r.bleedPath.match(/-?\d+\.?\d*/g)!.map(Number);
+            const xs = nums.filter((_, i) => i % 2 === 0), ys = nums.filter((_, i) => i % 2 === 1);
+            expect(Math.max(...xs), tag).toBeCloseTo(685, 0);
+            expect(Math.min(...ys), tag).toBeCloseTo(-5, 0);
+        }
+    });
+
     it('custom size, inches and window option regenerate', () => {
         const custom = generateDieline({ ...base, length: 120, width: 100, depth: 200, flapSizes: undefined });
         expect(custom.overallSize.width).toBeCloseTo(20 + 120 + 100 + 120 + 99.5, 5);
@@ -267,6 +361,11 @@ describe('Pacdora 110090 tuck-end (lid)', () => {
                     expect(Number.isFinite(lo) && Number.isFinite(hi), `${panel.id}@${progress}`).toBe(true);
                 }
             }
+        }
+        // Open (progress 0) is the flat net: hearts lie in the sheet plane.
+        for (const id of ['heart-front', 'heart-back', 'lid-back', 'tuck-side-1']) {
+            const ranges = bbox(0, id).map(([lo, hi]) => hi - lo);
+            expect(Math.min(...ranges), `${id} flat open`).toBeCloseTo(0, 5);
         }
         // Closed tube: 164 x 270 high x 164, walls on the four sides, no wall overlap.
         const walls = ['front', 'back', 'side-1', 'side-2'].map((id) => bbox(1, id));
