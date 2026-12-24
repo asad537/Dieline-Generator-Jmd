@@ -22,10 +22,17 @@
   segment-by-segment against the fixture (sampled cover < 0.01 mm cut/fold,
   < 0.05 mm bleed), plus flap details, blue labels, inside dimensions,
   exports, catalogue preset and folded 3D bounds.
+- Parametric min/max (DXFs sess-1338815756): min L36 H108 overall
+  291.59 x 324.47 glue 16 dust 16; default L60 H180 overall 465.96 x 518.8
+  glue 16 dust 27; max L90 H270 overall 692.92 x 760.96 glue 25 dust 41.
+  L follows from overall width `glue - t + 10*(L+2)*tan(36°)`; H is the same
+  0.6x/1.5x scale, giving lid heights 21/36/54 at the 30 mm gap. Glue, dust
+  (lid flap = dust + 2t) and lid height interpolate piecewise-linearly
+  between the three measured points and clamp outside them.
 - Local extrapolation, unverified against Pacdora: polygon side count
   (default 5, editable 3-12), lid oversize `1.5 + t`, base flap
-  `lid flap - 2t`, lid height `depth / 5`, bleed 5 mm on corrugated/thick
-  board, inner/outer size offsets, custom sizes, edited flap bounds.
+  `lid flap - 2t`, bleed 5 mm on corrugated/thick board, inner/outer size
+  offsets, between-point interpolation shape, edited flap bounds.
 - Materials: unknown. No greyed/enabled list was observed, so
   `boxStock` deliberately returns `null` (unknown) for every stock instead
   of inventing a list; the picker therefore shows the generic tray families.

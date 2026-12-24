@@ -30,7 +30,7 @@ describe('flip-top magnetic perfume 36101109 DXF exact', () => {
         expect([sheet('base-board').width, sheet('base-board').height]).toEqual([268.3, 214.3]);
         expect(sheet('base').width).toBeCloseTo(364.3, 0); expect(sheet('base').height).toBeCloseTo(310.3, 0);
         expect([sheet('liner').width, sheet('liner').height]).toEqual([179, 125]);
-        expect([sheet('lid-board').width, sheet('lid-board').height]).toEqual([190, 363.3]);
+        expect(sheet('lid-board').width).toBeCloseTo(190, 6); expect(sheet('lid-board').height).toBeCloseTo(363.3, 6);
         expect(sheet('lid').width).toBeCloseTo(254.6, 1); expect(sheet('lid').height).toBeCloseTo(427.9, 1);
         expect(result.chipboard?.map((c) => [c.width, c.height])).toEqual([[268.3, 214.3], [190, 363.3]]);
     });

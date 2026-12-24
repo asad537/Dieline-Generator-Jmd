@@ -1,9 +1,9 @@
 # Pacdora 151240 — four-sided corner flip-top box
 
 Status: **geometry measured from the signed-in Pacdora DXFs** at factory
-defaults on white board and on N-flute; paper grades beyond the default,
-thickness interpolation, custom sizes and the live 3D pose are not yet
-verified against Pacdora.
+defaults on white board and on N-flute, plus 72/180 mm cube DXFs for the
+tuck scaling; paper grades beyond the default, thickness interpolation,
+non-cube sizes and the live 3D pose are not yet verified against Pacdora.
 
 Fixtures: `tests/fixtures/pacdora-151240-120x120x120-white-0.5mm.dxf`
 (120 x 120 x 120 mm Manufacture, white board, t = 0.5 mm, bleed 3 mm) and
@@ -26,9 +26,13 @@ editable in their ranges (white/kraft 0.2–0.8, art 0.2–0.5).
   wall side (17.5 mm at the corner tapering to 11.5 mm), diagonal crease
   between them, 1 mm diagonal relief nicks at the floor corners, spline
   fillet into the lid hinge (approximated by its measured midpoint).
+- Cube DXFs at t = 0.5: one half 215 x 327 at 72 mm, 359 x 543 at
+  120 mm, 539 x 813 at 180 mm, locking strip + tabs 20 / 32 / 47 mm —
+  front tuck D/4 + t (18.5 / 30.5 / 45.5), strip + tabs = tuck + 1.5.
 - Flip-top lid hinged on the back wall top edge: lid L + 2t x W + 1.6t
-  (121 x 120.8 white, 121.6 x 121.28 N), 30 mm side wings on both stocks
-  creased where they wrap the front corners, front tuck flap 30 + t deep
+  (121 x 120.8 white, 121.6 x 121.28 N), side wings tuck - t wide
+  (30 mm on both stocks at defaults) creased where they wrap the front
+  corners, front tuck flap D/4 + t deep
   (30.5 white, 30.8 N) overhanging the lid 0.4t a side, locking strip
   tuck + 1.5 - tab deep folding back up with two tabs of depth
   1 + 2.5t (2.25 white, 3 N) that lock through trapezoid slots of the same
@@ -43,8 +47,10 @@ editable in their ranges (white/kraft 0.2–0.8, art 0.2–0.5).
 - Paper grades beyond the white-350g default: white/art all on, kraft-120g
   greyed (flip-top house list, not swept live).
 - How allowances move with thickness between/above the two measured points
-  (linear formulas above), with custom L/W/D, and flap Details min/max
-  (corner gusset reach 17.5, front tuck 30 + t, bleed).
+  (linear formulas above), which dimension drives the tuck off the cube
+  (taken as D), corner-gusset/tab/wing-tip scaling with size, the second
+  half's (+30, -60) offset at other sizes, and flap Details min/max
+  (corner gusset reach 17.5, front tuck D/4 + t, bleed).
 - Inner/outer size-mode switching.
 - 3D assembly pose: halves nested one board apart, outer half turned 180
   degrees so the lids flip from opposite sides and stack when closed.

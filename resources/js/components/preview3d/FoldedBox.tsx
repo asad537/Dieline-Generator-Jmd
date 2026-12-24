@@ -178,11 +178,15 @@ function plainJoins(node: FoldNode): Segment[] {
  * The outline of a panel's faces, in the space of usePanelGeometry's mesh. A rigid box's plates are
  * outlined on the printed face only: on the other side lies another board or its paper.
  */
-function useOutlineGeometry(node: FoldNode, thickness: number, foldPlane: 'inside' | 'center', printedFaceOnly: boolean, clipOffsets?: Map<number, Vector3>) {
+function useOutlineGeometry(node: FoldNode, thickness: number, foldPlane: 'inside' | 'center', _printedFaceOnly: boolean, clipOffsets?: Map<number, Vector3>) {
     const geometry = useMemo(() => {
         const { polygon, holes } = node.panel;
         const top = foldPlane === 'center' ? thickness / 2 : thickness;
-        const faces = printedFaceOnly ? [top] : [top, top - thickness];
+        // Both faces: a cover piece (skin 'inside') shows its printed face
+        // on the underside, so outlining only the top face left its edges
+        // unlined. The hidden face's outline is depth-tested away by its
+        // own plate.
+        const faces = [top, top - thickness];
         const joins = plainJoins(node);
         const onJoin = (p: Pt, { a, b }: Segment) => {
             const dx = b.x - a.x;
@@ -211,7 +215,7 @@ function useOutlineGeometry(node: FoldNode, thickness: number, foldPlane: 'insid
         const g = createOutline(segments.length);
         segments.forEach(([a, b, inward], k) => setOutlineSegment(g, k, a, b, inward));
         return g;
-    }, [node, thickness, foldPlane, printedFaceOnly, clipOffsets]);
+    }, [node, thickness, foldPlane, _printedFaceOnly, clipOffsets]);
     useEffect(() => () => geometry.dispose(), [geometry]);
     return geometry;
 }

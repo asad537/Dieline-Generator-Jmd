@@ -39,6 +39,30 @@ Test: `resources/js/lib/dieline/flipTopRectangle150083.test.ts`.
   SVG/PDF/DXF exports carry the 310 x 488 design area with 5 mm bleed;
   thickness ranges N 0.8-1, F 1-1.2, custom corrugated 0.8-1.2 editable.
 
+## Parametric sizes (2026-12-24)
+
+Pacdora DXFs at 90 x 90 x 48 and 225 x 225 x 120 mm (3 mm bleed, saved as
+`...-90x90x48-reference.dxf` / `...-225x225x120-reference.dxf`; native bleed
+contours in `reference/bleed-150083-90x90x48-3mm.json` /
+`bleed-150083-225x225x120-3mm.json`). Cut 186 x 292.5 and 465 x 730.5 mm.
+The flaps are dimension-dependent integer-mm roundings, not a uniform scale
+of the 150 sheet:
+
+| size | lid/tuck flap | wing F | gusset diag / radius | lock tab(s) | slit inset |
+|---|---|---|---|---|---|
+| 90x90x48 | 16 | 16.5 | 23 / r5 | 1 x 34 | 1 |
+| 150x150x80 | 27 | 27.5 | 38 / r9 | 1 x 58 | 1 |
+| 225x225x120 | 40 | 40.5 | 57 / r13 | 2 x 43, centres 90 apart | 1.5 |
+
+Formulas fitted to the three measured sizes: flap = round(D/3), wing =
+flap + chamfer, gusset diagonal = round(0.475*D), radius = round(D/9),
+return flap = flap - 0.75, lock tab per tab = 0.4*(W/count) - 2 with the
+count rising once a single tab would pass 60 mm, slit inset =
+max(thickness formula, round(W/75)/2, 1). Verification: cut, crease and
+bleed sampled match at 0.02 mm at all three sizes (test above). Which of
+L/W/D drives each flap where they co-vary, the exact tab-count threshold,
+and sizes between/away from the three points are interpolation, unverified.
+
 ## Wiring
 
 Registry (`index.ts`, window option), catalogue preset 150083
@@ -58,8 +82,8 @@ shared SVG/DXF/PDF paths with `dxfBleed`.
   grades other than white 350g (incl. kraft-120g greyed, kept from the
   earlier pattern) and the custom-corrugated starting caliper (set to the
   1.2 mm box maximum) are unverified.
-- Custom-size flap proportions (gusset/lid/tuck scale with depth, lock tab
-  with width) and flap min/max limits.
+- Custom-size flap proportions between/away from the three measured sizes
+  (90/150/225, see Parametric sizes) and flap min/max limits.
 - Inner/outer size-mode readings (derived from Manufacture creases).
 - 3D open/close pose against Pacdora's render (fold order is modelled from
   the sheet, not compared live).

@@ -214,14 +214,16 @@ describe('36021001 Drawer Gift Box', () => {
         const closed = buildAssembly(params.style, sheet, 1, 2);
         const half = buildAssembly(params.style, sheet, 0.5, 2);
         const open = buildAssembly(params.style, sheet, 0, 2);
-        expect(closed.map((piece) => piece.key).sort()).toEqual([...DRAWER_GIFT_36021001.parts].sort());
+        // Only the wraps are drawn; the boards lie inside them (their finger
+        // teeth striped through the wrap at the seam corner).
+        expect(closed.map((piece) => piece.key).sort()).toEqual(['case', 'drawer']);
         const box = (assembly: typeof closed, key: string) => pieceWorldBounds(assembly.find((piece) => piece.key === key)!);
-        for (const key of ['case', 'case-board', 'case-end-board']) {
+        for (const key of ['case']) {
             expect(box(open, key)).toEqual(box(closed, key));
         }
-        const drawerClosed = box(closed, 'drawer-board');
-        const drawerHalf = box(half, 'drawer-board');
-        const drawerOpen = box(open, 'drawer-board');
+        const drawerClosed = box(closed, 'drawer');
+        const drawerHalf = box(half, 'drawer');
+        const drawerOpen = box(open, 'drawer');
         // Slides straight out along -X, half way at the half position.
         expect(drawerOpen.min.x).toBeLessThan(drawerHalf.min.x);
         expect(drawerHalf.min.x).toBeLessThan(drawerClosed.min.x);
@@ -230,7 +232,7 @@ describe('36021001 Drawer Gift Box', () => {
         expect(drawerOpen.min.z).toBeCloseTo(drawerClosed.min.z, 3);
         // Closed: drawer cross-section inside the case, front standing proud
         // of the case mouth; open: mostly clear of the case.
-        const caseBoard = box(closed, 'case-board');
+        const caseBoard = box(closed, 'case');
         expect(drawerClosed.min.y).toBeGreaterThan(caseBoard.min.y);
         expect(drawerClosed.max.y).toBeLessThan(caseBoard.max.y);
         expect(drawerClosed.min.z).toBeGreaterThan(caseBoard.min.z);
@@ -239,8 +241,8 @@ describe('36021001 Drawer Gift Box', () => {
         expect(drawerClosed.max.x).toBeLessThan(caseBoard.max.x);
         expect(drawerOpen.max.x).toBeLessThan(caseBoard.min.x + 60);
         // Assembled height is the ordered depth plus the case fit.
-        expect(caseBoard.max.y - caseBoard.min.y).toBeCloseTo(106, 1);
-        expect(caseBoard.max.z - caseBoard.min.z).toBeCloseTo(139, 1);
+        expect(caseBoard.max.y - caseBoard.min.y).toBeCloseTo(106.6, 1);
+        expect(caseBoard.max.z - caseBoard.min.z).toBeCloseTo(139.6, 1);
     });
 
     it('exports SVG, DXF and PDF for the sheet and each piece', async () => {

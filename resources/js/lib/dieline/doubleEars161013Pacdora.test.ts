@@ -10,12 +10,14 @@ import { foldShape, foldedBounds } from '../three/foldShape';
 import { thicknessRange, withMaterialBoard } from '../three/materials';
 import { pickerMaterialGroups } from '../../components/editor/pickerMaterialGroups';
 import { catalogueCaliper, catalogueMeasurement, drawingForMaterial, isManufactureTemplate } from './catalogueMeasurements';
-import { extractPart, generateDieline, newBoxParams } from './index';
+import { extractPart, flapFields, generateDieline, newBoxParams, resolveFlaps } from './index';
 import { svgPathToPolylines } from './svgPath';
 
 // Pacdora 161013 boxes with lid, double ears. Evidence: DXFs downloaded 2026-12-24
 // at defaults (202.6 x 201.6 x 40.6 mm Manufacture): 350g white t=0.5, cut bounds
-// 841 x 416, bleed 3; and signed-in N-flute, cut bounds 839.8 x 415.4, bleed 5,
+// 841 x 416, bleed 3; at 0.6x (121.56 x 120.96 x 24.36, cut 529 x 260.4) and
+// 1.5x (303.9 x 302.4 x 60.9, cut 1206 x 598), same stock; and signed-in
+// N-flute, cut bounds 839.8 x 415.4, bleed 5,
 // whose returns (D-0.8), ear-hinge insets (0.8/1.6) and slit arcs (r0.8) show the
 // board is 0.8 mm - only N + Custom corrugated are enabled live, F/E/B/C/BE/A and
 // multiwall greyed, so 0.8 is the box maximum. Flap bounds, paper grades beyond
@@ -136,6 +138,52 @@ describe('161013 double ears lid', () => {
         // Bleed bounds: DXF bleeds span 847 x 422, 3 mm round the cut.
         expect(d.bleedWidth).toBeCloseTo(847, 0);
         expect(d.bleedHeight).toBeCloseTo(422, 0);
+    });
+
+    it('parametric at 0.6x and 1.5x: ears, lid, fold-in, spacing, crease and bleed match the DXFs', { timeout: 300_000 }, () => {
+        // size, cut bounds, base/lid ears, fold-in tip, lid depth, fixture, DXF y-flip top
+        const cases = [
+            { size: [121.56, 120.96, 24.36], cut: [529, 260.4], ears: [40, 42], tip: 15, lidDepth: 26.36, bleed: [535, 266.4],
+              file: 'double-ears-161013-121.56x120.96x24.36-white-350g-0.5mm-reference.dxf', top: 323.4 },
+            { size: [202.6, 201.6, 40.6], cut: [841, 416], ears: [67, 69], tip: 20, lidDepth: 42.6, bleed: [847, 422],
+              file: 'double-ears-161013-202.6x201.6x40.6-white-350g-0.5mm-reference.dxf', top: 479 },
+            { size: [303.9, 302.4, 60.9], cut: [1206, 598], ears: [101, 102], tip: 20, lidDepth: 62.9, bleed: [1212, 604],
+              file: 'double-ears-161013-303.9x302.4x60.9-white-350g-0.5mm-reference.dxf', top: 661 },
+        ] as const;
+        for (const c of cases) {
+            const params = { ...fresh, length: c.size[0], width: c.size[1], depth: c.size[2] };
+            const result = generateDieline(params);
+            const f = resolveFlaps(params);
+            // Formulas: ear round(W/3), lid ear round((W+5)/3), lid depth D+2, returns one
+            // board short, fold-in min(20, round(min(L,W)/8)), spacing 20, bleed 3.
+            expect(f.cornerFlap, `${c.size}`).toBe(c.ears[0]);
+            expect(f.lidCornerFlap).toBe(c.ears[1]);
+            expect(f.tab).toBe(c.tip);
+            expect(f.lidTab).toBe(c.tip);
+            expect(f.lidDepth).toBeCloseTo(c.lidDepth, 2);
+            expect(f.innerWall).toBeCloseTo(c.size[2] - 0.5, 2);
+            expect(f.lidInnerWall).toBeCloseTo(c.lidDepth - 0.5, 2);
+            expect(f.partGap).toBe(20);
+            expect(f.bleed).toBe(3);
+            expect(result.overallSize.width).toBeCloseTo(c.cut[0], 2);
+            expect(result.overallSize.height).toBeCloseTo(c.cut[1], 2);
+            expect(result.bleed).toBe(3);
+            // Editor min/max contain every default at every measured size.
+            const fields = flapFields(params);
+            for (const key of ['cornerFlap', 'lidCornerFlap', 'innerWall', 'lidDepth', 'lidInnerWall', 'tab', 'lidTab', 'partGap', 'bleed'] as const) {
+                expect(fields[key].min, `${c.size} ${key} min`).toBeLessThanOrEqual(fields[key].value);
+                expect(fields[key].max, `${c.size} ${key} max`).toBeGreaterThanOrEqual(fields[key].value);
+            }
+            // Cut and crease point by point, both ways (covers ear radius
+            // r3/r4, r6, r9, the fixed 3 mm ear offset and every fold line).
+            const d = dxfDiffs(result, c.file, (x, y) => ({ x: x - 30, y: c.top - y }));
+            expect(d.worstCut, `${c.size} cut`).toBeLessThan(0.05);
+            expect(d.worstCrease, `${c.size} crease`).toBeLessThan(0.05);
+            expect(d.worstBack, `${c.size} cut back`).toBeLessThan(0.05);
+            expect(d.worstFoldBack, `${c.size} crease back`).toBeLessThan(0.05);
+            expect(d.bleedWidth).toBeCloseTo(c.bleed[0], 0);
+            expect(d.bleedHeight).toBeCloseTo(c.bleed[1], 0);
+        }
     });
 
     it('N-flute is 0.8 mm board: overall 839.8 x 415.4, bleed 5, matches the signed-in DXF', { timeout: 120_000 }, () => {

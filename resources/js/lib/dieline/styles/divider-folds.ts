@@ -24,9 +24,16 @@ import { dims, fluteMeasured } from './parts';
  *
  * Per-flute DXFs 2026-12-24 (N/F/E/B/C/BE/A + custom, multiwall greyed):
  * overall x258 high, width N511 F511.8 E512 B516 C/BE519 A522 from the
- * centre band (3/3.8/4/8/11/14, flapSpecs). Corner flaps stay 39 mm, the
- * corner crease runs 0.5/0.5/1/2/2.5/3 past the base crease, and the
- * strap/central-wall inset is capped at 1.5 mm on thin flutes.
+ * centre band (3/3.8/4/8/11/14, flapSpecs). Corner flaps stay 39 mm
+ * across flutes at the default size, the corner crease runs
+ * 0.5/0.5/1/2/2.5/3 past the base crease, and the strap/central-wall
+ * inset is capped at 1.5 mm on thin flutes.
+ *
+ * Parametric DXFs (sess-1338815756, B-flute): 121.2 x 92.4 x 31.2 ->
+ * sheet 312.8 x 154.8, corner flap 23, strap 20.4; 202 x 154 x 52 ->
+ * 516 x 258, corner 39, strap 30; 303 x 231 x 78 -> 770 x 387, corner
+ * 58, strap 44. Corner flap = floor(3D/4) (flapSpecs); sheet is
+ * 2L + 2D + band by W + 2D and every other allowance is size-constant.
  */
 
 const seg = (x0: number, y0: number, x1: number, y1: number) => ({ a: pt(x0, y0), b: pt(x1, y1) });
@@ -152,7 +159,10 @@ export function dividerFoldsPanels(params: BoxParams): Panel[] {
                 polygon: rect(ixL, front ? y1 - half : y2 - half, ixR - ixL, 2 * half),
                 parentId: `corner-${side}-left`,
                 hinge: seg(ixL, front ? y1 - half : y2 - half, ixL, front ? y1 + half : y2 + half),
-                hingeKind: 'bend', foldAngle: 90, foldStage: strapStage, side: 'outside',
+                // Folded back over its corner flap: at 90 degrees the strap
+                // stuck straight across the divider, through the opposite
+                // corner flap and floating inside the other tray.
+                hingeKind: 'bend', foldAngle: 180, foldStage: strapStage, side: 'outside', stackLayer: 1,
             },
             {
                 id: `wall-${side}-right`, name: front ? 'Front wall' : 'Back wall',
@@ -188,6 +198,12 @@ export function generateDividerFolds(params: BoxParams): DielineResult {
     const ixR = L + 2 * D + f.glue - over - f.cornerFlap;
     const width = 2 * L + 2 * D + f.glue;
     const height = 2 * D + W;
+    // A strap no wider than twice the bleed closes the notch: the bleed
+    // then wraps the whole sheet as a plain rectangle.
+    if (ixR - ixL <= 2 * b) {
+        const rect = [pt(-b, -b), pt(width + b, -b), pt(width + b, height + b), pt(-b, height + b)];
+        return { ...sheet, bleedPath: polygonsToPath([rect]), dxfBleed: true };
+    }
     const notchTop = D + t / 2 - b;
     const notchBottom = D + W - t / 2 + b;
     const bleed = [

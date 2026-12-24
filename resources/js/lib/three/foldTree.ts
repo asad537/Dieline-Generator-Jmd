@@ -676,6 +676,7 @@ const UPRIGHT_STYLES: BoxStyle[] = [
 const FLIPPED_STYLES: BoxStyle[] = ['insert'];
 
 const FRONT_FACING_UPRIGHT_STYLES: BoxStyle[] = [
+    'barbie-favor-112100', // tall window carton: window front, handle rings up
     'tuck-round-lock',
     'back-open-auto-lock',
     'tuck-lid-110090',

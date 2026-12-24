@@ -23,17 +23,12 @@ import { dims, hinge } from './parts';
  *
  * DXF numbers at the reference point: lid apothem 62 (wall 90.091), lid wall
  * 36, lid flap 28, base flap 27, glue 16 at 15°, bleed 3, pieces centred on
- * each other with a 30 mm gap, overall 465.956 x 518.8.
- *
- * Second measured point (2026-12-24, corrugated N/F/Custom downloads are
- * entity-identical): board 1.0, lid apothem 64 (wall 92.997, last lid wall
- * 91.997), base last wall trimmed 1.0 (86.185), lid flap 29, base flap
- * 27, bleed 5, overall 479.987 x 523.272. Corrugated is capped at 1.0 mm on
- * this template (only N/F/Custom enabled, E and thicker greyed), so N, F and
- * Custom all land on that sheet. The thickness terms in flapSpecs (lid
- * apothem = length + 4t, lid flap = 27 + 2t, base flap = lid flap - 2t) are
- * the line through the two measured points; other sizes / side counts /
- * thicknesses between the points are local and unverified against Pacdora.
+ * each other with a 30 mm gap, overall 465.956 x 518.8. Min/max DXFs
+ * (sess-1338815756) add L36 H108 overall 291.59 x 324.47 glue/dust 16/16 and
+ * L90 H270 overall 692.92 x 760.96 glue/dust 25/41; flap defaults interpolate
+ * between the three points (see flapSpecs). The thickness extrapolation
+ * (lid apothem = length + 1.5 + t, base flap = lid flap - 2t) and every other
+ * material / side count are local and unverified against Pacdora.
  */
 
 export const POLYGONAL_LID_181220_DEFAULT_SIDES = 5;
@@ -102,7 +97,10 @@ function polygonalPiece({ part, apothem, height, flap, sides, glue, glueAngle, t
                 parentId: wall,
                 foldAngle: sign * 90,
                 foldStage: [0.55, 0.85],
-                stackLayer: 1,
+                // Fold-in flaps lie inside the cap: the base flap lifts into
+                // the box, the lid flap (folded the other way) must sink
+                // under its cap or it renders on top of the closed lid.
+                stackLayer: lid ? -1 : 1,
                 side: 'inside',
                 part,
             });

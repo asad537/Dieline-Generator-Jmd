@@ -309,6 +309,11 @@ function candidatePairs(panels: Panel[], roots: FoldNode[]): [string, string][] 
         const other = (slitOf(a) ? b : a).replace('lid-', '');
         return other === `side-${tab[2]}` || other === `lock-${tab[2]}-${tab[1]}`;
     };
+    // Barbie favor box: the auto-lock bottom's notched front, necked back and diagonal side
+    // flaps snap past each other as they swing in together; the board flexes at the steps.
+    const isBarbieBottom = panels.some((p) => p.id === 'handle-front') && panels.some((p) => p.id === 'top-side-1');
+    const isBarbieBottomPair = (a: string, b: string) =>
+        isBarbieBottom && a.startsWith('bottom-') && b.startsWith('bottom-');
     // The cake box: the slots in its ends are pushed over the knobs of its handles, where the board gives way.
     const isKnobPair = (a: string, b: string) => [[a, b], [b, a]].some(([end, handle]) => /^end-[12]$/.test(end) && /^(back|front)-handle$/.test(handle));
     const pairs: [string, string][] = [];
@@ -318,7 +323,7 @@ function candidatePairs(panels: Panel[], roots: FoldNode[]): [string, string][] 
             const b = panels[j].id;
             if (rootOf.get(a) !== rootOf.get(b)) continue;
             if (parent.get(a) === b || parent.get(b) === a) continue;
-            if (isSnapLockFlexPair(a, b) || isGableHookPair(a, b) || isCarryHandleLockPair(a, b) || isNotchTabPair(a, b) || isCordTabPair(a, b) || isSlitTabPair(a, b) || isKnobPair(a, b)) continue;
+            if (isSnapLockFlexPair(a, b) || isBarbieBottomPair(a, b) || isGableHookPair(a, b) || isCarryHandleLockPair(a, b) || isNotchTabPair(a, b) || isCordTabPair(a, b) || isSlitTabPair(a, b) || isKnobPair(a, b)) continue;
             pairs.push([a, b]);
         }
     }

@@ -170,6 +170,21 @@ describe('151240 four-sided corner flip top (DXF-measured)', () => {
         expect(bounds([custom.panels.find((p) => p.id === 'base-front')!.polygon]).height).toBe(79.5);
     });
 
+    it('cube DXFs 72/120/180: half, tuck D/4+t and locking strip scale exactly', () => {
+        for (const cube of FOUR_SIDED_CORNER_151240_REFERENCE.cubes) {
+            const s = generateDieline({ ...fresh, length: cube.size, width: cube.size, depth: cube.size });
+            const half = bounds(s.panels.filter((q) => q.part === 'base').map((q) => q.polygon));
+            expect(half.width, `half width ${cube.size}`).toBeCloseTo(cube.half.width, 5);
+            expect(half.height, `half height ${cube.size}`).toBeCloseTo(cube.half.height, 5);
+            expect(resolveFlaps({ ...fresh, length: cube.size, width: cube.size, depth: cube.size }).tuck)
+                .toBeCloseTo(cube.tuck, 5);
+            const at = (id: string) => bounds([s.panels.find((q) => q.id === id)!.polygon]);
+            expect(at('base-tuck').height).toBeCloseTo(cube.tuck, 5);
+            expect(at('base-lock-strip').height).toBeCloseTo(cube.lockStrip, 5); // strip + tabs = tuck + 1.5
+            expect(at('base-lid-wing-left').width).toBeCloseTo(cube.tuck - 0.5, 5); // wing = tuck - t
+        }
+    });
+
     it('flap Details are editable and labelled on the sheet (blue flap places)', () => {
         expect(flapGroups(fresh).map((g) => g.size)).toEqual(['cornerFlap', 'tuck', 'bleed']);
         expect(resolveFlaps(fresh)).toMatchObject({ cornerFlap: 17.5, tuck: 30.5, bleed: 3 });

@@ -385,10 +385,10 @@ export const AUTO_LOCK_TOP = {
  * Pacdora auto lock glue flap on the back's left edge (x = 0), `width` wide: its top edge leans
  * in at 15°, its foot is a large round tangent to its free edge, ending just above the bottom crease.
  */
-export function autoLockGlueFlap(width: number, D: number, lean: number = AUTO_LOCK_TOP.glueLean): Pt[] {
+export function autoLockGlueFlap(width: number, D: number, lean: number = AUTO_LOCK_TOP.glueLean, footRadius?: number): Pt[] {
     const top = width * Math.tan((lean * Math.PI) / 180);
     const end = D - AUTO_LOCK_TOP.glueFoot;
-    const R = width * AUTO_LOCK_TOP.glueFootRadius;
+    const R = footRadius ?? width * AUTO_LOCK_TOP.glueFootRadius;
     const rise = Math.sqrt(R * R - (R - width) * (R - width));
     const cy = end - rise;
     if (cy < top + 2) return [pt(0, 0), pt(-width, top), pt(-width, D - top), pt(0, D)];

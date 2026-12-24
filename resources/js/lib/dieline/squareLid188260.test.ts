@@ -405,3 +405,11 @@ describe('188260 square box with lid (DXF fixture)', () => {
         }
     });
 });
+
+describe('188260 parametric sizes (Pacdora DXFs sess-1338815756)', () => {
+    it.each([[72,72,97,227.5,385.75],[120,120,161,374.5,635.75],[180,180,242,557.5,957.75]])('%sx%sx%s overall %sx%s', (l,w,d,ow,oh) => {
+        const r = generateDieline({ ...fresh, length:l, width:w, depth:d });
+        expect(r.overallSize.width).toBeCloseTo(ow,3);
+        expect(r.overallSize.height).toBeCloseTo(oh,3);
+    }, 60_000);
+});

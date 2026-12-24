@@ -157,12 +157,25 @@ const dividerFolds: FlapSpec = {
     ],
     solve(params, take) {
         const { W, D, t } = dims(params);
-        // 311030 DXFs 2026-12-24 every flute: 39 mm corner flaps, centre
-        // band N3 F3.8 E4 B8 C/BE11 A14 (overall 511/511.8/512/516/519/522
-        // x 258), bleed 5 corrugated.
-        const maxCorner = Math.max(10, D + 4 - fluteMeasured(t, [0.5, 0.5, 1, 2, 2.5, 3], Math.max(0, t - 1)));
-        take('cornerFlap', Math.min(39, maxCorner), 5, maxCorner);
-        take('glue', fluteMeasured(t, [3, 3.8, 4, 8, 11, 14], 8), 2, Math.max(4, Math.min(30, W / 4)));
+        // 311030 DXFs 2026-12-24 every flute at 202 x 154 x 52: centre band
+        // N3 F3.8 E4 B8 C/BE11 A14 (overall 511/511.8/512/516/519/522 x 258),
+        // bleed 5 corrugated. Parametric DXFs (sess-1338815756, B-flute):
+        // 121.2 x 92.4 x 31.2 -> sheet 312.8 x 154.8, corner flap 23;
+        // 202 x 154 x 52 -> 516 x 258, corner 39; 303 x 231 x 78 ->
+        // 770 x 387, corner 58. So the corner flap is floor(3D/4)
+        // (23.4/39/58.5 floored), not a fixed 39; band, overhang and strap
+        // thickness stay at their flute values and the tie strap takes the
+        // remainder (20.4/30/44). The three sizes scale proportionally, so
+        // the D basis is the clean fit, not separately proven.
+        const over = fluteMeasured(t, [0.5, 0.5, 1, 2, 2.5, 3], Math.max(0, t - 1));
+        const bandBase = fluteMeasured(t, [3, 3.8, 4, 8, 11, 14], 8);
+        const band = take('glue', bandBase, 2, Math.max(bandBase, Math.min(30, W / 4)));
+        const cornerBase = Math.floor((D * 3) / 4);
+        // Strap = 2D + band - 2*over - 2*corner: cap the corner so at
+        // least 12 mm of strap (and a positive bleed notch at bleed 5)
+        // remains, unless the formula itself leaves less on a tiny box.
+        const maxCorner = Math.max(cornerBase, D + band / 2 - over - 6);
+        take('cornerFlap', cornerBase, Math.min(5, cornerBase), maxCorner);
         const stock = params.measuredEditorStock;
         take('bleed', stock ? (stock.startsWith('corrugated-') ? 5 : 3) : t >= 0.8 ? 5 : 3, 0, 15);
     },
@@ -925,13 +938,15 @@ const fourSidedCornerFlipTop: FlapSpec = {
     ],
     solve(params, take) {
         const { L, W, D, t } = dims(params);
-        // DXF-measured at the 120 mm cube factory size: corner gusset reach
-        // 17.5 mm on both stocks, front tuck 30 + t (30.5 white t = 0.5,
-        // 30.8 N-flute t = 0.8), bleed 3 mm paperboard / 5 mm corrugated
-        // (the N-flute DXF at t = 0.8 already bleeds 5). Min/max and how the
-        // defaults move with custom sizes are unverified.
+        // DXF-measured: corner gusset reach 17.5 mm on both stocks at the
+        // 120 mm cube; front tuck D/4 + t from the cube DXFs at 72/120/180
+        // (tuck 18.5/30.5/45.5 at t = 0.5, locking strip + tabs 20/32/47,
+        // one half 215x327 / 359x543 / 539x813; 30.8 on N-flute t = 0.8),
+        // bleed 3 mm paperboard / 5 mm corrugated (the N-flute DXF at
+        // t = 0.8 already bleeds 5). Which dimension drives the tuck off
+        // the cube, corner-gusset scaling and flap min/max are unverified.
         take('cornerFlap', Math.min(17.5, D * 0.4, L / 4, W / 4), 5, Math.max(6, Math.min(D, L / 2, W / 2)));
-        take('tuck', Math.min(30 + t, D * 0.5), 8, Math.max(10, D));
+        take('tuck', D / 4 + t, 8, Math.max(10, D));
         take('bleed', t >= 0.8 ? 5 : 3, 0, 10);
     },
 };
@@ -1008,10 +1023,15 @@ const squareLidBase: FlapSpec = {
         BLEED,
     ],
     solve(params, take) {
-        const { W, t } = dims(params);
-        take('glue', 16, 8, 40);
-        take('tuck', 14.5 - 0.5 * Math.min(t, 1), 8, 40);
-        take('dust', Math.min(60, W / 2), 15, Math.max(60, W * 0.75));
+        const { W, D, t } = dims(params);
+        // Parametric DXFs 72x72x97 / 120x120x161 / 180x180x242
+        // (sess-1338815756): glue 13/16/19, tuck tip 13/15/25 (tuck field
+        // is tip-0.75 at t=0.5), dust = W/2 uncapped (36/60/90).
+        const glueW = W <= 72 ? 13 : W <= 120 ? 13 + ((W - 72) * 3) / 48 : Math.min(19, 16 + ((W - 120) * 3) / 60);
+        take('glue', glueW, 8, 40);
+        const tuckD = D <= 97 ? 12.25 : D <= 161 ? 12.25 + ((D - 97) * 2) / 64 : Math.min(24.25, 14.25 + ((D - 161) * 10) / 81);
+        take('tuck', tuckD + 0.25 - 0.5 * Math.min(t, 1), 8, 40);
+        take('dust', W / 2, 15, Math.max(60, W * 0.75));
         take('bleed', params.measuredEditorStock?.startsWith('corrugated-') || t > 0.6 ? 5 : 3, 0, 10);
     },
 };
@@ -1056,19 +1076,27 @@ const polygonalLid181220: FlapSpec = {
     ],
     solve(params, take) {
         const { L, D, t } = dims(params);
-        // Reference DXFs (L60 H180): white 0.5 — lid flap 28, base flap 27,
-        // lid apothem +2, bleed 3; corrugated 1.0 (N/F/Custom, identical files
-        // 2026-12-24) — lid flap 29, base flap 27, lid apothem +4, bleed 5.
-        // Both: 5 sides, lid 36, glue 16 at 15 degrees, gap 30. The thickness
-        // terms (lid flap 27 + 2t, base flap lid flap - 2t = 27, lid oversize
-        // 4t) are the line through those two measured points; values between
-        // and beyond them, and the bounds, are local and unverified.
+        // Measured DXFs (sess-1338815756, white 0.5, 5 sides) at min/default/max:
+        // L36 H108 overall 291.59x324.47 glue 16 dust 16; L60 H180 overall
+        // 465.96x518.8 glue 16 dust 27 lid 36 lid flap 28; L90 H270 overall
+        // 692.92x760.96 glue 25 dust 41. L follows from the overall width
+        // (glue - t + 10*(L+2)*tan36); H is the same 0.6x/1.5x scale as L, and
+        // the overall height then gives lid heights 21/36/54 with the 30 gap.
+        // Defaults interpolate piecewise-linearly between those three points
+        // and clamp outside them; between-point shape, bounds and the thickness
+        // terms (lid oversize 4t (corrugated DXF), base flap lid flap - 2t) are unverified.
+        const at = (x: number, lo: [number, number], mid: [number, number], hi: [number, number]) =>
+            x <= lo[0] ? lo[1]
+                : x >= hi[0] ? hi[1]
+                    : x < mid[0] ? lo[1] + ((x - lo[0]) * (mid[1] - lo[1])) / (mid[0] - lo[0])
+                        : mid[1] + ((x - mid[0]) * (hi[1] - mid[1])) / (hi[0] - mid[0]);
         const sides = take('polygonSides', 5, 3, 12);
         const side = 2 * L * Math.tan(Math.PI / Math.max(3, Math.round(sides)));
-        take('lidDepth', D / 5, 5, Math.max(10, D));
-        const lidFlap = take('lidFlap', 27 + 2 * t, 3, Math.max(10, side * 0.45));
+        take('lidDepth', at(D, [108, 21], [180, 36], [270, 54]), 5, Math.max(10, D));
+        const dust = at(L, [36, 16], [60, 27], [90, 41]);
+        const lidFlap = take('lidFlap', dust + 2 * t, 3, Math.max(10, side * 0.45));
         take('dust', lidFlap - 2 * t, 3, Math.max(10, side * 0.45));
-        take('glue', 16, 3, 60);
+        take('glue', at(L, [36, 16], [60, 16], [90, 25]), 3, 60);
         take('glueAngle', 15, 0, 45);
         take('telescopeFit', 4 * t, 0, 20);
         take('partGap', 30, 0, 100);
@@ -1095,16 +1123,24 @@ const doubleEarsLidBase: FlapSpec = {
     ],
     solve(params, take) {
         const { L, W, D, t } = dims(params);
-        // DXF at defaults (202.6 x 201.6 x 40.6, t=0.5): ears 67 base / 69 lid, inner
-        // returns one board short of the wall, lid walls 2 deeper than the base, 20 mm
-        // fold-in tips. Proportions at other sizes are unverified on Pacdora.
-        take('cornerFlap', (W * 67) / 201.6, 5, Math.max(10, W * 0.48));
-        take('lidCornerFlap', (W * 69) / 201.6, 5, Math.max(10, W * 0.48));
-        take('innerWall', D - t, Math.max(5, D * 0.4), D);
-        const lidDepth = take('lidDepth', D + 2, Math.max(5, D * 0.4), D + Math.max(2, D * 0.5));
-        take('lidInnerWall', lidDepth - t, Math.max(5, lidDepth * 0.4), lidDepth);
-        take('tab', 20, 2, Math.max(5, Math.min(L, W) * 0.45));
-        take('lidTab', 20, 2, Math.max(5, Math.min(L, W) * 0.45));
+        // Pacdora DXFs at 0.6x / 1x / 1.5x the 202.6 x 201.6 x 40.6 default
+        // (121.56 x 120.96 x 24.36, 303.9 x 302.4 x 60.9; t=0.5 throughout):
+        // base ears 40 / 67 / 101 = round(W / 3), lid ears 42 / 69 / 102 =
+        // round((W + 5) / 3) on the 5 mm wider lid floor, inner returns one board short
+        // of the wall, lid walls a fixed 2 deeper than the base, fold-in
+        // tips 15 / 20 / 20 = min(20, round(min(L, W) / 8)), base-to-lid
+        // spacing a fixed 20 and bleed 3 paper at every size. The three
+        // sizes scale uniformly, so which dimension each formula keys off
+        // between the measured points is fitted, not Pacdora-verified.
+        const ear = Math.round(W / 3);
+        take('cornerFlap', ear, Math.min(5, W * 0.24), Math.max(10, W * 0.48));
+        take('lidCornerFlap', Math.round((W + 5) / 3), Math.min(5, W * 0.24), Math.max(10, (W + 5) * 0.48));
+        take('innerWall', D - t, Math.min(Math.max(5, D * 0.4), D - t), D);
+        const lidDepth = take('lidDepth', D + 2, Math.min(Math.max(5, D * 0.4), D + 2), D + Math.max(2, D * 0.5));
+        take('lidInnerWall', lidDepth - t, Math.min(Math.max(5, lidDepth * 0.4), lidDepth - t), lidDepth);
+        const tip = Math.min(20, Math.round(Math.min(L, W) / 8));
+        take('tab', tip, Math.min(2, tip), Math.max(5, Math.min(L, W) * 0.45));
+        take('lidTab', tip, Math.min(2, tip), Math.max(5, Math.min(L, W) * 0.45));
         take('partGap', 20, 10, 100);
         // Bleed: 3 mm paper (default DXF), 5 mm corrugated (N DXF bleeds sit
         // 5 mm round the cut). N board here is 0.8 mm, so key off the stock,
@@ -1536,9 +1572,19 @@ const flipCover: FlapSpec = {
 };
 
 const flipTopHandle: FlapSpec = {
-    // Pacdora 156200 (305 × 205.5 × 100.5): defaults measured from DXFs
-    // every flute 2026-12-24 (overall 566 x N843 F842.8 E842.5 B843
-    // C/BE845 A846); min/max are local editor bounds (Pacdora's unverified).
+    // Pacdora 156200: defaults measured from DXFs every flute 2026-12-24
+    // (305 × 205.5 × 100.5, overall 566 x N843 F842.8 E842.5 B843
+    // C/BE845 A846) and at 0.6×/1.5× size on E-flute (183 × 123.3 × 60.3
+    // overall 339.6 × 515.3; 457.5 × 308.25 × 150.75 overall 819 × 1249).
+    // Size formulas below are exact at all three measured sizes: handle
+    // width 122/160/160, handle length D+4 (64.3/104.5/154.75), hand hole
+    // 92×34 / 120×44 / 120×44, lock tab 46×23 / 50×25 / 50×25, corner
+    // reach 46/79/120, rim 18/30/30, inner panel D−5.5 on E-flute.
+    // Caps bind from the standard size up; nothing scales uniformly.
+    // The three sizes are uniform scalings of each other, so which box
+    // dimension drives each capped feature (and behaviour between the
+    // measured points) is a structural choice, unverified on Pacdora;
+    // min/max are local editor bounds (Pacdora's unverified).
     groups: () => [
         { key: 'handleWidth', label: 'Handle', size: 'handleWidth', more: [
             { key: 'handleHeight', label: 'Handle length' },
@@ -1554,15 +1600,20 @@ const flipTopHandle: FlapSpec = {
     ],
     solve(params, take) {
         const { L, W, D, t } = dims(params);
-        const handleW = take('handleWidth', Math.min(160, L * 0.6), 40, Math.max(40, L - 20));
-        take('handleHeight', 104.5, 40, Math.max(40, D * 1.6));
-        take('hangHoleWidth', Math.min(120, handleW - 20), 20, Math.max(20, handleW - 10));
-        take('hangHoleHeight', 44, 10, 80);
+        const handleW = take('handleWidth', Math.min(160, Math.round(L * 2 / 3)), 40, Math.max(40, L - 20));
+        take('handleHeight', D + 4, Math.min(40, D + 4), Math.max(D + 4, D * 1.6));
+        take('hangHoleWidth', Math.min(120, handleW - 30), 20, Math.max(20, handleW - 10));
+        take('hangHoleHeight', Math.min(44, Math.round(D * 0.56)), 10, 80);
         take('slotHeight', fluteMeasured(t, [4.5, 5.4, 6, 12, 16, 20], 6), 2, 24);
-        take('tuck', fluteMeasured(t, [25, 25, 25, 25, 26, 26], 25), 5, Math.max(5, Math.min(60, D)));
-        take('lidTabWidth', Math.min(50, L * 0.3), 10, Math.max(10, L * 0.6));
-        take('cornerFlap', Math.min(fluteMeasured(t, [79, 79, 79, 78, 77, 76], 79), W * 0.45), 10, Math.max(10, Math.min(W * 0.6, D + 20)));
-        take('dust', 30, 5, Math.max(5, Math.min(80, W / 3)));
+        take('tuck', Math.min(fluteMeasured(t, [25, 25, 25, 25, 26, 26], 25), Math.round(D * 0.38)),
+            5, Math.max(5, Math.min(60, D)));
+        take('lidTabWidth', Math.min(50, Math.round(L * 0.25)), 10, Math.max(10, L * 0.6));
+        // Corner flap panel is round(0.4W) wide (49/82/123); the reach
+        // past the base edge is that less the hinge allowance, which
+        // steps up on thick flutes (79/78/77/76 at the standard size).
+        take('cornerFlap', Math.round(W * 0.4) - fluteMeasured(t, [3, 3, 3, 4, 5, 6], 3),
+            10, Math.max(10, Math.min(W * 0.6, D + 20)));
+        take('dust', Math.min(30, Math.round(D * 0.3)), 5, Math.max(5, Math.min(80, W / 3)));
         take('innerWall', Math.max(20, D - fluteMeasured(t, [3.5, 4.2, 5.5, 12, 16, 20], 5.5)), 10, Math.max(10, D));
         // Bleed measured 5 mm on E-flute; paper takes the usual 3 mm.
         take('bleed', params.measuredEditorStock?.startsWith('corrugated-') || t > 0.8 ? 5 : 3, 0, 15);
@@ -1682,12 +1733,20 @@ const fefco0421_150040: FlapSpec = {
     ],
     solve(params, take) {
         const { L, W, D, t } = dims(params);
-        take('cornerFlap', D + 16 + fluteMeasured(t, [0.5, 0.8, 0, -3.5, -6, -8.5], 0), 10, Math.max(20, L / 2));
+        // Three-size DXFs (2026-12-24, t=1.5): the corner flap's hinge-to-tip
+        // extent is round(0.4W) = 49/81/122 at W=122.1/203.5/305.25, so the
+        // body past the 2t hinge band is that minus 3 at t=1.5 (46/78/119).
+        // The flute table keeps the per-flute body measured at the standard
+        // width; it is not a uniform scale of the whole sheet.
+        const corner = Math.round(W * 0.4) - 3 + fluteMeasured(t, [0.5, 0.8, 0, -3.5, -6, -8.5], 0);
+        take('cornerFlap', Math.max(10, Math.min(corner, Math.max(20, L / 2))), 10, Math.max(20, L / 2));
         take('lidDepth', W - t, W * 0.5, W + Math.max(10, 4 * t));
         take('tuck', D - t, 5, Math.max(10, D));
         take('innerBody', D - fluteMeasured(t, [1.5, 1.5, 2.25, 4.5, 6, 7.5], 1.5 * t), 5, Math.max(10, D));
         take('tab', fluteMeasured(t, [3, 3, 3.75, 6.5, 8, 9.5], 2.5 * t), 1, Math.max(5, D * 0.5));
-        take('slotLength', 41, 10, Math.max(15, W * 0.6));
+        // Lock slot length is round(0.2W) = 24/41/61 at the same three widths
+        // (tab centres sit the same distance either side of the base centre).
+        take('slotLength', Math.max(10, Math.min(Math.round(W * 0.2), Math.max(15, W * 0.6))), 10, Math.max(15, W * 0.6));
         take('slotWidth', 2 * t, 0.5, Math.max(3, 6 * t));
         take('foldOffset', 2 * t, 0.5, Math.max(6, 6 * t));
         // Bleed measured 5 mm on the E-flute DXF; paper bleed is unverified.
@@ -1737,14 +1796,17 @@ const christmasHeart112060: FlapSpec = {
     solve(params, take) {
         const { L, W, D } = dims(params);
         const m = Math.min(L, W);
+        // Parametric DXFs 72/120/180 cube (sess-1338815756): heart tab is
+        // integer-mm round(3m/8)=27/45/68, bottom flap floors to 0.5mm
+        // (57.5/96/144), glue stays 16 to 120 then rises to 35 at 180.
         take('lidFlap', m * 0.5, 5, Math.max(10, D));
-        take('lidTab', m * 0.375, 5, Math.max(10, D * 0.6));
+        take('lidTab', Math.round(m * 0.375), 5, Math.max(10, D * 0.6));
         take('tuck', m * 0.625, 5, Math.max(10, D));
-        take('dust', m * 0.8, 5, Math.max(10, D));
+        take('dust', Math.floor(m * 0.8 * 2) / 2, 5, Math.max(10, D));
         take('slotWidth', (m * 16) / 120, 0.5, Math.max(1, m * 0.3));
         take('slitLength', (m * 30.5) / 120, 2, Math.max(5, D * 0.5));
         take('relief', 0.5, 0, Math.max(1, m * 0.05));
-        const glue = take('glue', (m * 16) / 120, 3, Math.max(5, m * 0.4));
+        const glue = take('glue', m <= 120 ? 16 : Math.min(35, 16 + ((m - 120) * 19) / 60), 3, Math.max(40, m * 0.4));
         take('glueAngle', 15, 0, endAngle(glue, D));
         // Bleed measured on DXFs: 3 mm paper, 5 mm corrugated (N/F/E/B).
         take('bleed', params.measuredEditorStock?.startsWith('corrugated-') || dims(params).t > 0.8 ? 5 : 3, 0, 15);
@@ -1762,14 +1824,20 @@ const barbieFavor112100: FlapSpec = {
     ],
     solve(params, take) {
         const { L, W, D } = dims(params);
-        // Defaults are the DXF sizes at
-        // 150 x 93 x 350, scaled with the box. Min/max are local editor
-        // bounds — Pacdora's flap bounds are unverified for 112100.
-        const glue = take('glue', 16, 3, Math.max(5, W / 3));
+        // Defaults from the three proportional DXFs (sess-1338815756
+        // -20/-24/-27, t=0.5): 90x55.8x210 glue 16, K1 15, RW 34, W2 27.4;
+        // 150x93x350 glue 16, K1 22, RW 56, W2 46; 225x139.5x525 glue 35,
+        // K1 28, RW 84, W2 69.25. So W2 = W/2 - 0.5, RW snaps to
+        // round(56L/150), K1 is round(22W/93) clamped 15..28, and glue
+        // stays 16 up to the factory length then grows to a 35 cap (the
+        // driver/interpolation between the measured points is unverified).
+        // Min/max below are local editor bounds — Pacdora's flap bounds
+        // are unverified for 112100.
+        const glue = take('glue', clamp(16 + Math.max(0, L - 150) * (19 / 75), 16, 35), 3, Math.max(35, W / 3));
         take('glueAngle', 15, 0, endAngle(glue, D));
         take('lidFlap', Math.max(5, W / 2 - 0.5), 5, Math.max(10, W));
-        take('handleRadius', (56 * L) / 150, 5, Math.max(10, L / 2 - 2));
-        take('notchDepth', (22 * W) / 93, 2, Math.max(5, W / 2));
+        take('handleRadius', Math.max(5, Math.round((56 * L) / 150)), 5, Math.max(10, L / 2 - 2));
+        take('notchDepth', clamp(Math.round((22 * W) / 93), 15, 28), 2, Math.max(28, W / 2));
         take('slotWidth', 3, 0.5, Math.max(1, W * 0.1));
         // Bleed measured: 3 mm paper (t=0.5 DXF); 5 mm corrugated (N/F DXFs
         // 2026-12-24, bleeds start 5 mm past the cut, glue unprinted).

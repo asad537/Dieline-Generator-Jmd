@@ -47,7 +47,25 @@ import { clamp, dims, hinge } from './parts';
  * not caliper-driven between t=1 and t=1.2; edited thickness regenerates
  * sizes/3D only. Greyed verified live: corrugated enabled ONLY N, F and
  * Custom; E/B/C/BE/A and all multiwall greyed (boxStock.ts). Paper grades
- * other than white 350g and custom sizes remain UNVERIFIED.
+ * other than white 350g remain UNVERIFIED.
+ *
+ * Parametric DXFs (sess-1338815756 -20/-24/-27, t=0.5, proportional
+ * 0.6x/1x/1.5x): 90x55.8x210 cut 307.1x342.9, bleed 297.1x348.9, handle
+ * r34; 150x93x350 cut 501.5x568.5, bleed 491.5x574.5, r56;
+ * 225x139.5x525 cut 763.5x847.75, bleed 734.5x853.75, r84. Formulas
+ * fitted to all three (flapSpecs.ts for G/K1/RW/W2): W2 = W/2 - 0.5,
+ * RW = round(56L/150), ring inner round(0.8 RW), K1 = round(22W/93)
+ * clamped 15..28, glue 16 growing past L=150 to a 35 cap, window insets
+ * min(15, 0.15L) / max(20, 0.05D) with r = round(window width/15), slot
+ * 3 wide (5 corrugated) and 2 RW + 0.5 long from round(W/5) - 0.5 above
+ * the crease, tall flap r = round(W/10) filleting diagonals aimed
+ * round(W/4) - trim/2 either side of the flap centre, bottom r =
+ * clamp(round(W/15), 4, 7), notch width round(0.61W), neck notch - trim,
+ * side bottom step snap0.5(W/2) and depth min(front depth, round(0.75W))
+ * with the 15-degree snap diagonal. Crease gaps (0.2/0.4/relief), bleed
+ * 3 paper / 5 corrugated and the 15-degree glue taper are size-fixed.
+ * Interpolation between the three points, non-proportional sizes and
+ * Pacdora flap min/max remain UNVERIFIED.
  */
 export const BARBIE_FAVOR_112100_REFERENCE = {
     id: 112100,
@@ -58,6 +76,12 @@ export const BARBIE_FAVOR_112100_REFERENCE = {
     /** Bleed outline bounds at defaults, mm (DXF; glue unprinted). */
     bleedBounds: { width: 491.5, height: 574.5 },
     dxfVerified: true,
+    /** Proportional DXFs sess-1338815756 -20/-24/-27 at t=0.5. */
+    parametric: [
+        { size: [90, 55.8, 210], cut: { width: 307.1, height: 342.9 }, bleed: { width: 297.1, height: 348.9 }, glue: 16, notchDepth: 15, handleRadius: 34, lidFlap: 27.4 },
+        { size: [150, 93, 350], cut: { width: 501.5, height: 568.5 }, bleed: { width: 491.5, height: 574.5 }, glue: 16, notchDepth: 22, handleRadius: 56, lidFlap: 46 },
+        { size: [225, 139.5, 525], cut: { width: 763.5, height: 847.75 }, bleed: { width: 734.5, height: 853.75 }, glue: 35, notchDepth: 28, handleRadius: 84, lidFlap: 69.25 },
+    ],
 } as const;
 
 /** Corrugated board: explicit stock slug, construction, or caliper past paper. */
@@ -96,7 +120,6 @@ function roundedRect(x: number, y: number, w: number, h: number, r: number): Pt[
 export function barbieFavor112100Panels(params: BoxParams): Panel[] {
     const { L, W, D, t } = dims(params);
     const f = resolveFlaps(params);
-    const sx = W / 93;
     const corrugated = isCorrugated(params, t);
     // Paper trim/relief follow the caliper from the measured t=0.5 point
     // (other paper grades unverified). Corrugated is category-fixed: the
@@ -118,9 +141,12 @@ export function barbieFavor112100Panels(params: BoxParams): Panel[] {
     // side-1 -> front -> side-2 -> back -> glue.
     const parents: (string | undefined)[] = ['front', undefined, 'front', 'side-2'];
     const hingeX = [xs[1], 0, xs[2], xs[3]];
+    // Window insets/radius from the three DXFs: 13.5/20 r4 at 90x210,
+    // 15/20 r8 at 150x350, 15/26.25 r13 at 225x525.
+    const winInsetX = Math.min(15, L * 0.15);
+    const winInsetY = Math.min(Math.max(20, D * 0.05), D * 0.4);
+    const winR = clamp(Math.round((L - 2 * winInsetX) / 15), 1, Math.min(L, D) / 4);
     for (let i = 0; i < 4; i++) {
-        const winInsetX = Math.min(15 * (L / 150), L * 0.2);
-        const winInsetY = Math.min(20 * (D / 350), D * 0.2);
         panels.push({
             id: ids[i],
             name: names[i],
@@ -130,7 +156,7 @@ export function barbieFavor112100Panels(params: BoxParams): Panel[] {
             foldStage: [0, 0.3],
             side: 'outside',
             ...(ids[i] === 'front'
-                ? { holes: [roundedRect(xs[i] + winInsetX, winInsetY, L - 2 * winInsetX, D - 2 * winInsetY, 8 * Math.min(L / 150, D / 350))] }
+                ? { holes: [roundedRect(xs[i] + winInsetX, winInsetY, L - 2 * winInsetX, D - 2 * winInsetY, winR)] }
                 : {}),
         });
     }
@@ -152,43 +178,55 @@ export function barbieFavor112100Panels(params: BoxParams): Panel[] {
 
     // Top closure: tall slotted flaps on the sides, handle flaps front/back.
     const tallDepth = L;
-    const tallSy = tallDepth / 150;
     const baseDepth = f.lidFlap + (corrugated ? 0 : 0.2); // W2 + 0.2 paper, W2 corrugated (DXFs)
     const ringR = Math.min(f.handleRadius, L / 2 - 2); // RW
-    const ringInner = Math.max(5, ringR - 11 * (L / 150));
+    const ringInner = Math.max(5, Math.round(ringR * 0.8)); // 27/45/67 at RW 34/56/84
     for (let i = 0; i < 4; i++) {
         const x = xs[i];
         const w = widths[i];
         if (i % 2 === 0) {
             // Flap centre: the trimmed first wall centres on (W - 1) / 2 (DXF).
             const cx = x + (w - (i === 0 ? trim : 0)) / 2;
-            // Flat top 30.076 wide paper, 29.55 corrugated (DXFs).
-            const topHalf = (corrugated ? 14.775 : 15.038) * sx;
-            const r = 9 * sx;
-            const cy = -(tallDepth - 9 * tallSy);
-            const tanDx = 8.897 * sx;
-            const tanDy = 1.383 * tallSy;
-            const slotHalf = slotWidth / 2;
-            // Slot extreme ends are fixed (18.5 and tallDepth-19 above the
-            // crease); only the end-arc centres move with the slot radius.
-            const slotTop = -(tallDepth - 19 * tallSy - slotHalf);
-            const slotBottom = -(18.5 * tallSy + slotHalf);
-            // Slot centre: side-1 sits at (W-1)/2 on both DXFs (46), half a
-            // millimetre right of the corrugated flap centre (45.5).
-            const slotCx = i === 0 ? x + (W - 1) / 2 : cx;
-            // Roots inset by the relief, except side-1's left root on the
-            // sheet edge (DXF fold lines match these roots).
+            // Diagonal sides aim at the top edge round(W/4) - trim/2 either
+            // side of the flap centre (13.75/22.75/34.75 paper, 22.5
+            // corrugated at defaults), filleted into the flat top with
+            // r = round(W/10) (6/9/14). Each arc centre sits r below the
+            // top edge and r from its diagonal, as drawn in the DXFs.
+            const r = clamp(Math.round(W / 10), 2, tallDepth / 3);
+            const aim = Math.max(r, Math.round(W / 4) - trim / 2);
             const rootL = i === 0 ? x : x + relief;
             const rootR = x + w - relief;
+            const fillet = (rootX: number, targetX: number, side: number) => {
+                const dx = targetX - rootX;
+                const dy = -tallDepth + relief;
+                const norm = Math.hypot(dx, dy);
+                const cy = -tallDepth + r;
+                const arcCx = rootX + (side * r * norm + (cy + relief) * dx) / dy;
+                // Tangent point: foot of the perpendicular from the centre.
+                const k = ((arcCx - rootX) * dx + (cy + relief) * dy) / (norm * norm);
+                const tangent = pt(rootX + k * dx, -relief + k * dy);
+                const angle = (Math.atan2(-(tangent.y - cy), tangent.x - arcCx) * 180) / Math.PI;
+                return { arcCx, cy, tangent, angle };
+            };
+            const left = fillet(rootL, cx - aim, -1);
+            const right = fillet(rootR, cx + aim, 1);
+            const slotHalf = slotWidth / 2;
+            // Slot extremes: 2 RW + 0.5 long, lower end round(W/5) - 0.5
+            // above the crease (10.5..79 / 18.5..131 / 27.5..196).
+            const slotBottom = -(Math.round(W / 5) - 0.5 + slotHalf);
+            const slotTop = slotBottom + slotWidth - (2 * ringR + 0.5);
+            // Slot centre is the panel centre on every DXF (side-1 paper
+            // 27.65/46.25/69.5, corrugated 46).
+            const slotCx = x + w / 2;
             panels.push({
                 id: `top-${ids[i]}`,
                 name: `Slotted Top Flap ${i / 2 + 1}`,
                 polygon: [
                     pt(rootL, -relief),
-                    pt(cx - topHalf - tanDx, cy - tanDy),
-                    ...arcPts(cx - topHalf, cy, r, 9 * tallSy, 171.16, 90).slice(1),
-                    pt(cx + topHalf, -tallDepth),
-                    ...arcPts(cx + topHalf, cy, r, 9 * tallSy, 90, 8.84).slice(1),
+                    left.tangent,
+                    ...arcPts(left.arcCx, left.cy, r, r, left.angle, 90).slice(1),
+                    pt(right.arcCx, -tallDepth),
+                    ...arcPts(right.arcCx, right.cy, r, r, 90, right.angle).slice(1),
                     pt(rootR, -relief),
                 ],
                 holes: [[
@@ -201,7 +239,7 @@ export function barbieFavor112100Panels(params: BoxParams): Panel[] {
                 hinge: hinge(pt(rootL, -relief), pt(rootR, -relief)),
                 parentId: ids[i],
                 foldAngle: 90,
-                foldStage: [0.6, 0.85],
+                foldStage: [0.88, 1],
                 side: 'outside',
             });
         } else {
@@ -225,7 +263,7 @@ export function barbieFavor112100Panels(params: BoxParams): Panel[] {
                 hinge: hinge(pt(x, 0), pt(x + w, 0)),
                 parentId: ids[i],
                 foldAngle: 90,
-                foldStage: [0.55, 0.75],
+                foldStage: [0.6, 0.74],
                 side: 'outside',
             });
             panels.push({
@@ -245,28 +283,40 @@ export function barbieFavor112100Panels(params: BoxParams): Panel[] {
                 // Base shut flat, handle ring folds back up upright; the two
                 // handles meet back to back through the slotted top flaps.
                 foldAngle: -90,
-                foldStage: [0.75, 1],
+                foldStage: [0.74, 0.88],
                 side: 'outside',
                 stackLayer: 0,
             });
         }
     }
 
-    // Bottom closure: 68.5 deep, step/notch at 46.5 (W2 + K1 + 0.5 / W2 + 0.5).
+    // Bottom snap closure: front/back depth W/2 + K1 (42.9/68.5/97.75),
+    // step at W/2 (27.9/46.5/69.75); side step snaps to 0.5 (28/46.5/70)
+    // and side depth is min(front depth, round(0.75W)) (42/68.5/97.75).
     const bottomDepth = f.lidFlap + f.notchDepth + 0.5;
     const stepDepth = f.lidFlap + 0.5;
-    const r6 = 6 * sx;
+    const sideStepDepth = Math.round(W) / 2;
+    const sideDepth = Math.min(bottomDepth, Math.round(W * 0.75));
+    const r6 = clamp(Math.round(W / 15), 4, 7); // 4/6/7, capped at 7
+    const notchWidth = Math.round(W * 0.61); // 34/57/85
+    const sin15 = Math.sin((15 * Math.PI) / 180);
+    const cos15 = Math.cos((15 * Math.PI) / 180);
+    // Side arc centre offset from the step point: the snap diagonal runs
+    // 15 degrees from vertical and the arc fillets it into the free edge.
+    const arcOffset = (-r6 + (sideDepth - sideStepDepth - r6) * sin15) / cos15;
     for (let i = 0; i < 4; i++) {
         const x = xs[i];
         const w = widths[i];
         const cx = x + w / 2;
         const yStep = D + stepDepth;
         const yBot = D + bottomDepth;
+        const ySideStep = D + sideStepDepth;
+        const ySideBot = D + sideDepth;
         let polygon: Pt[];
         if (i === 1) {
-            // Front: free-edge notch 57 wide x K1 deep, r6 corners.
-            const notchHalf = 28.5 * (L / 150);
-            const footHalf = 34.5 * (L / 150);
+            // Front: free-edge notch notchWidth wide x K1 deep, r6 corners.
+            const notchHalf = notchWidth / 2;
+            const footHalf = notchHalf + r6;
             // Inset 0.5 and roots 0.3 above the crease on all three DXFs.
             polygon = [
                 pt(x + 0.5, D - 0.3), pt(x + 0.5, yBot), pt(cx - footHalf, yBot),
@@ -276,10 +326,10 @@ export function barbieFavor112100Panels(params: BoxParams): Panel[] {
                 pt(x + w - 0.5, yBot), pt(x + w - 0.5, D - 0.3),
             ];
         } else if (i === 3) {
-            // Back: trapezoid to a 56.5 neck / 44.5 flat paper, 56 / 44
-            // corrugated, r6 corners (DXFs).
-            const neckHalf = (corrugated ? 28 : 28.25) * (L / 150);
-            const flatHalf = (corrugated ? 22 : 22.25) * (L / 150);
+            // Back: trapezoid to a neck notchWidth - trim wide (33.5/56.5/
+            // 84.5 paper, 56 corrugated) and flat neck - 2 r6, r6 corners.
+            const neckHalf = (notchWidth - trim) / 2;
+            const flatHalf = neckHalf - r6;
             polygon = [
                 pt(x + bottomInset, D), pt(cx - neckHalf, yStep), pt(cx - neckHalf, yBot - r6),
                 ...arcPts(cx - flatHalf, yBot - r6, r6, r6, 180, 270, 8).slice(1),
@@ -291,20 +341,20 @@ export function barbieFavor112100Panels(params: BoxParams): Panel[] {
             // Side 1: full left edge, r6 arc into the step, diagonal to the
             // right root corner.
             const centre = x + (w - trim) / 2;
-            const arcCx = centre - 1.924 * sx;
+            const arcCx = centre + arcOffset;
             polygon = [
-                pt(x, D), pt(x, yBot), pt(arcCx, yBot),
-                ...arcPts(arcCx, yBot - r6, r6, r6, -90, 15, 8).slice(1),
-                pt(centre, yStep), pt(x + w - bottomInset, D),
+                pt(x, D), pt(x, ySideBot), pt(arcCx, ySideBot),
+                ...arcPts(arcCx, ySideBot - r6, r6, r6, -90, 15, 8).slice(1),
+                pt(centre, ySideStep), pt(x + w - bottomInset, D),
             ];
         } else {
             // Side 2: diagonal from the left root corner to the step, r6 arc,
             // full right edge (rotational mirror of side 1, as drawn).
-            const arcCx = cx + 1.524 * sx;
+            const arcCx = cx - bottomInset - arcOffset;
             polygon = [
-                pt(x + bottomInset, D), pt(cx - bottomInset, yStep),
-                ...arcPts(arcCx, yBot - r6, r6, r6, 165, 270, 8),
-                pt(x + w - bottomInset, yBot), pt(x + w - bottomInset, D),
+                pt(x + bottomInset, D), pt(cx - bottomInset, ySideStep),
+                ...arcPts(arcCx, ySideBot - r6, r6, r6, 165, 270, 8),
+                pt(x + w - bottomInset, ySideBot), pt(x + w - bottomInset, D),
             ];
         }
         panels.push({
@@ -318,6 +368,7 @@ export function barbieFavor112100Panels(params: BoxParams): Panel[] {
             ],
             parentId: ids[i],
             foldAngle: 90,
+            // Auto-lock bottom flaps interleave as they swing in together.
             foldStage: [0.3, 0.55],
             side: 'outside',
         });

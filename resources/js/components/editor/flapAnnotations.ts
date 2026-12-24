@@ -349,6 +349,8 @@ export function flapMarks(result: DielineResult, params: BoxParams | null, side:
         };
         const mark = (group: FlapGroupKey, key: FlapKey, at: Pt, extra: Pick<FlapMark, 'line' | 'to'> = {}): FlapMark & { group: FlapGroupKey } =>
             ({ group, key, text: String(fields[key].value), at: mirror(at), ...extra, font, thin: true, reference: true });
+        const tabTipYs = lidReturn.polygon.filter((q) => Math.abs(q.x - rb.minX) < 0.01).map((q) => q.y);
+        const tabY = tabTipYs.length >= 2 ? (tabTipYs[0] + tabTipYs[1]) / 2 : (rb.minY + rb.maxY) / 2;
         const gussetY = gb.minY + gb.height * 0.55;
         const lidY = ab.minY + ab.height * 0.3;
         const marks: (FlapMark & { group: FlapGroupKey })[] = [
@@ -360,9 +362,10 @@ export function flapMarks(result: DielineResult, params: BoxParams | null, side:
                 { line: seg({ x: ab.minX, y: lidY }, { x: ab.maxX, y: lidY }) }),
             mark('lidFlap', 'innerWall', { x: (rb.minX + rb.maxX) / 2, y: lidY - font * 1.1 },
                 { line: seg({ x: rb.maxX - toMm(fields.innerWall.value, params.unit), y: lidY }, { x: rb.maxX, y: lidY }) }),
-            mark('lidFlap', 'slotLength', { x: rb.minX + font * 2.2, y: (rb.minY + rb.maxY) / 2 },
-                { line: seg({ x: rb.minX + font * 0.8, y: (rb.minY + rb.maxY) / 2 - toMm(fields.slotLength.value, params.unit) / 2 },
-                    { x: rb.minX + font * 0.8, y: (rb.minY + rb.maxY) / 2 + toMm(fields.slotLength.value, params.unit) / 2 }) }),
+            // On the first lock tab (two tabs from W = 225 up, not the pair centre).
+            mark('lidFlap', 'slotLength', { x: rb.minX + font * 2.2, y: tabY },
+                { line: seg({ x: rb.minX + font * 0.8, y: tabY - toMm(fields.slotLength.value, params.unit) / 2 },
+                    { x: rb.minX + font * 0.8, y: tabY + toMm(fields.slotLength.value, params.unit) / 2 }) }),
             mark('tuck', 'tuck', { x: (tb.minX + tb.maxX) / 2, y: (tb.minY + tb.maxY) / 2 },
                 { line: seg({ x: (tb.minX + tb.maxX) / 2, y: tb.minY }, { x: (tb.minX + tb.maxX) / 2, y: tb.maxY }) }),
             mark('tuck', 'wing', { x: (wb.minX + wb.maxX) / 2, y: (wb.minY + wb.maxY) / 2 - font * 1.1 },

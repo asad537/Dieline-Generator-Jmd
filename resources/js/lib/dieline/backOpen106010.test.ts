@@ -10,7 +10,9 @@ import { buildFoldTree, panelMatrices, styleOrientation } from '../three/foldTre
 import { foldShape } from '../three/foldShape';
 import { thicknessRange } from '../three/materials';
 import { catalogueMeasurement, drawingForMaterial, isManufactureTemplate } from './catalogueMeasurements';
+import { resolveFlaps } from './flaps';
 import { bounds, flapFields, flapGroups, generateDieline, isStyleSupported } from './index';
+import { backOpen106010Flaps } from './styles/backOpen106010Flaps';
 
 // Pacdora 106010 back-open auto-lock bottom, from the Pacdora DXF
 // downloaded 2026-12-24 (back_open_boxes_auto_lock_bottom_
@@ -24,6 +26,9 @@ import { bounds, flapFields, flapGroups, generateDieline, isStyleSupported } fro
 // B t=3 377.4 x 282.5, bleed 5; greyed C/BE/A/multiwall, N/F/E/B and
 // Custom enabled. Live Details fields (15/22/35/28) differ from the
 // DXF flap sizes (16/15/38/18); fields keep the DXF sizes.
+// Parametric size DXFs (sess-1338815756): -10 72.36x36.36x96.96
+// sheet 229.94x174.75 glue 13; -17 180.9x90.9x242.4 sheet
+// 562.1x430.5 glue 19; bleed 3 at all three sizes.
 const base: BoxParams = {
     style: 'back-open-auto-lock', length: 120.6, width: 60.6, depth: 161.6,
     thickness: 0.5, unit: 'mm', construction: 'folding',
@@ -255,6 +260,95 @@ describe('106010 back-open auto-lock bottom', () => {
         const hookYs = [...at('bottom-back-hook'), ...at('bottom-front-hook')].map((v) => v.y);
         expect(Math.min(...hookYs)).toBeLessThan(30.3);
         expect(Math.max(...hookYs)).toBeGreaterThan(30.3);
+    });
+
+
+    it('parametric DXFs at 0.6x and 1.5x: overall, creases, cuts, fields, bleed exact', { timeout: 60000 }, () => {
+        // sess-1338815756 DXFs -10 (72.36x36.36x96.96, sheet
+        // 229.94x174.75, glue 13) and -17 (180.9x90.9x242.4, sheet
+        // 562.1x430.5, glue 19), white 350g t=0.5, bleed 3 both.
+        // Flaps: tuck 13/25, dust 25/58, hook 11/27.5, lock 8/11,
+        // tuck radius 7/13, dust radius 6/14, dust foot 6/9,
+        // notch 4.046/5.46, tab inset 0.5/2.
+        const cases = [
+            {
+                size: { length: 72.36, width: 36.36, depth: 96.96 },
+                overall: { width: 229.94, height: 174.75 },
+                flaps: { glue: 13, tuck: 13, dust: 25, autoHook: 11, lock: 8, tuckRadius: 7, dustRadius: 6, dustFoot: 6, autoRelief: 4.046, autoTabGap: 0.5 },
+                creases: [
+                    'M121.72 48.61 L194.08 48.61', 'M129.72 13 L186.08 13',
+                    'M85.78 49.11 L120.655 49.11', 'M195.145 49.11 L229.94 49.11',
+                    'M13 49.11 L13 145.37', 'M85.36 49.11 L85.36 145.37',
+                    'M121.72 48.61 L121.72 145.37', 'M194.08 48.61 L194.08 145.37',
+                    'M13.4 145.57 L84.96 145.57', 'M85.76 145.57 L121.32 145.57',
+                    'M122.12 145.57 L193.68 145.57', 'M194.48 145.57 L229.94 145.57',
+                    'M67.134 163.75 L80.894 149.99', 'M175.854 163.75 L189.614 149.99',
+                ],
+                cuts: ['129.22 0', '186.58 0', '122.22 12.25', '193.58 12.25',
+                    '97.127 24.11', '117.22 24.11', '118.22 45.61', '85.66 43.11',
+                    '88.66 40.11', '91.28 28.76', '0 52.593', '0 128.847', '16.027 174.75',
+                    '42.18 174.75', '48.008 168.922', '49.18 163.75', '67.134 163.75',
+                    '78.134 174.75', '80.717 149.813', '84.86 153.956', '92.377 163.75',
+                    '103.14 163.75', '211.76 163.75'],
+            },
+            {
+                size: { length: 180.9, width: 90.9, depth: 242.4 },
+                overall: { width: 562.1, height: 430.5 },
+                flaps: { glue: 19, tuck: 25, dust: 58, autoHook: 27.5, lock: 11, tuckRadius: 13, dustRadius: 14, dustFoot: 9, autoRelief: 5.46, autoTabGap: 2 },
+                creases: [
+                    'M290.8 115.15 L471.7 115.15', 'M301.8 25 L460.7 25',
+                    'M200.32 115.65 L289.735 115.65', 'M472.765 115.65 L562.1 115.65',
+                    'M19 115.65 L19 357.35', 'M199.9 115.65 L199.9 357.35',
+                    'M290.8 115.15 L290.8 357.35', 'M471.7 115.15 L471.7 357.35',
+                    'M19.4 357.55 L199.5 357.55', 'M200.3 357.55 L290.4 357.55',
+                    'M291.2 357.55 L471.3 357.55', 'M472.1 357.55 L562.1 357.55',
+                    'M154.404 403 L194.02 363.384', 'M426.204 403 L465.82 363.384',
+                ],
+                cuts: ['304.3 0', '458.2 0', '291.3 24.25', '471.2 24.25',
+                    '224.956 57.65', '286.3 57.65', '287.3 112.15', '200.2 106.65',
+                    '203.2 103.65', '211.315 68.501', '0 120.741', '0 333.081', '25.856 430.5',
+                    '85.95 430.5', '108.278 408.172', '109.45 403', '154.404 403',
+                    '181.904 430.5', '193.843 363.207', '197.9 367.264', '216.842 403',
+                    '244.95 403', '516.65 403'],
+            },
+        ] as const;
+        for (const { size, overall, flaps, creases, cuts } of cases) {
+            const params = { ...fresh.params, ...size };
+            const sheet = generateDieline(params);
+            expect(sheet.overallSize, JSON.stringify(size)).toEqual(overall);
+            expect(sheet.bleed).toBe(3);
+            expect(sheet.dxfBleed).toBe(true);
+            expect(sheet.bleedPath).toBeTruthy();
+            expect(sheet.creasePaths).toHaveLength(14);
+            expect(sheet.creasePaths).toEqual(expect.arrayContaining([...creases]));
+            for (const pt of cuts) expect(sheet.cutPath, pt).toContain(pt);
+            expect(sheet.cutPath + sheet.creasePaths.join(' ')).not.toMatch(/NaN|Infinity/);
+            expect(resolveFlaps(params)).toMatchObject(flaps);
+            const fields = flapFields(params);
+            expect([fields.glue.value, fields.tuck.value, fields.dust.value, fields.autoHook.value, fields.bleed.value])
+                .toEqual([flaps.glue, flaps.tuck, flaps.dust, flaps.autoHook, 3]);
+            expect(pickBasicDimensions(sheet, 'outside', params).map((d) => d.valueMm))
+                .toEqual([size.length, size.width, size.depth]);
+            expect(buildOverallDimensionSpecs(sheet).map((d) => d.valueMm))
+                .toEqual([overall.width, overall.height]);
+            const tree = buildFoldTree(sheet.panels);
+            for (const fold of [0, 1]) {
+                expect([...panelMatrices(tree, fold).values()]
+                    .every((m) => m.elements.every(Number.isFinite)), `fold ${fold}`).toBe(true);
+            }
+        }
+        // Min/max clamps outside the measured widths; linear between.
+        expect(backOpen106010Flaps(100, 20, 100)).toMatchObject(
+            { glue: 13, tuck: 13, dust: 25, autoHook: 11, tuckRadius: 7, dustRadius: 6, autoRelief: 4.046, autoTabGap: 0.5 });
+        expect(backOpen106010Flaps(400, 150, 400)).toMatchObject(
+            { glue: 19, tuck: 25, dust: 58, autoHook: 27.5, lock: 11, tuckRadius: 13, dustRadius: 14, dustFoot: 9, autoRelief: 5.46, autoTabGap: 2 });
+        expect(backOpen106010Flaps(100, 48.48, 200)).toMatchObject(
+            { glue: 14.5, tuck: 14, dust: 31.5, autoHook: 14.5 });
+        // Editing one flap keeps the other parametric defaults.
+        const edited = generateDieline({ ...fresh.params, length: 180.9, width: 90.9, depth: 242.4, flapSizes: { standard: true, tuck: 20 } });
+        expect(edited.overallSize).toEqual({ width: 562.1, height: 425.5 });
+        expect(resolveFlaps({ ...fresh.params, length: 180.9, width: 90.9, depth: 242.4, flapSizes: { standard: true, tuck: 20 } }))
+            .toMatchObject({ glue: 19, tuck: 20, dust: 58, autoHook: 27.5 });
     });
 
     it('custom size regenerates; SVG/DXF/PDF exports carry the sheet', { timeout: 30000 }, async () => {

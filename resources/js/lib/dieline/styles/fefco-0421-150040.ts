@@ -26,8 +26,18 @@ import { clamp, dims, fluteMeasured, hinge } from './parts';
  * Per-flute DXFs 2026-12-24 (N/F/E/B/C/BE/A + custom, multiwall greyed):
  * overall N590x563 F589.6x563.8 E588.5x564 B584x568 C/BE581x570 A578x572.
  * Wall depth D-max(1,t)-ish, rim 2t, inner depth and lock tab from the
- * fluteMeasured tables in flapSpecs; lid W-t, tuck D-t. Custom sizes,
- * inner/outer modes and flap min/max remain UNVERIFIED.
+ * fluteMeasured tables in flapSpecs; lid W-t, tuck D-t.
+ *
+ * Three-size DXFs 2026-12-24 (t=1.5, sess-1338815756): 186x122.1x37.2 ->
+ * 351.3x340.8, 310x203.5x62 -> 588.5x564, 465x305.25x93 -> 885x843. The
+ * sheet is NOT a uniform scale: corner-flap hinge-to-tip extent is
+ * round(0.4W) (49/81/122), lock slot length and tab-centre offset are
+ * round(0.2W) (24/41/61, tab width slot-4), and the tuck free-corner radius
+ * is min(15, round(tuck/4)) (9/15/15, capped). Chamfer leg 3.957, shoulder
+ * run 1.206, rim/tab/slot-width (t-based) stay fixed across sizes. The three
+ * sizes scale L/W/D together, so which dimension drives each rounded term
+ * is inferred from the structure; independent L/W/D variation, inner/outer
+ * modes and flap min/max remain UNVERIFIED.
  */
 export const FEFCO_0421_150040_REFERENCE = {
     id: 150040,
@@ -65,9 +75,10 @@ export function generateFefco0421_150040(params: BoxParams): DielineResult {
     const rim = f.foldOffset; // 2t = 3
     const innerDepth = f.innerBody; // D − 1.5t = 59.75
     const slotWidth = f.slotWidth; // 2t = 3
-    // Tab centres ±41 at the reference width; narrower boxes pull them in so
-    // the two tabs and slots never meet.
-    const tabOffset = Math.min(41, W * 0.25);
+    // Tab centres ±round(0.2W): 24/41/61 at W=122.1/203.5/305.25 in the
+    // three-size DXFs, matching the slot length. The W/4 cap only guards
+    // degenerate widths so the two tabs and slots never meet.
+    const tabOffset = Math.max(5, Math.min(Math.round(W * 0.2), W * 0.25));
     const slotLength = Math.min(f.slotLength, tabOffset * 2 - 2); // 41
     const tabWidth = Math.max(5, slotLength - fluteMeasured(t, [3, 2.25, 4, 7, 9, 11], 4)); // 38/38.75/37/34/32/30
 
@@ -232,8 +243,9 @@ export function generateFefco0421_150040(params: BoxParams): DielineResult {
         parentId: 'right', foldAngle: 90, foldStage: [0.8, 0.96], side: 'outside',
     });
 
-    // Front tuck flap: folds down outside the left wall, r15 free corners.
-    const r = Math.min(15, tuck / 2, (tuckY1 - tuckY0) / 2);
+    // Front tuck flap: folds down outside the left wall. Free-corner radius
+    // min(15, round(tuck/4)): 9 at tuck=35.7, capped at 15 for 60.5/91.5.
+    const r = Math.max(0, Math.min(15, Math.round(tuck / 4), tuck / 2, (tuckY1 - tuckY0) / 2));
     panels.push({
         id: 'lid-tuck', name: 'Lid tuck flap',
         polygon: [

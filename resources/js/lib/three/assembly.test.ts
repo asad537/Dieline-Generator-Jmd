@@ -89,9 +89,11 @@ describe('3D assembly', () => {
         expect(closed.map((p) => p.key)).toEqual(['sleeve', 'drawer', 'liner']);
         // The sleeve stays put; drawer and liner move together, along X only.
         expect(open[0].position).toEqual(closed[0].position);
-        // The back wall closes the positive X end. The open drawer clears the mouth.
+        // The back wall closes the positive X end. Open, the drawer has slid most of
+        // the way out but stays engaged in the sleeve (g60 3D audit).
         expect(open[1].position[0] - closed[1].position[0]).toBeLessThan(-100);
-        expect(worldBounds(open[1]).max.x).toBeLessThan(worldBounds(open[0]).min.x);
+        expect(worldBounds(open[1]).max.x).toBeGreaterThan(worldBounds(open[0]).min.x);
+        expect(worldBounds(open[1]).min.x).toBeLessThan(worldBounds(open[0]).min.x);
         expect(open[2].position[0] - closed[2].position[0]).toBeCloseTo(open[1].position[0] - closed[1].position[0], 6);
         expect(open[1].position[2]).toBeCloseTo(closed[1].position[2], 6);
         // Closed, the drawer is inside the sleeve (sides, floor and top).
@@ -163,5 +165,242 @@ describe('3D assembly', () => {
         expect(closedLid.result.panels.find((p) => p.id === 'lid-back')?.parentId).toBe('lid-bottom');
         expect(closedLid.result.panels.find((p) => p.id === 'lid-top')?.foldAngle).toBe(90);
         expect(openLid.result.panels.find((p) => p.id === 'lid-top')?.foldAngle).toBe(90 - MAGNETIC_OPEN_DEG);
+    });
+
+    // 3D audit 2026-12-24 (group 65): ground contact and clip checks at the
+    // Pacdora default sizes. Bounds are panel planes; a plate hangs one
+    // board below its plane, so a resting box's lowest plane is `board`.
+    it('150083 flip rectangle: lock strips and tabs do not fin above the lid', () => {
+        const params: BoxParams = { style: 'flip-top-rectangle-150083', length: 150, width: 150, depth: 80, thickness: 0.5, unit: 'mm', construction: 'folding' };
+        const result = generateDieline(params);
+        const [closed] = buildAssembly(params.style, result, 1, 0.5);
+        const b = worldBounds(closed);
+        expect(b.min.y).toBeCloseTo(0.5, 3);
+        // Lid top plane at depth + board; nothing stands above it.
+        expect(b.max.y).toBeLessThanOrEqual(80.5 + 0.01);
+        expect(closed.result.panels.some((p) => p.id.endsWith('-lockstrip'))).toBe(true);
+        expect(closed.result.panels.some((p) => p.id.endsWith('-locktab'))).toBe(true);
+        // The 2D dieline itself is untouched by the 3D split.
+        expect(result.panels.some((p) => p.id.includes('lock'))).toBe(false);
+    });
+
+    it('150040 FEFCO 0421: tray rests on its base, not floated on lock tab tips', () => {
+        const params: BoxParams = { style: 'fefco-0421', length: 310, width: 203.5, depth: 62, thickness: 1.5, unit: 'mm', construction: 'corrugated' };
+        const result = generateDieline(params);
+        for (const progress of [0, 0.5, 1]) {
+            const [piece] = buildAssembly(params.style, result, progress, 1.5);
+            const b = worldBounds(piece);
+            // Base plane on the table (board), lock tabs in their slots below it.
+            expect(b.min.y).toBeGreaterThanOrEqual(1.5 - 0.01);
+            if (progress === 1) {
+                expect(b.max.y).toBeCloseTo(62 + 1.5, 1);
+                expect(b.max.x - b.min.x).toBeCloseTo(203.5, 1);
+            }
+        }
+    });
+
+    it('112060 christmas heart: never sinks below the table while folding', () => {
+        const params: BoxParams = { style: 'christmas-heart-112060', length: 120, width: 120, depth: 120, thickness: 0.5, unit: 'mm', construction: 'folding' };
+        const result = generateDieline(params);
+        for (const progress of [0, 0.25, 0.5, 0.75, 1]) {
+            const [piece] = buildAssembly(params.style, result, progress, 0.5);
+            expect(worldBounds(piece).min.y).toBeGreaterThanOrEqual(0.5 - 0.01);
+        }
+        const [closed] = buildAssembly(params.style, result, 1, 0.5);
+        const b = worldBounds(closed);
+        expect(b.max.x - b.min.x).toBeCloseTo(120, 1);
+        // Hearts stand upright over the lid (120 wall + 45 heart).
+        expect(b.max.y).toBeCloseTo(165.5, 1);
+    });
+
+    it('360210 long sleeve drawer: drawer rests on the sleeve inner floor', () => {
+        const params: BoxParams = {
+            style: 'long-sleeve-drawer', length: 304, width: 84, depth: 84, thickness: 2, unit: 'mm',
+            construction: 'rigid', rigid: { boardThickness: 2, turnIn: 30, lidClearance: 1 }, flapSizes: { standard: true },
+        };
+        const result = generateDieline(params);
+        const closed = buildAssembly(params.style, result, 1, 2);
+        const sleeve = worldBounds(closed.find((p) => p.key === 'sleeve')!);
+        const drawer = worldBounds(closed.find((p) => p.key === 'drawer')!);
+        expect(sleeve.min.y).toBeCloseTo(2, 3);
+        // One board above the sleeve underside: on its inner floor, clear of
+        // the sleeve top, centred across the sleeve.
+        expect(drawer.min.y).toBeCloseTo(sleeve.min.y + 2, 3);
+        expect(drawer.max.y).toBeLessThan(sleeve.max.y);
+        expect((drawer.min.z + drawer.max.z) / 2).toBeCloseTo((sleeve.min.z + sleeve.max.z) / 2, 3);
+        // Shut: 30 mm of drawer showing at the pull end, far ends flush.
+        expect(drawer.max.x).toBeCloseTo(sleeve.max.x, 1);
+        expect(sleeve.min.x - drawer.min.x).toBeCloseTo(30, 1);
+        const open = buildAssembly(params.style, result, 0, 2);
+        const openDrawer = worldBounds(open.find((p) => p.key === 'drawer')!);
+        expect(openDrawer.max.x).toBeLessThan(sleeve.min.x + 80);
+        expect(openDrawer.min.y).toBeCloseTo(drawer.min.y, 3);
+    });
+
+    it('181220 polygonal lid: lid rests on the table while flat, caps the base shut', () => {
+        const params: BoxParams = { style: 'polygonal-lid-181220', length: 60, width: 60, depth: 180, thickness: 0.5, unit: 'mm', construction: 'folding' };
+        const result = generateDieline(params);
+        for (const progress of [0, 0.5, 1]) {
+            const pieces = buildAssembly(params.style, result, progress, 0.5);
+            for (const piece of pieces) {
+                expect(worldBounds(piece).min.y).toBeGreaterThanOrEqual(0.5 - 0.01);
+            }
+        }
+        const closed = buildAssembly(params.style, result, 1, 0.5);
+        const base = worldBounds(closed.find((p) => p.key === 'base')!);
+        const lid = worldBounds(closed.find((p) => p.key === 'lid')!);
+        expect(base.min.y).toBeCloseTo(0.5, 3);
+        expect(lid.max.y).toBeCloseTo(base.max.y + 0.5, 1);
+        expect(lid.min.y).toBeLessThan(base.max.y);
+        expect(lid.max.x - lid.min.x).toBeGreaterThan(base.max.x - base.min.x);
+    });
+});
+
+describe('3D audit g70: 151240 / 36601009 / 36101109 / 311030 / 188260', () => {
+    const scaledBounds = (piece: AssemblyPiece) => {
+        const local = foldedBounds(piece.result.panels, piece.fold, piece.orientation);
+        if (piece.scale) local.applyMatrix4(new Matrix4().makeScale(...piece.scale));
+        return local.applyMatrix4(new Matrix4().makeTranslation(new Vector3(...piece.position)));
+    };
+    const gen = (params: BoxParams) => generateDieline(params);
+
+    it('151240: halves lie side by side flat, then nest concentric one board apart', { timeout: 120_000 }, () => {
+        const params: BoxParams = { style: 'four-sided-corner-flip-top', length: 120, width: 120, depth: 120, thickness: 0.5, unit: 'mm', construction: 'folding' };
+        const result = gen(params);
+        const open = buildAssembly(params.style, result, 0, 0.5).map(scaledBounds);
+        // Flat halves do not overlap in x (neither hides the other).
+        expect(open[0].max.x).toBeLessThan(open[1].min.x);
+        const closed = buildAssembly(params.style, result, 1, 0.5);
+        const [inner, outer] = closed.map(scaledBounds);
+        // Nested: outer footprint one board beyond inner on every side, lids stacked.
+        expect(outer.min.x).toBeCloseTo(inner.min.x - 0.5, 1);
+        expect(outer.max.x).toBeCloseTo(inner.max.x + 0.5, 1);
+        expect(outer.min.z).toBeCloseTo(inner.min.z + 0.5, 1);
+        expect(outer.max.z).toBeCloseTo(inner.max.z + 1.5, 1);
+        expect(outer.max.y).toBeCloseTo(inner.max.y + 0.5, 1);
+        expect(inner.min.y).toBeCloseTo(0.5, 1);
+    });
+
+    it('36601009: telescope lid covers the base to the ground closed, lifts clear open', { timeout: 120_000 }, () => {
+        const params: BoxParams = { style: 'lotion-lid-36601009', length: 180, width: 100, depth: 40, thickness: 2, unit: 'mm', construction: 'rigid', rigid: { boardThickness: 2, turnIn: 15, lidClearance: 1.4 } };
+        const result = gen(params);
+        const closed = buildAssembly(params.style, result, 1, 2);
+        const base = scaledBounds(closed.find((p) => p.key === 'base')!);
+        const lid = scaledBounds(closed.find((p) => p.key === 'lid')!);
+        expect(lid.min.y).toBeCloseTo(0, 1);
+        expect(lid.max.y).toBeCloseTo(base.max.y + 2, 0);
+        expect(lid.min.x).toBeLessThan(base.min.x);
+        expect(lid.max.z).toBeGreaterThan(base.max.z);
+        const open = buildAssembly(params.style, result, 0, 2);
+        expect(scaledBounds(open.find((p) => p.key === 'lid')!).min.y).toBeGreaterThan(base.max.y);
+    });
+
+    it('36101109: flap drops down the front closed, top leans back open', { timeout: 120_000 }, () => {
+        const params: BoxParams = { style: 'rigid-flip-magnetic', length: 184, width: 130, depth: 40.15, thickness: 2, unit: 'mm', construction: 'rigid', rigid: { boardThickness: 2, turnIn: 30.3, lidDepth: 44.65, lidClearance: 1.5, magnet: true } };
+        const result = gen(params);
+        const closed = buildAssembly(params.style, result, 1, 2);
+        const lid = scaledBounds(closed.find((p) => p.key === 'lid')!);
+        const flapLiner = scaledBounds(closed.find((p) => p.key === 'lid-liner-flap')!);
+        // Flap liner flat against the tray front (z ~65.5), part-way down.
+        expect(flapLiner.min.z).toBeCloseTo(65.5, 0);
+        expect(flapLiner.min.y).toBeGreaterThan(5);
+        expect(flapLiner.max.y).toBeCloseTo(lid.max.y, 0);
+        const open = buildAssembly(params.style, result, 0, 2);
+        expect(scaledBounds(open.find((p) => p.key === 'lid')!).min.z).toBeLessThan(-100);
+    });
+
+    it('311030: stepped double divider, straps folded back not floating across', { timeout: 120_000 }, () => {
+        const params: BoxParams = { style: 'divider-folds', length: 202, width: 154, depth: 52, thickness: 3, unit: 'mm', construction: 'corrugated' };
+        const result = gen(params);
+        const [piece] = buildAssembly(params.style, result, 1, 3);
+        const b = scaledBounds(piece);
+        const size = b.getSize(new Vector3());
+        expect(size.x).toBeCloseTo(396, 0);
+        expect(size.y).toBeCloseTo(53.5, 0);
+        expect(size.z).toBeCloseTo(154, 0);
+        expect(b.min.y).toBeCloseTo(1.5, 1);
+        for (const id of ['strap-front', 'strap-back']) {
+            expect(piece.result.panels.find((p) => p.id === id)?.foldAngle).toBe(180);
+        }
+    });
+
+    it('188260: tall square lid shut on top, nothing under the table mid-fold', { timeout: 120_000 }, () => {
+        const params: BoxParams = { style: 'square-lid-base', length: 120, width: 120, depth: 161, thickness: 0.5, unit: 'mm', construction: 'folding' };
+        const result = gen(params);
+        const closed = scaledBounds(buildAssembly(params.style, result, 1, 0.5)[0]);
+        expect(closed.max.y).toBeCloseTo(161.5, 0);
+        expect(closed.max.x - closed.min.x).toBeCloseTo(120, 0);
+        for (const p of [0, 0.3, 0.55, 0.8, 1]) {
+            expect(scaledBounds(buildAssembly(params.style, result, p, 0.5)[0]).min.y).toBeGreaterThanOrEqual(0);
+        }
+    });
+});
+
+describe('3D audit g55', () => {
+    // 3D audit g55: the five Pacdora boxes at their catalogue defaults.
+    const g55: [string, BoxParams][] = [
+        ['36021001', { style: 'drawer-gift-36021001', length: 185, width: 133, depth: 100, thickness: 2, unit: 'mm', construction: 'rigid', rigid: { boardThickness: 2, turnIn: 25, lidClearance: 2 } }],
+        ['36011001', { style: 'rigid-open-gift', length: 184, width: 104, depth: 42, thickness: 2, unit: 'mm', construction: 'rigid', rigid: { boardThickness: 2, turnIn: 15 }, rigidCoreProfile: 36011001, flapSizes: { standard: true } }],
+        ['36601008', { style: 'rigid-lid-base', length: 180, width: 120, depth: 55, thickness: 2, unit: 'mm', construction: 'rigid', rigid: { boardThickness: 2, turnIn: 15, lidClearance: 1.4 }, rigidCoreProfile: 36601008 }],
+        ['36018007', { style: 'rigid-shoulder', length: 230, width: 220, depth: 60, thickness: 2, unit: 'mm', construction: 'rigid', rigid: { boardThickness: 2, turnIn: 20, lidDepth: 25, shoulderHeight: 23 }, rigidCoreProfile: 36018007 }],
+        ['156200', { style: 'flip-top-handle', length: 305, width: 205.5, depth: 100.5, thickness: 1.5, unit: 'mm', construction: 'corrugated' }],
+    ];
+    const g55Assembly = (index: number, progress: number) => {
+        const [, params] = g55[index];
+        return buildAssembly(params.style, generateDieline(params), progress, params.thickness);
+    };
+
+    it('36021001 rests on the ground and hides the wrap seam/side flaps', () => {
+        for (const progress of [1, 0]) {
+            const pieces = g55Assembly(0, progress);
+            const caseWrap = pieces.find((p) => p.key === 'case')!;
+            expect(worldBounds(caseWrap).min.y).toBeCloseTo(0, 1);
+            for (const piece of pieces) {
+                expect(piece.result.panels.some((panel) => /-(turnin|side-flap-\d+)$/.test(panel.id))).toBe(false);
+            }
+        }
+        // Closed the drawer stands proud of the case mouth; open it slides out.
+        const closed = g55Assembly(0, 1);
+        const open = g55Assembly(0, 0);
+        const drawerX = (pieces: AssemblyPiece[]) => worldBounds(pieces.find((p) => p.key === 'drawer')!).min.x;
+        const caseX = worldBounds(closed.find((p) => p.key === 'case')!).min.x;
+        expect(drawerX(closed)).toBeLessThan(caseX - 25);
+        expect(drawerX(open)).toBeLessThan(drawerX(closed) - 100);
+    });
+
+    it('36011001 peaked flap lies over the tray front and swings open', () => {
+        const closed = g55Assembly(1, 1);
+        const tray = worldBounds(closed[0]);
+        const cover = worldBounds(closed[1]);
+        expect(cover.max.z).toBeGreaterThan(tray.max.z);
+        expect(cover.max.y).toBeGreaterThan(tray.max.y);
+        expect(worldBounds(g55Assembly(1, 0)[1]).max.y).toBeGreaterThan(cover.max.y + 100);
+    });
+
+    it('36601008 full-depth lid closes to the ground over the base', () => {
+        const closed = g55Assembly(2, 1);
+        const base = worldBounds(closed[0]);
+        const lid = worldBounds(closed[1]);
+        expect(lid.min.y).toBeCloseTo(0, 1);
+        expect(lid.max.y).toBeCloseTo(base.max.y + 2, 1);
+        expect(worldBounds(g55Assembly(2, 0)[1]).min.y).toBeGreaterThan(base.max.y);
+    });
+
+    it('36018007 lid seats over the frame, meeting the base top', () => {
+        const closed = g55Assembly(3, 1);
+        const base = worldBounds(closed[0]);
+        const lid = worldBounds(closed[3]);
+        expect(base.min.y).toBeCloseTo(0, 1);
+        expect(lid.min.y).toBeGreaterThan(base.max.y);
+        expect(lid.min.y).toBeLessThan(base.max.y + 5);
+        expect(worldBounds(g55Assembly(3, 0)[3]).min.y).toBeGreaterThan(lid.max.y);
+    });
+
+    it('156200 closes with the handle standing above the lid front', () => {
+        const [piece] = g55Assembly(4, 1);
+        const box = worldBounds(piece);
+        expect(box.min.y).toBeCloseTo(0.75, 1);
+        expect(box.max.y).toBeGreaterThan(140);
+        expect(box.max.x - box.min.x).toBeCloseTo(305, 0);
     });
 });

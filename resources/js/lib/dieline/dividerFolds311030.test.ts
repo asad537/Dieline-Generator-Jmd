@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { BoxParams } from '../../types/design';
 import { flapGroups, generateDieline, resolveFlaps } from './index';
+import { flapFields } from './flaps';
 import { catalogueMeasurement, drawingForMaterial } from './catalogueMeasurements';
 import { boxStock } from '../three/boxStock';
 import { materialFor, thicknessRange, withMaterialBoard } from '../three/materials';
@@ -100,9 +101,63 @@ describe('Inserts/Dividers Folds 311030 (DXF exact)', () => {
         expect(size[2]).toBeCloseTo(396, 0);
     });
 
+    it('matches the parametric DXFs at 0.6x, 1x and 1.5x (sess-1338815756)', () => {
+        // B-flute DXFs: corner flap floor(3D/4) = 23/39/58, band 8, overhang
+        // 2, strap the remainder 20.4/30/44, bleed 5 with its notch.
+        const sizes = [
+            {
+                length: 121.2, width: 92.4, depth: 31.2, sheet: [312.8, 154.8], corner: 23,
+                strap: [146.2, 29.7, 166.6, 32.7], cornerMax: 27.2,
+                bleed: 'M-5 -5 L151.2 -5 L151.2 27.7 L161.6 27.7 L161.6 -5 L317.8 -5 L317.8 159.8 '
+                    + 'L161.6 159.8 L161.6 127.1 L151.2 127.1 L151.2 159.8 L-5 159.8 Z',
+            },
+            {
+                length: 202, width: 154, depth: 52, sheet: [516, 258], corner: 39,
+                strap: [243, 50.5, 273, 53.5], cornerMax: 48,
+                bleed: 'M-5 -5 L248 -5 L248 48.5 L268 48.5 L268 -5 L521 -5 L521 263 '
+                    + 'L268 263 L268 209.5 L248 209.5 L248 263 L-5 263 Z',
+            },
+            {
+                length: 303, width: 231, depth: 78, sheet: [770, 387], corner: 58,
+                strap: [363, 76.5, 407, 79.5], cornerMax: 74,
+                bleed: 'M-5 -5 L368 -5 L368 74.5 L402 74.5 L402 -5 L775 -5 L775 392 '
+                    + 'L402 392 L402 312.5 L368 312.5 L368 392 L-5 392 Z',
+            },
+        ];
+        for (const size of sizes) {
+            const q: BoxParams = { ...params, length: size.length, width: size.width, depth: size.depth };
+            const d = generateDieline(q);
+            expect(d.overallSize.width, `sheet ${size.depth}`).toBeCloseTo(size.sheet[0], 6);
+            expect(d.overallSize.height, `sheet ${size.depth}`).toBeCloseTo(size.sheet[1], 6);
+            expect(resolveFlaps(q), `flaps ${size.depth}`).toMatchObject({ cornerFlap: size.corner, glue: 8, bleed: 5 });
+            const strap = d.panels.find((panel) => panel.id === 'strap-front')!;
+            const xs = strap.polygon.map((pt) => pt.x);
+            const ys = strap.polygon.map((pt) => pt.y);
+            expect([Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]
+                .map((v) => Math.round(v * 10) / 10), `strap ${size.depth}`).toEqual(size.strap);
+            expect(d.bleedPath, `bleed ${size.depth}`).toBe(size.bleed);
+            expect(d.creasePaths, `creases ${size.depth}`).toHaveLength(12);
+            // Corner min 5; max leaves 12 mm of strap: D + band/2 - over - 6.
+            expect(flapFields(q).cornerFlap, `corner bounds ${size.depth}`)
+                .toMatchObject({ value: size.corner, min: 5, max: size.cornerMax });
+            expect(flapFields(q).glue, `band bounds ${size.depth}`).toMatchObject({ value: 8, min: 2 });
+            expect(flapFields(q).bleed, `bleed bounds ${size.depth}`).toMatchObject({ value: 5, min: 0, max: 15 });
+        }
+        // An edited corner past the max clamps to it, keeping 12 mm of strap;
+        // a bleed at least half the strap closes the bleed notch.
+        const clamped = { ...params, flapSizes: { cornerFlap: 999 } };
+        expect(resolveFlaps(clamped).cornerFlap).toBe(48);
+        const strap = generateDieline(clamped).panels.find((panel) => panel.id === 'strap-front')!;
+        const xs = strap.polygon.map((pt) => pt.x);
+        expect(Math.max(...xs) - Math.min(...xs)).toBe(12);
+        expect(generateDieline({ ...params, flapSizes: { bleed: 15 } }).bleedPath)
+            .toBe('M-15 -15 L531 -15 L531 273 L-15 273 Z');
+    });
+
     it('stays parametric at custom sizes, edited thickness and flap details', () => {
         const custom: BoxParams = { ...params, length: 160, width: 120, depth: 40 };
         expect(generateDieline(custom).overallSize).toEqual({ width: 408, height: 200 });
+        expect(resolveFlaps(custom).cornerFlap).toBe(30);
         // E-flute DXF: strap stays 3 mm tall (capped), corner crease 1 mm over.
         const thin = generateDieline({ ...params, thickness: 1.5 });
         const strap = thin.panels.find((p) => p.id === 'strap-front')!;

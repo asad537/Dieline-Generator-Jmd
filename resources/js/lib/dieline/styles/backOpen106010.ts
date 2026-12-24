@@ -29,6 +29,10 @@ import { backOpen106010Board, guideTuckInsertion, tuckEndPanels } from './tuck';
  * DXF geometry (16 / 15 / 38 / 18); the fields keep the DXF sizes and
  * the geometry follows the DXF.
  * Bleed: 3 mm on paperboard/art/kraft, 5 mm on corrugated.
+ * Parametric sizes (DXFs -10/-17, 2026-12-24): 72.36x36.36x96.96
+ * sheet 229.94x174.75 glue 13, and 180.9x90.9x242.4 sheet
+ * 562.1x430.5 glue 19, bleed 3 at both; flap sizes follow the
+ * min/max width table in backOpen106010Flaps.ts.
  */
 export function backOpen106010Bleed(params: BoxParams): number {
     if (params.flapSizes?.bleed !== undefined) return resolveFlaps(params).bleed;

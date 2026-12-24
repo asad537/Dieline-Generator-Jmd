@@ -167,6 +167,36 @@ describe('polygonal-lid-181220 (Pacdora 181220, L60 H180 white 0.5)', () => {
         expect(sheet.sizes?.knife).toEqual({ length: 60, width: 60, depth: 180 });
     });
 
+    it('matches the measured min/max DXFs and interpolates between them', () => {
+        // sess-1338815756 DXFs: min 291.59x324.47 glue/dust 16/16,
+        // default 465.96x518.8 glue/dust 16/27, max 692.92x760.96 glue/dust 25/41.
+        const at = (length: number, depth: number) => {
+            const params = { ...seed, length, width: length, depth };
+            return { params, sheet: generateDieline(params), flaps: resolveFlaps(params) };
+        };
+        const min = at(36, 108);
+        expect(min.sheet.overallSize.width).toBeCloseTo(291.59, 2);
+        expect(min.sheet.overallSize.height).toBeCloseTo(324.47, 2);
+        expect(min.flaps).toMatchObject({ glue: 16, dust: 16, lidFlap: 17, lidDepth: 21 });
+        const max = at(90, 270);
+        expect(max.sheet.overallSize.width).toBeCloseTo(692.92, 2);
+        expect(max.sheet.overallSize.height).toBeCloseTo(760.96, 2);
+        expect(max.flaps).toMatchObject({ glue: 25, dust: 41, lidFlap: 42, lidDepth: 54 });
+        // Piecewise-linear between the measured points, clamped outside them.
+        expect(at(48, 144).flaps).toMatchObject({ glue: 16, dust: 21.5, lidDepth: 28.5 });
+        expect(at(75, 225).flaps).toMatchObject({ glue: 20.5, dust: 34, lidDepth: 45 });
+        expect(at(20, 60).flaps).toMatchObject({ glue: 16, dust: 16, lidDepth: 21 });
+        expect(at(120, 360).flaps).toMatchObject({ glue: 25, dust: 41, lidDepth: 54 });
+        // Measured defaults sit inside their flap-field limits at min and max.
+        for (const { params } of [min, max]) {
+            const fields = flapFields(params);
+            for (const key of ['lidDepth', 'lidFlap', 'dust', 'glue'] as const) {
+                expect(fields[key].value, key).toBeGreaterThanOrEqual(fields[key].min);
+                expect(fields[key].value, key).toBeLessThanOrEqual(fields[key].max);
+            }
+        }
+    });
+
     it('exposes flap details with blue labels and inside dimension lines', () => {
         const fields = flapFields(seed);
         expect(fields.polygonSides).toMatchObject({ value: 5, min: 3, max: 12 });

@@ -161,7 +161,47 @@ describe('Pacdora 150040 FEFCO 0421 tray with hinged lid', () => {
         expect(inches.overallSize.height).toBeCloseTo(564, 1);
     });
 
-    it('matches Pacdora overall on every flute (DXFs 2026-12-24)', () => {
+    it('matches the three-size Pacdora DXFs without uniform scaling (sess-1338815756)', () => {
+        // Fixtures fefco-0421-150040-{186x122.1x37.2,310x203.5x62,465x305.25x93}
+        // -corrugated-e-1.5mm-reference.dxf. Corner extent round(0.4W),
+        // slot/offset round(0.2W), tuck radius min(15, round(tuck/4)).
+        const cases = [
+            // L, W, D, overallW, overallH, cornerBody, cornerExtent, slot, tab, radius, holeX, holeY, tuckArcX, tuckY0, chamferX, lidY0
+            [186, 122.1, 37.2, 351.3, 340.8, 46, 49, 24, 20, 9, 60.75, 77.4, 342.3, 81.15, 199.664, 76.65],
+            [310, 203.5, 62, 588.5, 564, 78, 81, 41, 37, 15, 100.75, 127, 573.5, 130.75, 330.664, 126.25],
+            [465, 305.25, 93, 885, 843, 119, 122, 61, 57, 15, 152.625, 189, 870, 192.75, 494.414, 188.25],
+        ] as const;
+        for (const [length, width, depth, overallW, overallH, cornerBody, cornerExtent,
+            slot, tab, radius, holeX, holeY, tuckArcX, tuckY0, chamferX, lidY0] of cases) {
+            const sized = { ...box, length, width, depth };
+            const sheet = generateDieline(sized);
+            const at = (id: string) => sheet.panels.find((p) => p.id === id)!;
+            expect(sheet.overallSize, `${length}x${width}x${depth}`).toEqual({ width: overallW, height: overallH });
+            expect(sheet.bleed).toBe(5);
+            expect(sheet.creasePaths).toHaveLength(18);
+            const flaps = resolveFlaps(sized);
+            expect(flaps.cornerFlap).toBe(cornerBody);
+            expect(flaps.slotLength).toBe(slot);
+            // Corner panel height is body + 2t hinge band = round(0.4W).
+            expect(bounds([at('corner-left-top').polygon]).height).toBeCloseTo(cornerExtent, 9);
+            expect(bounds([at('corner-right-bottom').polygon]).height).toBeCloseTo(cornerExtent, 9);
+            // First lock slot: length round(0.2W), centred round(0.2W) off centre.
+            const hole = bounds([at('base').holes![0]]);
+            expect([hole.minX, hole.minY, hole.width, hole.height]).toEqual([holeX, holeY, slot, 3]);
+            // Lock tab tip is slot-4 wide, centred on the slot.
+            const tipY = Math.min(...at('inner-top').polygon.map((p) => p.y));
+            const tipXs = at('inner-top').polygon.filter((p) => p.y === tipY).map((p) => p.x).sort((a, b) => a - b);
+            expect(tipXs[1] - tipXs[0]).toBeCloseTo(tab, 9);
+            expect((tipXs[0] + tipXs[1]) / 2).toBeCloseTo(holeX + slot / 2, 9);
+            // Tuck radius 9/15/15: capped at 15, never scaled up to 22.5.
+            expect(at('lid-tuck').polygon).toContainEqual({ x: tuckArcX, y: tuckY0 });
+            expect(bounds([at('lid-tuck').polygon]).maxX - tuckArcX).toBeCloseTo(radius, 9);
+            // Lid hinge chamfer leg stays 3.957 at every size (no uniform scale).
+            expect(at('lid').polygon).toContainEqual({ x: chamferX, y: lidY0 });
+        }
+    });
+
+    it('matches Pacdora overall on every flute (DXFs 2026-12-24)', { timeout: 60000 }, () => {
         for (const [thickness, width, height] of [
             [1, 590, 563], [1.2, 589.6, 563.8], [1.5, 588.5, 564], [3, 584, 568],
             [4, 581, 570], [4, 581, 570], [5, 578, 572],

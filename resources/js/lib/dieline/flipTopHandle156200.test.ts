@@ -10,7 +10,7 @@ import { boxStock } from '../three/boxStock';
 import { foldedBounds } from '../three/foldShape';
 import { buildFoldTree, panelMatrices, styleOrientation, toWorld } from '../three/foldTree';
 import { catalogueMeasurement } from './catalogueMeasurements';
-import { flapFields, flapGroups } from './flaps';
+import { flapFields, flapGroups, resolveFlaps } from './flaps';
 import { bounds, centroid } from './geometry';
 import { generateDieline } from './index';
 import { generateFlipTopHandle } from './styles/flip-top-handle';
@@ -36,6 +36,79 @@ describe('flip top box with handle 156200', () => {
         });
         expect(sheet.overallSize).toEqual({ width: 566, height: 842.5 });
         expect(sheet.creasePaths).toHaveLength(24);
+    });
+
+    // Pacdora DXFs at 0.6× and 1.5× the default size (E-flute 1.5 mm,
+    // 2026-12-24; fixtures are the exports' ENTITIES sections). Neither
+    // is a uniform scaling: rim/handle/hole/tab cap at the standard
+    // size, handle length is D+4, corner panel round(0.4W) wide.
+    it.each([
+        {
+            name: 'small', length: 183, width: 123.3, depth: 60.3,
+            fixture: 'flip-top-handle-156200-183x123.3x60.3-e-flute-1.5mm-reference.dxf',
+            overall: { width: 339.6, height: 515.3 }, baseLeft: 78.3,
+            flaps: { handleWidth: 122, handleHeight: 64.3, hangHoleWidth: 92, hangHoleHeight: 34,
+                slotHeight: 6, tuck: 23, lidTabWidth: 46, cornerFlap: 46, dust: 18, innerWall: 54.8, bleed: 5 },
+            handleBounds: { minX: 97.8, width: 144, height: 64.3 }, cornerWidth: 49,
+        },
+        {
+            name: 'large', length: 457.5, width: 308.25, depth: 150.75,
+            fixture: 'flip-top-handle-156200-457.5x308.25x150.75-e-flute-1.5mm-reference.dxf',
+            overall: { width: 819, height: 1249 }, baseLeft: 180.75,
+            flaps: { handleWidth: 160, handleHeight: 154.75, hangHoleWidth: 120, hangHoleHeight: 44,
+                slotHeight: 6, tuck: 25, lidTabWidth: 50, cornerFlap: 120, dust: 30, innerWall: 145.25, bleed: 5 },
+            handleBounds: { minX: 307.5, width: 204, height: 154.75 }, cornerWidth: 123,
+        },
+    ])('matches the Pacdora DXF at the $name size, overall and anchors', { timeout: 30000 }, (size) => {
+        const sized: BoxParams = { ...params, length: size.length, width: size.width, depth: size.depth };
+        const sheet = generateFlipTopHandle(sized);
+        const report = compareDielineDxf(
+            readFileSync(`resources/js/fixtures/dielines/${size.fixture}`, 'utf8'),
+            dielineToDxf(sheet),
+            0.02,
+        );
+        expect(report.layers).toMatchObject({
+            cut: { status: 'sampled match' },
+            crease: { status: 'sampled match' },
+            bleed: { status: 'sampled match' },
+        });
+        expect(sheet.overallSize.width).toBeCloseTo(size.overall.width, 6);
+        expect(sheet.overallSize.height).toBeCloseTo(size.overall.height, 6);
+        const resolved = resolveFlaps(sized);
+        for (const [key, value] of Object.entries(size.flaps)) {
+            expect(resolved[key as keyof typeof size.flaps], key).toBeCloseTo(value, 6);
+        }
+        const panelBounds = (id: string) => bounds([sheet.panels.find((p) => p.id === id)!.polygon]);
+        expect(panelBounds('base').minX).toBeCloseTo(size.baseLeft, 6);
+        expect(panelBounds('base').width).toBeCloseTo(size.length, 6);
+        expect(panelBounds('base').height).toBeCloseTo(size.width, 6);
+        // Handle panel bounds include the side bulges (r11 small, r22 capped).
+        expect(panelBounds('handle').minX).toBeCloseTo(size.handleBounds.minX, 6);
+        expect(panelBounds('handle').width).toBeCloseTo(size.handleBounds.width, 6);
+        expect(panelBounds('handle').height).toBeCloseTo(size.handleBounds.height, 6);
+        expect(panelBounds('front-left-corner').width).toBeCloseTo(size.cornerWidth, 6);
+        expect(panelBounds('left-rim').width).toBeCloseTo(size.flaps.dust, 6);
+        expect(panelBounds('lock-tab').height).toBeCloseTo(size.flaps.tuck, 6);
+        const slot = bounds([sheet.panels.find((p) => p.id === 'lid-front')!.holes![0]]);
+        expect(slot.width).toBeCloseTo(size.flaps.handleWidth, 6);
+        expect(slot.height).toBeCloseTo(size.flaps.slotHeight, 6);
+        // Bleed stays 5 mm past the cut on every side at every size.
+        const bleedPts = [...sheet.bleedPath.matchAll(/-?\d+\.\d+/g)].map((m) => Number(m[0]));
+        const bleedX = bleedPts.filter((_, i) => i % 2 === 0);
+        const bleedY = bleedPts.filter((_, i) => i % 2 === 1);
+        expect(Math.min(...bleedX)).toBeCloseTo(-5, 3);
+        expect(Math.max(...bleedX)).toBeCloseTo(size.overall.width + 5, 3);
+        expect(Math.min(...bleedY)).toBeCloseTo(-5, 3);
+        expect(Math.max(...bleedY)).toBeCloseTo(size.overall.height + 5, 3);
+        // Flap Details labels measure their features at this size too.
+        const places = boxFlapPlaces(sheet, sized, 4, () => 2);
+        for (const key of Object.keys(size.flaps) as (keyof typeof size.flaps)[]) {
+            const line = places[key]!()!.line!;
+            expect(Math.hypot(line.b.x - line.a.x, line.b.y - line.a.y), key)
+                .toBeCloseTo(size.flaps[key], 1);
+        }
+        const closed = foldedBounds(sheet.panels, 1, styleOrientation(sized.style));
+        expect([closed.min.x, closed.max.x, closed.min.y, closed.max.y].every(Number.isFinite)).toBe(true);
     });
 
     it('opens from the catalogue preset at the measured size and stock', () => {

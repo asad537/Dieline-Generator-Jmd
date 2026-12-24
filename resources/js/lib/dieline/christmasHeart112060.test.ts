@@ -302,3 +302,11 @@ describe('Pacdora 112060 corrugated flutes N/F/E/B (DXF-exact per flute)', () =>
         }
     }, 60_000);
 });
+
+describe('112060 parametric sizes (Pacdora DXFs sess-1338815756)', () => {
+    it.each([[72,303.5,192.5],[120,495.5,321],[180,754.5,482]])('%i cube overall %sx%s', (s,w,h) => {
+        const r = generateDieline({ ...base, length:s, width:s, depth:s });
+        expect(r.overallSize.width).toBeCloseTo(w,3);
+        expect(r.overallSize.height).toBeCloseTo(h,3);
+    }, 60_000);
+});

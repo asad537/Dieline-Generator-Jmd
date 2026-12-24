@@ -24,7 +24,10 @@ import { BARBIE_FAVOR_112100_REFERENCE, generateBarbieFavor112100 } from './styl
  * y 65..633.5 (501 x 568.5), bleeds x 25..520, y 60..638.5 (bleed 5,
  * glue unprinted). Live picker: corrugated enabled ONLY N/F/Custom;
  * E/B/C/BE/A and all multiwall greyed. Paper grades other than white
- * 350g and custom sizes remain UNVERIFIED.
+ * 350g remain UNVERIFIED. Parametric DXFs sess-1338815756 -20/-24/-27
+ * (t=0.5): 90x55.8x210 cut 307.1x342.9 bleed 297.1x348.9 handle r34;
+ * 150x93x350 cut 501.5x568.5 bleed 491.5x574.5 r56; 225x139.5x525 cut
+ * 763.5x847.75 bleed 734.5x853.75 r84.
  */
 const seed: BoxParams = {
     style: 'barbie-favor-112100',
@@ -129,6 +132,100 @@ describe('112100 Barbie favor (DXF defaults)', () => {
         expect(thin.overallSize.width).toBeCloseTo(501.7, 1);
         expect(thick.overallSize.width).toBeCloseTo(501.2, 1);
         expect(thick.cutPath).not.toBe(thin.cutPath);
+    });
+});
+
+describe('112100 Barbie favor parametric (DXFs -20/-24/-27)', () => {
+    // Proportional 0.6x/1x/1.5x at t=0.5. Sheet is shifted so the tall
+    // flap top is y=0 and the wall top crease is y=L.
+    const cases = [
+        { L: 90, W: 55.8, D: 210, cut: { width: 307.1, height: 342.9 }, bleed: { width: 297.1, height: 348.9 },
+          glue: 16, k1: 15, rw: 34, inner: 27, w2: 27.4, win: { w: 63, h: 170, ix: 13.5, iy: 20, r: 4 },
+          slot: { len: 68.5, bottom: 10.5, cx: 27.65 }, flat: 17.186, tallR: 6, bottomR: 4,
+          notch: 34, neck: 33.5, sideStep: 28, sideDepth: 42 },
+        { L: 150, W: 93, D: 350, cut: { width: 501.5, height: 568.5 }, bleed: { width: 491.5, height: 574.5 },
+          glue: 16, k1: 22, rw: 56, inner: 45, w2: 46, win: { w: 120, h: 310, ix: 15, iy: 20, r: 8 },
+          slot: { len: 112.5, bottom: 18.5, cx: 46.25 }, flat: 30.076, tallR: 9, bottomR: 6,
+          notch: 57, neck: 56.5, sideStep: 46.5, sideDepth: 68.5 },
+        { L: 225, W: 139.5, D: 525, cut: { width: 763.5, height: 847.75 }, bleed: { width: 734.5, height: 853.75 },
+          glue: 35, k1: 28, rw: 84, inner: 67, w2: 69.25, win: { w: 195, h: 472.5, ix: 15, iy: 26.25, r: 13 },
+          slot: { len: 168.5, bottom: 27.5, cx: 69.5 }, flat: 45.468, tallR: 14, bottomR: 7,
+          notch: 85, neck: 84.5, sideStep: 70, sideDepth: 97.75 },
+    ];
+    it('matches cut/bleed bounds and Details formulas at all three sizes', () => {
+        for (const c of cases) {
+            const params = { ...seed, length: c.L, width: c.W, depth: c.D };
+            const r = generateBarbieFavor112100(params);
+            expect(r.overallSize, `${c.L}`).toEqual(c.cut);
+            expect(r.bleed, `${c.L}`).toBe(3);
+            const nums = [...r.bleedPath.matchAll(/-?\d+(?:\.\d+)?/g)].map((m) => Number(m[0]));
+            const xs = nums.filter((_, i) => i % 2 === 0);
+            const ys = nums.filter((_, i) => i % 2 === 1);
+            expect(Math.max(...xs) - Math.min(...xs), `${c.L} bleed w`).toBeCloseTo(c.bleed.width, 1);
+            expect(Math.max(...ys) - Math.min(...ys), `${c.L} bleed h`).toBeCloseTo(c.bleed.height, 1);
+            expect(Math.min(...xs), `${c.L} bleed left`).toBeCloseTo(-3, 1);
+            const f = resolveFlaps(params);
+            expect(f.glue, `${c.L} glue`).toBe(c.glue);
+            expect(f.notchDepth, `${c.L} K1`).toBe(c.k1);
+            expect(f.handleRadius, `${c.L} RW`).toBe(c.rw);
+            expect(f.lidFlap, `${c.L} W2`).toBeCloseTo(c.w2, 5);
+            expect(f.slotWidth, `${c.L} slot`).toBe(3);
+            expect(f.bleed, `${c.L} bleed`).toBe(3);
+            expect(f.glueAngle, `${c.L} glue angle`).toBe(15);
+        }
+    });
+
+    it('matches window, handle, slot, tall flat and snap bottom at all three sizes', () => {
+        for (const c of cases) {
+            const r = generateBarbieFavor112100({ ...seed, length: c.L, width: c.W, depth: c.D });
+            const panel = (id: string) => r.panels.find((p) => p.id === id)!;
+            const front = bounds([panel('front').polygon]);
+            const win = bounds(panel('front').holes!);
+            expect(win.width, `${c.L} win w`).toBeCloseTo(c.win.w, 5);
+            expect(win.height, `${c.L} win h`).toBeCloseTo(c.win.h, 5);
+            expect(win.minX - front.minX, `${c.L} win ix`).toBeCloseTo(c.win.ix, 5);
+            expect(win.minY - front.minY, `${c.L} win iy`).toBeCloseTo(c.win.iy, 5);
+            // Rounded rect starts r along the top edge from the corner.
+            expect(panel('front').holes![0][0].x - win.minX, `${c.L} win r`).toBeCloseTo(c.win.r, 5);
+            const handle = bounds([panel('handle-front').polygon]);
+            expect(handle.width, `${c.L} handle w`).toBeCloseTo(2 * c.rw, 5);
+            // Ring top is W2 + 0.2 + 1 + RW above the wall crease (y=L).
+            expect(handle.minY, `${c.L} handle top`).toBeCloseTo(c.L - (c.w2 + 1.2 + c.rw), 5);
+            const gap = panel('handle-front').hingeGaps![0];
+            expect(gap.b.x - gap.a.x, `${c.L} handle inner`).toBeCloseTo(2 * c.inner, 5);
+            const slot = bounds(panel('top-side-1').holes!);
+            expect(slot.width, `${c.L} slot w`).toBeCloseTo(3, 5);
+            expect(slot.height, `${c.L} slot len`).toBeCloseTo(c.slot.len, 5);
+            expect(slot.minX + slot.width / 2, `${c.L} slot cx`).toBeCloseTo(c.slot.cx, 5);
+            expect(c.L - slot.maxY, `${c.L} slot bottom`).toBeCloseTo(c.slot.bottom, 5);
+            const tall = panel('top-side-1').polygon;
+            const flatXs = tall.filter((p) => Math.abs(p.y) < 0.01).map((p) => p.x);
+            expect(Math.max(...flatXs) - Math.min(...flatXs), `${c.L} tall flat`).toBeCloseTo(c.flat, 1);
+            // Tall arc radius: top flat sits r above the arc centres, which
+            // are the polygon points just below the flat ends.
+            const arcYs = tall.filter((p) => p.y > 0 && p.y < c.tallR).map((p) => p.y);
+            expect(Math.max(...arcYs), `${c.L} tall r`).toBeGreaterThan(c.tallR * 0.8);
+            const wallBottom = c.L + c.D;
+            expect(bounds([panel('bottom-front').polygon]).maxY, `${c.L} bottom depth`)
+                .toBeCloseTo(wallBottom + c.W / 2 + c.k1, 5);
+            expect(bounds([panel('bottom-side-1').polygon]).maxY, `${c.L} side depth`)
+                .toBeCloseTo(wallBottom + c.sideDepth, 5);
+            const stepYs = panel('bottom-side-1').polygon.map((p) => p.y);
+            expect(stepYs, `${c.L} side step`).toContainEqual(expect.closeTo(wallBottom + c.sideStep, 5));
+            const notchXs = panel('bottom-front').polygon
+                .filter((p) => Math.abs(p.y - (wallBottom + c.W / 2)) < 0.01).map((p) => p.x);
+            expect(Math.max(...notchXs) - Math.min(...notchXs), `${c.L} notch`).toBeCloseTo(c.notch, 5);
+            const neckXs = panel('bottom-back').polygon
+                .filter((p) => Math.abs(p.y - (wallBottom + c.W / 2)) < 0.01).map((p) => p.x);
+            expect(Math.max(...neckXs) - Math.min(...neckXs), `${c.L} neck`).toBeCloseTo(c.neck, 5);
+            expect(bounds([panel('glue').polygon]).width, `${c.L} glue w`).toBeCloseTo(c.glue, 5);
+            // Bottom corner radius: back flat is neck - 2r wide.
+            const backFlatXs = panel('bottom-back').polygon
+                .filter((p) => Math.abs(p.y - (wallBottom + c.W / 2 + c.k1)) < 0.01).map((p) => p.x);
+            expect(Math.max(...backFlatXs) - Math.min(...backFlatXs), `${c.L} back flat`)
+                .toBeCloseTo(c.neck - 2 * c.bottomR, 5);
+            expect(r.creasePaths.length, `${c.L} creases`).toBeGreaterThan(10);
+        }
     });
 });
 

@@ -164,11 +164,13 @@ describe('156004 tuck end box snap lock (DXF 162.5x102x82)', () => {
     it('3D folds open to closed: walls, ends, lid, snap flap, tuck', () => {
         const r = generateDieline(fresh);
         const stage = (id: string) => r.panels.find((p) => p.id === id)!.foldStage!;
+        // g60 3D audit order: walls, ends, tongue in, dust, lid, tuck, snap over the lid last.
         expect(stage('front')[1]).toBeLessThanOrEqual(.3);
-        expect(stage('side-1')[0]).toBeGreaterThanOrEqual(.15);
-        expect(stage('top-lid')[0]).toBeGreaterThanOrEqual(.45);
-        expect(stage('snap-flap')[1]).toBeLessThanOrEqual(.85);
-        expect(stage('top-tuck')[1]).toBeLessThanOrEqual(.9);
+        expect(stage('side-1')[1]).toBeLessThanOrEqual(stage('snap-tongue')[0]);
+        expect(stage('snap-tongue')[1]).toBeLessThanOrEqual(stage('dust-1')[0]);
+        expect(stage('dust-1')[1]).toBeLessThanOrEqual(stage('top-lid')[0]);
+        expect(stage('top-lid')[1]).toBeLessThanOrEqual(stage('top-tuck')[0]);
+        expect(stage('snap-flap')[1]).toBe(1);
         // Closed form extents from the fold tree at progress 1.
         const roots = buildFoldTree(r.panels);
         const world = (progress: number) => {
@@ -312,10 +314,124 @@ describe('156004 tuck end box snap lock (DXF 162.5x102x82)', () => {
         expect(closed.y).toBeLessThan(92);
         expect(closed.z).toBeGreaterThan(98);
         expect(closed.z).toBeLessThan(112);
-        // Every panel folds (no panel left flat at progress 1).
+        // Every panel folds (no panel left flat at progress 1). The snap flap is held
+        // back while the lid seats, then wraps over it last (g60 3D audit).
         const stage = (id: string) => r.panels.find((p) => p.id === id)!.foldStage!;
-        expect(stage('snap-flap')[1]).toBeLessThanOrEqual(.85);
-        expect(stage('top-tuck')[1]).toBeLessThanOrEqual(.9);
+        expect(stage('top-tuck')[1]).toBeLessThan(stage('snap-flap')[1]);
+        expect(stage('snap-flap')[1]).toBe(1);
+    }, 60000);
+
+    it('small 97.5x61.2x49.2 and large 243.75x153x123 match their DXFs (no uniform scaling)', () => {
+        // Paper DXFs sess-1338815756 -1/-7 (fixtures
+        // tuck-snap-lock-156004-{97.5x61.2x49.2,243.75x153x123}-reference.dxf):
+        // cut 219x296.2 / 548.85x743.2, bleed 3, lid corner r3/r6.
+        const SIZES = [
+            {
+                size: [97.5, 61.2, 49.2], overall: { width: 219, height: 296.2 },
+                fields: [10, 17, 13, 9, 3],
+                panels: {
+                    'top-tuck': [86, 0, 133, 17], 'top-lid': [60.75, 15, 158.25, 76.2],
+                    front: [60.75, 76.2, 158.25, 125.4], base: [60.75, 125.4, 158.25, 186.6],
+                    back: [61.25, 186.6, 157.75, 235.5], 'snap-flap': [62.25, 235.5, 156.75, 296.2],
+                    'snap-tongue': [96.5, 215.5, 122.5, 255.5], 'side-1': [0, 76.7, 61, 124.9],
+                    'dust-1': [0, 26, 60.75, 76.7], 'snap-side-1': [0, 124.9, 61, 157.9],
+                    'glue-1': [0.55, 187.4, 61.25, 235],
+                },
+                creases: [
+                    'M60.75 76.2 L158.25 76.2', 'M60.75 125.4 L158.25 125.4', 'M60.75 186.6 L158.25 186.6',
+                    'M86 16 L96 16', 'M123 16 L133 16',
+                    'M62.25 235.5 L85.5 235.5', 'M133.5 235.5 L156.75 235.5',
+                    'M96.5 215.5 L122.5 215.5', 'M96.5 235.5 L122.5 235.5',
+                    'M0 124.9 L20.5 124.9', 'M40.5 124.9 L61 124.9',
+                ],
+                dustTabTops: [[21.125, 26], [40.125, 26]],
+                slotPoints: [[20.5, 126.4], [40.5, 126.4]],
+                lidCorner: [63.75, 15],
+            },
+            {
+                size: [243.75, 153, 123], overall: { width: 548.85, height: 743.2 },
+                fields: [20, 41, 33, 20, 3],
+                panels: {
+                    'top-tuck': [214.425, 0, 334.425, 41], 'top-lid': [152.55, 39, 396.3, 192],
+                    front: [152.55, 192, 396.3, 315], base: [152.55, 315, 396.3, 468],
+                    back: [153.05, 468, 395.8, 590.7], 'snap-flap': [154.05, 590.7, 394.8, 743.2],
+                    'snap-tongue': [239.425, 555.7, 309.425, 625.7], 'side-1': [0, 192.5, 152.8, 314.5],
+                    'dust-1': [0, 68, 152.55, 192.5], 'snap-side-1': [0, 314.5, 152.8, 395.5],
+                    'glue-1': [0.55, 468.8, 153.05, 590.2],
+                },
+                creases: [
+                    'M152.55 192 L396.3 192', 'M152.55 315 L396.3 315', 'M152.55 468 L396.3 468',
+                    'M214.425 40 L238.925 40', 'M309.925 40 L334.425 40',
+                    'M154.05 590.7 L213.925 590.7', 'M334.925 590.7 L394.8 590.7',
+                    'M239.425 555.7 L309.425 555.7', 'M239.425 590.7 L309.425 590.7',
+                    // Two dust tabs at large: three crease runs around two slots.
+                    'M0 314.5 L33.9 314.5', 'M64.9 314.5 L87.9 314.5', 'M118.9 314.5 L152.8 314.5',
+                ],
+                dustTabTops: [[34.525, 68], [64.525, 68], [88.525, 68], [118.525, 68]],
+                slotPoints: [[33.9, 316], [64.9, 316], [87.9, 316], [118.9, 316]],
+                lidCorner: [158.55, 39],
+            },
+        ] as const;
+        for (const c of SIZES) {
+            const params = { ...fresh, length: c.size[0], width: c.size[1], depth: c.size[2] };
+            const r = generateDieline(params);
+            expect(r.overallSize, `${c.size}`).toEqual(c.overall);
+            expect(r.bleed).toBe(3);
+            const bleed = pathBounds(r.bleedPath);
+            expect(bleed.maxX - bleed.minX).toBeCloseTo(c.overall.width + 6, 1);
+            expect(bleed.maxY - bleed.minY).toBeCloseTo(c.overall.height + 6, 1);
+            for (const [id, want] of Object.entries(c.panels)) {
+                const b = box(r, id);
+                expect([b.minX, b.minY, b.maxX, b.maxY].map((v) => Math.round(v * 1000) / 1000), `${c.size} ${id}`)
+                    .toEqual(want);
+            }
+            const creases = r.creasePaths.join(' ');
+            for (const seg of c.creases) expect(creases, seg).toContain(seg);
+            const hasPoint = (id: string, [x, y]: readonly number[]) =>
+                r.panels.find((p) => p.id === id)!.polygon
+                    .some((q) => Math.abs(q.x - x) < 1e-9 && Math.abs(q.y - y) < 1e-9);
+            for (const pt of c.dustTabTops) expect(hasPoint('dust-1', pt), `dust tab ${pt}`).toBe(true);
+            for (const pt of c.slotPoints) expect(hasPoint('snap-side-1', pt), `slot ${pt}`).toBe(true);
+            expect(hasPoint('top-lid', c.lidCorner), 'lid corner radius').toBe(true);
+            // Details defaults follow the size; blue labels read them.
+            const fields = flapFields(params);
+            expect([fields.glue.value, fields.tuck.value, fields.dust.value, fields.lock.value, fields.bleed.value])
+                .toEqual(c.fields);
+            const marks = flapMarks(r, params, 'outside', null);
+            expect(marks.map((m) => m.text)).toEqual(expect.arrayContaining(
+                [`${c.fields[0]} mm`, `${c.fields[1]} mm`, `${c.fields[2]} mm`, '3 mm']));
+            const overall = buildOverallDimensionSpecs(r);
+            expect(overall.map((d) => Math.round(d.valueMm * 100) / 100))
+                .toEqual(expect.arrayContaining([c.overall.width, c.overall.height]));
+        }
+        // Editing the tuck at large moves the sheet from its size default.
+        const large = { ...fresh, length: 243.75, width: 153, depth: 123 };
+        expect(generateDieline({ ...large, flapSizes: { standard: true, tuck: 35 } }).overallSize.height)
+            .toBeCloseTo(743.2 - 6, 5);
+        // Corrugated allowances stay additive at a custom size (B t=3).
+        const corrLarge = generateDieline({ ...drawingForMaterial(large, 'corrugated-b'), thickness: 3 });
+        expect(corrLarge.bleed).toBe(5);
+        expect(corrLarge.overallSize).toEqual({ width: 544.75, height: 738 });
+    }, 60000);
+
+    it('size formulas clamp beyond the measured sizes', () => {
+        // Tuck cap 45, tab width cap 120, tongue 70x70, thumb r10,
+        // dust tabs repeat (4 at this width) capped 30 wide each.
+        const huge = generateDieline({ ...fresh, length: 400, width: 250, depth: 200 });
+        expect(huge.overallSize).toEqual({ width: 899.1, height: 1192.2 });
+        const tuck = box(huge, 'top-tuck');
+        expect(tuck.maxX - tuck.minX).toBe(120);
+        const tongue = box(huge, 'snap-tongue');
+        expect([tongue.maxX - tongue.minX, tongue.maxY - tongue.minY]).toEqual([70, 70]);
+        const dust = huge.panels.find((p) => p.id === 'dust-1')!;
+        const shoulder = Math.min(...dust.polygon.map((q) => q.y));
+        expect(dust.polygon.filter((q) => q.y === shoulder).length).toBe(8); // 4 tabs x 2 top corners
+        const fields = flapFields({ ...fresh, length: 400, width: 250, depth: 200 });
+        expect([fields.glue.value, fields.tuck.value, fields.dust.value, fields.lock.value])
+            .toEqual([20, 45, 36, 20]);
+        // Small end: tuck floor 10, sheet still follows L+2W-0.9 / tuckH+3W+2D-0.8.
+        const tiny = generateDieline({ ...fresh, length: 60, width: 40, depth: 30 });
+        expect(tiny.overallSize).toEqual({ width: 139.1, height: 187.2 });
     }, 60000);
 
     it('custom size and window option regenerate', () => {

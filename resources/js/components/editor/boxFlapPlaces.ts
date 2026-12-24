@@ -441,7 +441,9 @@ function stylePlaces(result: DielineResult, params: BoxParams, font: number, hal
             const slot = bounds([part('lid-front').panel.holes![0]]);
             const corner = part('front-left-corner'), rim = part('left-rim'), inner = part('front-inner');
             return {
-                handleWidth: () => across(handle.minX + 22, handle.maxX - 22, handle.minY + font),
+                // Panel bounds include the side bulges (radius 11–22 by
+                // size); the strap itself is handleWidth across.
+                handleWidth: () => across(handle.midX - mm.handleWidth / 2, handle.midX + mm.handleWidth / 2, handle.minY + font),
                 handleHeight: () => down('handleHeight', handle.midX, handle.minY, handle.maxY),
                 hangHoleWidth: () => across(hole.minX, hole.maxX, hole.minY - font),
                 hangHoleHeight: () => down('hangHoleHeight', hole.maxX + font, hole.minY, hole.maxY),

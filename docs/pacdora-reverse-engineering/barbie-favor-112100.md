@@ -35,6 +35,26 @@ Local slug `barbie-favor-box`, style `barbie-favor-112100`.
   shut first, handle bases flat, tall slotted flaps over, handle rings
   fold back upright last (back to back through the slots).
 
+## Parametric evidence (sess-1338815756 -20/-24/-27, t=0.5)
+
+Proportional 0.6x/1x/1.5x DXFs: 90x55.8x210 cut 307.1x342.9, bleed
+297.1x348.9, handle r34; 150x93x350 cut 501.5x568.5, bleed 491.5x574.5,
+r56; 225x139.5x525 cut 763.5x847.75, bleed 734.5x853.75, r84. (The
+313.1x330.6 "design" figure supplied for the small size does not match
+its DXF cut/bleed bounds; the DXF was used.) Fitted formulas: W2 =
+W/2 - 0.5 (27.4/46/69.25), RW = round(56L/150) (34/56/84), ring inner
+round(0.8 RW) (27/45/67), K1 = round(22W/93) clamped 15..28 (15/22/28),
+glue 16 at/below L=150 growing to a 35 cap, window insets min(15, 0.15L)
+/ max(20, 0.05D) with r = round(window width/15) (4/8/13), slot 3 wide
+and 2 RW + 0.5 long from round(W/5) - 0.5 above the crease, tall flap
+r = round(W/10) (6/9/14) filleting diagonals aimed round(W/4) - trim/2
+either side of the flap centre (flat tops 17.186/30.076/45.468), bottom
+r = clamp(round(W/15), 4, 7), notch width round(0.61W) (34/57/85), neck
+notch - trim, side bottom step snap0.5(W/2) (28/46.5/70), side depth
+min(front depth, round(0.75W)) (42/68.5/97.75) with the 15-degree snap
+diagonal. Crease gaps (0.2 vertical stop, 0.4 bottom inset, 0.5 relief),
+bleed 3 and the 15-degree glue taper are size-fixed on all three DXFs.
+
 ## Corrugated evidence (2026-12-24, signed-in DXFs + live picker)
 
 - N-flute t=1 and F-flute t=1.2 DXFs at the same 150 x 93 x 350
@@ -64,9 +84,9 @@ Local slug `barbie-favor-box`, style `barbie-favor-112100`.
   caliper.
 - Paper thickness response away from t=0.5 (trim/relief/slot follow the
   caliper by family behaviour).
-- Custom sizes: scaling rules (tall flap depth = L, window insets,
-  notch/neck widths, ring inner radius RW-11) are inferred from the
-  single default DXF, not measured at another size.
+- Interpolation between the three parametric points, non-proportional
+  sizes (which dimension drives each formula off the proportional line),
+  and the glue/K1 growth drivers are inferred, not measured.
 - Inner/outer size-mode switching, Pacdora flap min/max bounds, 3D
   texture/closed-form visual comparison against live Pacdora, and
   segment-by-segment bleed spline shape in the valleys between flaps.

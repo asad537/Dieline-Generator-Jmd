@@ -20,8 +20,9 @@ import { dims, hinge } from './parts';
  *   `cornerFlap`) and a long tapered flap hinged on the front/back wall's side
  *   edge, the two joined by the diagonal crease from the floor corner.
  * - The lid is hinged on the back wall's top edge: lid panel L + 2t wide,
- *   W + 1.6t deep, 30 mm side wings that fold down the side walls, then the
- *   front tuck flap (`tuck`, 30 + t mm at defaults: 30.5 at t = 0.5, 30.8 at
+ *   W + 1.6t deep, side wings `tuck - t` wide (30 mm at defaults) that fold
+ *   down the side walls, then the front tuck flap (`tuck`, D/4 + t mm from
+ *   the 72/120/180 cube DXFs: 18.5/30.5/45.5 at t = 0.5, 30.8 at
  *   t = 0.8) down the front wall and an end strip that folds back up so its
  *   two tabs lock through the gaps in the lid/tuck crease. The tuck/strip
  *   overhang past the lid is 0.4t a side, the locking tab is 1 + 2.5t deep
@@ -31,9 +32,11 @@ import { dims, hinge } from './parts';
  *   paperboard, 5 mm on corrugated (t >= 0.8, the N-flute DXF), editable.
  *
  * Measured at t = 0.5 (white) and t = 0.8 (N-flute, the only enabled
- * corrugated grade; F and thicker are greyed). Thickness between/above those
- * points, custom sizes and the paper grade list remain unverified in
- * docs/pacdora-151240.md.
+ * corrugated grade; F and thicker are greyed), plus cube DXFs at 72 and
+ * 180 mm (one half 215 x 327 / 539 x 813, locking strip + tabs 20 / 47)
+ * fixing the tuck at D/4 + t. Thickness between/above those points,
+ * non-cube sizes, corner-gusset/tab scaling and the paper grade list
+ * remain unverified in docs/pacdora-151240.md.
  */
 export const FOUR_SIDED_CORNER_151240_REFERENCE = {
     size: [120, 120, 120] as const,
@@ -44,6 +47,12 @@ export const FOUR_SIDED_CORNER_151240_REFERENCE = {
     cornerFlap: 17.5,
     tuck: 30.5,
     nFlute: { thickness: 0.8, overall: { width: 388.4, height: 603.9 }, half: { width: 358.4, height: 543.9 }, bleedOverall: { width: 398.4, height: 613.9 }, bleed: 5, tuck: 30.8 },
+    // Cube DXFs at t = 0.5: one half and locking strip + tabs per size.
+    cubes: [
+        { size: 72, half: { width: 215, height: 327 }, tuck: 18.5, lockStrip: 20 },
+        { size: 120, half: { width: 359, height: 543 }, tuck: 30.5, lockStrip: 32 },
+        { size: 180, half: { width: 539, height: 813 }, tuck: 45.5, lockStrip: 47 },
+    ],
     partOffset: { x: 30, y: -60 },
 };
 
@@ -57,7 +66,7 @@ function halfPanels(params: BoxParams, half: Half, ox: number, oy: number): Pane
     const c = Math.min(f.cornerFlap, wall, L / 2, W / 2); // corner gusset reach
     const tip = Math.max(1, c - 6); // tapered corner flap width near its tip
     const tuck = f.tuck;
-    const wing = Math.max(1, Math.min(30, tuck - 0.5)); // lid side wing width, 30 at defaults on both DXFs
+    const wing = Math.max(1, tuck - t); // lid side wing width: 30 at defaults on both DXFs (tuck - t)
     const gap = 0.4 * t; // tuck/strip/wing-notch overhang past the lid, a side
     const lidDepth = W + 1.6 * t;
     const lidTop = -D; // lid hinge line, one board past the back wall's top edge

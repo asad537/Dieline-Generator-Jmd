@@ -22,6 +22,7 @@ import { fefco0331Values } from './styles/fefco0331';
 import { tuckRoundLockFlapSpecs } from './styles/tuck-round-lock';
 import { renovateFlapSpecs } from './styles/flip-top-renovate';
 import { flipTopRectangle150083FlapSpecs } from './styles/flip-top-rectangle-150083';
+import { backOpen106010Flaps } from './styles/backOpen106010Flaps';
 
 
 /**
@@ -384,9 +385,34 @@ function macaronFlaps({ L, W }: { L: number; W: number }): Partial<Flaps> {
 const DEG = Math.PI / 180;
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 
+/**
+ * Pacdora 156004 Details defaults by box size, derived from the
+ * signed-in DXFs at 97.5x61.2x49.2 / 162.5x102x82 (standard) /
+ * 243.75x153x123 (paper t=0.5): tuck 17/28/41 is the tab tip to the
+ * notch foot (lid edge 15/26/39 + 2) and follows ceil(D/3); dust,
+ * snap and glue are the reference lengths at each flap, scaled from
+ * the standard 22/15/15 with min/max clamps (13/22/33, 9/15/20,
+ * 10/15/20). The tuck tab corner radius is 5/9/13 in the DXFs.
+ * Between/beyond the measured sizes these are the fitted formulas,
+ * not further Pacdora readings.
+ */
+export function tuckSnapLock156004Defaults(L: number, W: number, D: number) {
+    return {
+        tuck: clamp(Math.ceil(D / 3), 10, 45),
+        dust: clamp(Math.round((22 * D) / 82), 8, 36),
+        lock: clamp(Math.round((15 * L) / 162.5), 8, 20),
+        glue: clamp(Math.round((15 * W) / 102), 10, 20),
+        tuckRadius: clamp(Math.floor((9 * L) / 162.5), 4, 13),
+        lockRadius: clamp(Math.floor((9 * L) / 162.5), 6, 10),
+    };
+}
+
 /** The dust flap's small features (mm) when none is set, on a flap `dust` long. */
 function dustFeatures(params: BoxParams, dust: number): DustFeatures {
-    const { W } = dims(params);
+    const { L, W, D } = dims(params);
+    if (params.style === 'back-open-auto-lock') {
+        return { ...DUST, dustFoot: backOpen106010Flaps(L, W, D).dustFoot };
+    }
     // Behind a hang tab the tuck curls in close to the dust flaps' feet: they stand further off.
     const hang = params.options?.hangTab ? { dustGap: 1.5 } : {};
     if (params.flapSizes?.standard || params.options?.bottom === 'auto-lock' || params.style === 'barbie-gift') {
@@ -416,6 +442,17 @@ function defaults(params: BoxParams): Partial<Flaps> {
         tuckGap: 0.5, lockOffset: 0.75, lockNotch: 0.5, lockRadius: 0.5,
         dust: L / 2, dustRadius: 7, dustAngle: 13, bleed: 3,
     };
+    if (params.style === 'back-open-auto-lock') {
+        // 106010 sizes from its three size DXFs (min/max table); bleed
+        // 3 on paper, 5 on corrugated, at every measured size.
+        return {
+            ...backOpen106010Flaps(L, W, D),
+            glueAngle: STANDARD.glueAngle, tuckAngle: 0, tuckGap: TUCK_INSET,
+            lockOffset: AUTO_LOCK_TOP.drop, lockNotch: AUTO_LOCK_TOP.nick, lockRadius: 0.5,
+            dustAngle: STANDARD.dustAngle,
+            bleed: params.measuredEditorStock?.startsWith('corrugated-') ? 5 : 3,
+        };
+    }
     const pacdora = params.flapSizes?.standard || params.options?.bottom === 'auto-lock' || params.style === 'barbie-gift';
     if (pacdora) {
         // The auto lock bottom box was measured crease to crease on the sheet (AUTO_LOCK_TOP).
@@ -440,8 +477,7 @@ function defaults(params: BoxParams): Partial<Flaps> {
             dustAngle: STANDARD.dustAngle,
             dustRadius: STANDARD.dustRadius,
             ...own,
-            bleed: params.straightTuck102600 || (params.reverseTuck100010 && params.thickness >= 1)
-                || (params.style === 'back-open-auto-lock' && params.measuredEditorStock?.startsWith('corrugated-')) ? 5 : 3,
+            bleed: params.straightTuck102600 || (params.reverseTuck100010 && params.thickness >= 1) ? 5 : 3,
         };
     }
     // The shapes of styles/tuck.ts without flap sizes, read as the same fields.
@@ -524,12 +560,13 @@ function resolve(asked: BoxParams): { flaps: Flaps; limits: FlapLimits } {
     const own = params.style === 'macaron' ? macaronFlaps({ L, W }) : {};
     Object.assign(base, defaults(params), own);
     if (asked.style === 'tuck-snap-lock') {
-        // Pacdora 156004 Details at 162.5x102x82: glue 15, tuck 28,
-        // dust 22, snap 15; bleed paper 3 / corrugated 5 (below).
+        // Pacdora 156004 Details follow the box size (standard
+        // 162.5x102x82: glue 15, tuck 28, dust 22, snap 15);
+        // bleed paper 3 / corrugated 5 (below).
         Object.assign(base, {
-            glue: 15, glueAngle: 0, tuck: 28, tuckRadius: 9, tuckAngle: 0, tuckGap: 0.5,
-            lock: 15, lockOffset: 1, lockNotch: 2, lockRadius: 9,
-            dust: 22, dustRadius: 0, dustAngle: 0,
+            ...tuckSnapLock156004Defaults(L, W, D),
+            glueAngle: 0, tuckAngle: 0, tuckGap: 0.5,
+            lockOffset: 1, lockNotch: 2, dustRadius: 0, dustAngle: 0,
         });
     }
     const lotion = params.options?.bodyLotion ? lotion10001029Row(params) : undefined;
@@ -575,8 +612,10 @@ function resolve(asked: BoxParams): { flaps: Flaps; limits: FlapLimits } {
     take('glue', Math.min(6, W * 0.3), Math.min(40, W - 2));
     take('glueAngle', 0, Math.min(45, Math.atan((D * 0.4) / flaps.glue) / DEG));
     // A tuck longer than this does not swing in past the wall it goes behind.
-    take('tuck', Math.min(6, D * 0.3), Math.min(40, W * 0.6, D / 2 + 0.5));
-    take('lock', Math.min(2, L * 0.05), Math.min(20, L * 0.2));
+    // 156004's tuck follows ceil(D/3) (41 at 243.75x153x123), past the generic cap.
+    const snapLock = asked.style === 'tuck-snap-lock';
+    take('tuck', Math.min(6, D * 0.3), snapLock ? clamp(D * 0.6, 20, 50) : Math.min(40, W * 0.6, D / 2 + 0.5));
+    take('lock', Math.min(2, L * 0.05), snapLock ? clamp(L * 0.15, 12, 25) : Math.min(20, L * 0.2));
     // The cut makes a small step down to the crease; the notch at its end runs on into the lid.
     take('lockOffset', Math.min(0.2, flaps.tuck * 0.05), lock ? 3 : Math.min(3, flaps.tuck * 0.18, W * 0.15));
     take('lockNotch', 0, Math.min(5, W * 0.1));
@@ -647,18 +686,19 @@ function resolve(asked: BoxParams): { flaps: Flaps; limits: FlapLimits } {
 
 /** The auto lock bottom: a share of the width for how far it hooks, the rest as on Pacdora's sheet. */
 function autoLockSizes(params: BoxParams, take: TakeFlap, gap: number = AUTO_LOCK.gap): void {
-    const { L, W } = dims(params);
+    const { L, W, D } = dims(params);
     const A = AUTO_LOCK;
+    const own = params.style === 'back-open-auto-lock' ? backOpen106010Flaps(L, W, D) : null;
     // The glue tab lies on the side flap: its edge is on that flap's 45 degree edge up to here.
-    const hook = take('autoHook', W * (A.deep - 0.5), W * 0.12, W * 0.36);
+    const hook = take('autoHook', own?.autoHook ?? W * (A.deep - 0.5), W * 0.12, W * 0.36);
     const step = take('autoStep', A.step, 0.5, Math.max(A.step, hook * 0.5));
     take('autoRadius', A.r, 0, Math.max(A.r, Math.min(20, (hook - step) * 0.8)));
     take('autoAngle', A.lean, 0, Math.min(15, Math.atan((L * 0.12) / (W / 2 + hook)) / DEG));
-    take('autoTabGap', A.tabEdge, 0.5, Math.max(A.tabEdge, Math.min(8, W * 0.1)));
+    take('autoTabGap', own?.autoTabGap ?? A.tabEdge, 0.5, Math.max(A.tabEdge, Math.min(8, W * 0.1)));
     take('autoTabRadius', A.r, 0, Math.max(A.r, Math.min(20, hook * 0.5)));
     take('autoGap', gap, 0, Math.min(2, W * 0.03));
     take('autoSideAngle', A.sideLean, 5, 30);
-    take('autoRelief', A.notch, 1.5, Math.max(A.notch, Math.min(12, W * 0.16)));
+    take('autoRelief', own?.autoRelief ?? A.notch, 1.5, Math.max(A.notch, Math.min(12, W * 0.16)));
 }
 
 /** Every flap size of the box in mm (angles in degrees), kept within what the box can take. */

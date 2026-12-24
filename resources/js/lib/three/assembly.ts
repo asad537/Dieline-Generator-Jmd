@@ -1,7 +1,7 @@
 import { Box3, Matrix4, Quaternion, Vector3 } from 'three';
 import type { BoxStyle, DielineResult, Panel, Pt } from '../../types/design';
 import { extractPart } from '../dieline';
-import { bounds, rect } from '../dieline/geometry';
+import { bounds, centroid, rect } from '../dieline/geometry';
 import { FISH_HANG_STEPS } from '../dieline/styles/fish-hang';
 import { SHOULDER_WRAP_WALL } from '../dieline/styles/rigid-shoulder';
 import { TUBE_CURL, TUBE_ROLL } from '../dieline/styles/tube';
@@ -87,7 +87,11 @@ export function buildAssembly(style: BoxStyle | undefined, result: DielineResult
         // Party Favor's intermediate diamond faces are a 2D sheet preview only.
         const model = result.panels.some((panel) => panel.id.startsWith('party-between-'))
             ? { ...result, panels: result.panels.filter((panel) => !panel.id.startsWith('party-between-')) }
-            : result;
+            : style === 'flip-top-rectangle-150083'
+              ? { ...result, panels: flipTopRectanglePanels(result.panels) }
+              : style === 'fefco-0421'
+                ? { ...result, panels: fefco0421Panels(result.panels) }
+                : result;
         // A box that bends (a pillow box) rests on the middle of its bowed face, whatever its bulge.
         // The 240012 sheet opens to the left of its front. Its long axis is
         // vertical and both thumb reliefs face up throughout the wrap.
@@ -97,11 +101,23 @@ export function buildAssembly(style: BoxStyle | undefined, result: DielineResult
             : styleOrientation(style, model.panels.find((q) => !q.parentId)?.lean).multiply(restingTurn(model.panels, p));
         const floor = model.foldPlane === 'center' ? board / 2 : board;
         const position = centred(model, orientation, floor);
-        if (style === 'square-lid-base') {
-            // 188260: the lid, divider and lining wings swing below the base plane
-            // while the walls come up; lift the sheet so nothing goes under the table.
+        if (style === 'square-lid-base' || style === 'tuck-round-lock' || style === 'tuck-lid-110090' || style === 'christmas-heart-112060') {
+            // Lift so nothing goes under the table while folding / when open
+            // (188260 wings, 110080/110090 tall flat sheet, 112060 upright root).
             const now = foldedBounds(model.panels, p, orientation);
             position[1] += Math.max(0, floor - (position[1] + now.min.y));
+        }
+        if (style === 'fefco-0421') {
+            // 150040: the lowest folded point is a lock tab tip inside the tray,
+            // below the base plane, so centring on it floats the whole tray.
+            // Rest the base panel's own plane on the table instead; the tab
+            // tips then sit in their base slots, hidden under the tray.
+            const basePanel = model.panels.find((panel) => panel.id === 'base');
+            if (basePanel) {
+                const baseY = foldShape(model.panels, 1).place('base', basePanel.polygon[0]).point
+                    .applyQuaternion(orientation).y;
+                position[1] += floor - (position[1] + baseY);
+            }
         }
         return [{ key: 'main', result: model, fold: p, orientation, position }];
     }
@@ -208,16 +224,32 @@ export function buildAssembly(style: BoxStyle | undefined, result: DielineResult
         const inner = cachedPart(result, 'base');
         const outer = cachedPart(result, 'lid');
         const yaw = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI);
-        const innerPos = centred(inner, none, board);
-        const outerPos = centred(outer, yaw, board * 2);
         const size = foldedBounds(inner.panels, 1).getSize(new Vector3());
         const grow = (span: number) => (span + 2 * board) / span;
+        const scale: [number, number, number] = [grow(size.x), 1, grow(size.z)];
+        // Centre each half on its centre panel, not its folded bounds: the
+        // bounds are lopsided (lid wing one side, tuck the other), which left
+        // the halves a board off-centre, one wall pair touching and the
+        // opposite pair a board apart. Concentric, every wall sits one board
+        // outside the inner half's.
+        const centredOnRoot = (half: DielineResult, orientation: Quaternion, floor: number, s: [number, number, number]): [number, number, number] => {
+            const root = half.panels.find((panel) => !panel.parentId)!;
+            const c = foldShape(half.panels, 1).place(root.id, centroid(root.polygon)).point;
+            const turned = new Vector3(c.x * s[0], c.y, c.z * s[2]).applyQuaternion(orientation);
+            const box = foldedBounds(half.panels, 1, orientation);
+            return [-turned.x, floor - box.min.y, -turned.z];
+        };
+        const innerPos = centredOnRoot(inner, none, board, [1, 1, 1]);
+        const outerPos = centredOnRoot(outer, yaw, board * 2, scale);
+        // Flat, the two halves would lie on top of each other and hide one
+        // another; lay them side by side and bring them together to nest as
+        // their walls come up (walls fold over [0, 0.3], corners to 0.45).
+        const apart = (1 - smoothStep([0, 0.45], p)) * (foldedBounds(inner.panels, 0).getSize(new Vector3()).x / 2 + 10);
         return [
-            { key: 'base', result: inner, fold: p, orientation: none, position: innerPos, plainEdges: true },
+            { key: 'base', result: inner, fold: p, orientation: none, plainEdges: true, position: [innerPos[0] - apart, innerPos[1], innerPos[2]] },
             {
-                key: 'lid', result: outer, fold: p, orientation: yaw, plainEdges: true,
-                scale: [grow(size.x), 1, grow(size.z)],
-                position: [outerPos[0] * grow(size.x), outerPos[1], outerPos[2] * grow(size.z)],
+                key: 'lid', result: outer, fold: p, orientation: yaw, plainEdges: true, scale,
+                position: [outerPos[0] + apart, outerPos[1], outerPos[2]],
             },
         ];
     }
@@ -705,8 +737,12 @@ function fillPlainLid(base: AssemblyPiece, lid: AssemblyPiece, board: number, cl
 function treeAssembly(result: DielineResult, p: number, board: number): AssemblyPiece[] {
     const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
     const smooth = (t: number) => t * t * (3 - 2 * t);
-    const bandFold = smooth(clamp01(p / 0.7));
-    const lidClose = smooth(clamp01((p - 0.7) / 0.3));
+    // The tree faces are fixed panels, so unwrapping the band on the slider
+    // left them floating as a closed prism beside a flat strip. Both pieces
+    // stay folded (as Pacdora's open 3D shows the made-up box) and the
+    // slider only lifts the lid clear / telescopes it back over the body.
+    const bandFold = 1;
+    const lidClose = smooth(clamp01(p));
     const upright = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -Math.PI / 2);
     const pieces: AssemblyPiece[] = [];
 
@@ -810,7 +846,7 @@ function treeAssembly(result: DielineResult, p: number, board: number): Assembly
     const lidDepth = bounds([sheetPart(result, 'lid').panels.find((panel) => panel.id === 'lid-band-0')!.polygon]).height;
     const treeHeight = (id: string) => bounds([result.panels.find((panel) => panel.id === id)!.polygon]).height;
     const bodyTreeH = treeHeight('tree-front');
-    buildPiece('lid', bodyDepth / 2 - lidDepth / 2 + board, (1 - lidClose) * 160, -(treeHeight('lid-tree-front') - bodyTreeH) / 2);
+    buildPiece('lid', bodyDepth / 2 - lidDepth / 2 + board, (1 - lidClose) * (lidDepth + LID_LIFT_EXTRA), -(treeHeight('lid-tree-front') - bodyTreeH) / 2);
     // Lay the prism flat as on Pacdora: tree faces horizontal (apex +x, trunk
     // -x), band wall vertical, lid opening upwards. RotX(-90) puts the old
     // depth (+z, the lid's slide) up; RotY(-90) then points the apex right.
@@ -841,6 +877,92 @@ function treeAssembly(result: DielineResult, p: number, board: number): Assembly
  * lid turns over in one go. `onRim`: how far the lid's floor is over the base's rim when closed.
  */
 /**
+ * Pacdora 150083 flip-top rectangle, 3D only (the 2D dieline is untouched):
+ * each lid side wall carries a lock strip that reaches past its hinge into
+ * the lid's slit, and each return flap ends in a lock tab longer than the
+ * side wall is deep. Folded as single rigid plates the strip stands a fin
+ * above the lid top and the tab pokes through it. Split both on the hinge /
+ * lid-plane line: the strip stays in the lid plane over the slit, and the
+ * tab folds flat onto the lid top, as the locked box sits.
+ */
+function flipTopRectanglePanels(panels: Panel[]): Panel[] {
+    const out: Panel[] = [];
+    for (const panel of panels) {
+        const sideWall = /^lid-side-(left|right)$/.exec(panel.id);
+        const returnFlap = /^lid-return-(left|right)$/.exec(panel.id);
+        if (!sideWall && !returnFlap) {
+            out.push(panel);
+            continue;
+        }
+        const hingeX = panel.hinge!.a.x;
+        const centreX = panel.polygon.reduce((sum, q) => sum + q.x, 0) / panel.polygon.length;
+        const dir = centreX >= hingeX ? 1 : -1;
+        if (sideWall) {
+            const main = clipHalfPlane(panel.polygon, -dir, 0, -dir * hingeX);
+            const strip = clipHalfPlane(panel.polygon, dir, 0, dir * hingeX);
+            out.push({ ...panel, polygon: main });
+            if (strip.length >= 3) {
+                out.push({
+                    ...panel,
+                    id: `${panel.id}-lockstrip`,
+                    name: `${panel.name} Lock Strip`,
+                    polygon: strip,
+                    parentId: 'lid',
+                    foldAngle: 0,
+                    side: 'inside',
+                    stackLayer: 1,
+                });
+            }
+        } else {
+            // The tab is the part of the return flap past the lid plane: the
+            // side wall's depth from the return hinge.
+            const wall = panels.find((q) => q.id === `lid-side-${returnFlap![1]}`);
+            const depth = wall ? Math.abs(hingeX - wall.hinge!.a.x) : 0;
+            const splitX = hingeX + dir * depth;
+            const main = clipHalfPlane(panel.polygon, dir, 0, dir * splitX);
+            const tab = clipHalfPlane(panel.polygon, -dir, 0, -dir * splitX);
+            out.push({ ...panel, polygon: main });
+            if (tab.length >= 3) {
+                const ys = tab.map((q) => q.y);
+                out.push({
+                    ...panel,
+                    id: `${panel.id}-locktab`,
+                    name: `${panel.name} Lock Tab`,
+                    polygon: tab,
+                    parentId: panel.id,
+                    hinge: { a: { x: splitX, y: Math.min(...ys) }, b: { x: splitX, y: Math.max(...ys) } },
+                    foldAngle: -90,
+                    foldStage: [0.6, 0.75],
+                    side: 'inside',
+                    stackLayer: 1,
+                });
+            }
+        }
+    }
+    return out;
+}
+
+/**
+ * Pacdora 150040 FEFCO 0421, 3D only: the inner end walls' lock tabs drop
+ * into the base slots, so in the folded tray they end at the base plane.
+ * Folded whole they overshoot it and stand below the tray as teeth. Clip
+ * each inner wall at its tab shoulders (the second-furthest sheet line from
+ * its hinge); the tab length inside the slot is not visible either way.
+ */
+function fefco0421Panels(panels: Panel[]): Panel[] {
+    return panels.map((panel) => {
+        if (!/^inner-(top|bottom)$/.test(panel.id) || !panel.hinge) return panel;
+        const hingeY = panel.hinge.a.y;
+        const lines = [...new Set(panel.polygon.map((q) => Math.round(q.y * 1000) / 1000))]
+            .sort((a, b) => Math.abs(b - hingeY) - Math.abs(a - hingeY));
+        if (lines.length < 3) return panel;
+        const shoulderY = lines[1];
+        const dir = Math.sign(shoulderY - hingeY) || 1;
+        return { ...panel, polygon: clipHalfPlane(panel.polygon, 0, dir, dir * shoulderY) };
+    });
+}
+
+/**
  * Pacdora 181220 polygonal lid: the base tube folds up from its cap, the lid
  * folds down from its cap (negative fold angles, so it is already a cap with
  * walls hanging below the top), then lifts over the base and descends until
@@ -869,13 +991,30 @@ function polygonalLidAssembly(result: DielineResult, p: number, board: number): 
 
     const over = smooth(phase([0.55, 0.85]));
     const close = smooth(phase([0.85, 1]));
-    const x = lerp(left, 0, over);
+    // Beside the base at the current folded width, not the flat sheet's:
+    // at flat-sheet distance the folded lid sat half a metre away and the
+    // camera framed mostly empty table.
+    const baseNow = foldedBounds(base.panels, phase([0, 0.55]), none);
+    const lidNowWidth = foldedBounds(lid.panels, phase([0, 0.55]), none);
+    const beside = -((baseNow.max.x - baseNow.min.x) / 2 + 20 + (lidNowWidth.max.x - lidNowWidth.min.x) / 2);
+    const x = lerp(Math.max(left, beside), 0, over);
     const under = lerp(board, rim + LID_LIFT_EXTRA, over);
     const closedUnder = rim + board - lidSize.y;
     const y = lerp(under, closedUnder, close);
+    // The lid's underside datum is its folded depth, so while it is still
+    // flat or folding beside the base it floated a lid-depth over the
+    // table. Rest its current lowest point on the same datum instead.
+    const lidFold = phase([0, 0.55]);
+    const lidNow = foldedBounds(lid.panels, lidFold, none);
+    // The lid sheet folds down from its cap, so its pentagon lands turned
+    // half a turn against the base's (flat wall to the front where the base
+    // has a corner, corners poking through the base walls). Yaw it round so
+    // wall meets wall; it travels in already turned, beside the base.
+    const yaw = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI);
+    const turned = middle.clone().applyQuaternion(yaw);
     return [
         { key: 'base', ...surface, result: base, fold: phase([0, 0.55]), orientation: none, position: basePos },
-        { key: 'lid', ...surface, result: lid, fold: phase([0, 0.55]), orientation: none, position: [x - middle.x, y - lidBox.min.y, -middle.z] },
+        { key: 'lid', ...surface, result: lid, fold: lidFold, orientation: yaw, position: [x - turned.x, y - lidNow.min.y, -turned.z] },
     ];
 }
 
@@ -1175,8 +1314,11 @@ function longSleeveDrawerAssembly(result: DielineResult, p: number, board: numbe
     return [
         { key: 'sleeve', ...surface, result: sleeve, skin: 'inside', fold: 1, orientation: none, position: sleevePos },
         {
+            // Raised one board: the drawer's underside rests on the sleeve's
+            // inner floor, not coplanar with the sleeve's own underside
+            // (which clipped the drawer through the sleeve floor board).
             key: 'drawer', ...surface, result: drawer, skin: 'inside', fold: 1, orientation: none,
-            position: [drawerPos[0] + slide, drawerPos[1], drawerPos[2]],
+            position: [drawerPos[0] + slide, drawerPos[1] + board, drawerPos[2]],
         },
     ];
 }
@@ -1293,12 +1435,13 @@ function drawerAssembly(result: DielineResult, p: number, board: number): Assemb
     const drawerPos = centred({ ...drawer, panels: drawerFaces }, none, drawerFloor);
     const sleeveBounds = foldedBounds(sleeveWithBack.panels, 1);
     // Align the tray's entry wall with the sleeve mouth when closed, then slide it out through
-    // that same end with enough travel to leave a clear gap at the open endpoint.
+    // that same end. Open, the tray stays engaged in the sleeve like Pacdora's render instead
+    // of floating clear of it (g60 3D audit).
     const sleeveMouth = sleeveBounds.min.x + sleevePos[0];
     const drawerEntry = drawerBox.min.x + drawerPos[0];
     // Recess the closed drawer by one board thickness so the sleeve rim is visible.
     const closedOffsetX = sleeveMouth - drawerEntry + board;
-    const openTravel = drawerLength + Math.max(board * 2, drawerLength * 0.5);
+    const openTravel = drawerLength * 0.72;
     const slide = -(1 - p) * openTravel;
     const pieces: AssemblyPiece[] = [
         { key: 'sleeve', ...surface, result: sleeveWithBack, skin: 'inside', fold: 1, orientation: none, position: sleevePos },
@@ -1350,23 +1493,30 @@ function drawerAssembly(result: DielineResult, p: number, board: number): Assemb
 function drawerGift36021001Assembly(result: DielineResult, p: number, board: number): AssemblyPiece[] {
     const surface = result.combinedSheet ? { surface: 'main' } : {};
     // Sheet tubes fold with the width up and the depth across; turn them so
-    // the depth is the height. End boards stand up in the YZ plane.
+    // the depth is the height.
     const tubeTurn = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -Math.PI / 2);
-    const plateTurn = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), -Math.PI / 2);
     const part = (key: string) => sheetPart(result, key);
     const caseBoard = part('case-board');
     const drawerBoard = part('drawer-board');
     const caseDepth = bounds(caseBoard.panels.map((panel) => panel.polygon)).width;
     const length = bounds(drawerBoard.panels.map((panel) => panel.polygon)).width;
-    const caseBox = foldedBounds(caseBoard.panels, 1, tubeTurn);
-    const centreY = board + (caseBox.max.y - caseBox.min.y) / 2;
+    // The case wrap's underside rests on the ground (its board sits a wrap
+    // thickness inside it); centring on the board floated the box ~2 mm.
+    const caseWrapBox = foldedBounds(part('case').panels, 1, tubeTurn);
+    const centreY = (caseWrapBox.max.y - caseWrapBox.min.y) / 2;
     const drawerCentreX = caseDepth / 2 - board - length / 2;
     const slide = -(1 - p) * Math.max(0, length - 40);
 
     // Place a piece by the centre of one reference panel (the tube's second
     // face), so wrap flaps hanging past the tube end do not shift the tube.
     const placed = (key: string, orientation: Quaternion, centreX: number, referenceId?: string): AssemblyPiece => {
-        const piece = part(key);
+        const whole = part(key);
+        // The wrap's seam turn-in overlaps the front face in its own plane and
+        // its side flaps lie under the end-cover flap: both are glued out of
+        // sight, and drawing them coplanar striped the front and end faces.
+        const piece = key === 'case' || key === 'drawer'
+            ? { ...whole, panels: whole.panels.filter((panel) => !/-(turnin|side-flap-\d+)$/.test(panel.id)) }
+            : whole;
         const box = foldedBounds(piece.panels, 1, orientation);
         const centre = box.getCenter(new Vector3());
         let referenceX = centre.x;
@@ -1388,13 +1538,12 @@ function drawerGift36021001Assembly(result: DielineResult, p: number, board: num
         };
     };
 
+    // Only the two wraps are drawn: the board tubes and end boards lie
+    // wholly inside them, and their finger-joint teeth striped through the
+    // wrap at the seam corner and end faces.
     return [
-        placed('case-board', tubeTurn, 0, 'case-board-face-2'),
         placed('case', tubeTurn, 0, 'case-face-2'),
-        placed('case-end-board', plateTurn, caseDepth / 2 - board / 2),
-        placed('drawer-board', tubeTurn, drawerCentreX + slide, 'drawer-board-face-2'),
         placed('drawer', tubeTurn, drawerCentreX + slide, 'drawer-face-2'),
-        placed('drawer-front-board', plateTurn, drawerCentreX + slide - length / 2 + board / 2),
     ];
 }
 
@@ -1773,7 +1922,7 @@ function openGiftAssembly(result: DielineResult, p: number, board: number): Asse
                 // flap ends at the board's peaked edge, on the front wall.
                 const fb = bounds([panel.polygon]);
                 const polygon = panel.polygon.map((q) => ({ x: Math.max(sb.minX, Math.min(sb.maxX, q.x)), y: Math.max(fb.maxY - 43, q.y) }));
-                return { ...panel, polygon, foldAngle: 90 - (1 - p) * 45 };
+return { ...panel, polygon, foldAngle: 90 - (1 - p) * 45 };
             }
             return panel;
         });

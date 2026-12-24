@@ -174,7 +174,7 @@ describe('150083 flip top rectangle (DXF default)', () => {
         expect(nFull.overallSize.height).toBe(488);
         expect(fMid.overallSize.height).toBe(488);
         const bigger = generateFlipTopRectangle150083({ ...seed, length: 200, width: 120, depth: 60 });
-        expect(bigger.overallSize).toEqual({ width: 320, height: 380.75 });
+        expect(bigger.overallSize).toEqual({ width: 320, height: 380.5 }); // tuck round(60/3) = 20
         const inch = generateFlipTopRectangle150083({
             ...seed,
             length: 150 / 25.4,
@@ -228,6 +228,45 @@ describe('150083 flip top rectangle (DXF default)', () => {
         expect(focused.map((m) => `${m.key}:${m.text}`)).toContain('innerWall:25.5');
         expect(pickBasicDimensions(r, 'outside', params).map((d) => d.valueMm)).toEqual([150, 150, 80]);
     });
+
+    // Pacdora parametric DXFs (2026-12-24): flaps are integer-mm roundings
+    // and dimension-dependent (tab splits in two at W = 225), not a uniform
+    // scale of the 150 sheet. F = tuck wing width.
+    it.each([
+        // L, W, D, overall W, overall H, flap (lid/tuck), wing F, gusset diag, radius, tab, tabs
+        [90, 90, 48, 186, 292.5, 16, 16.5, 23, 5, 34, 1, 'flip-top-rectangle-150083-90x90x48-reference.dxf'],
+        [150, 150, 80, 310, 487.5, 27, 27.5, 38, 9, 58, 1, 'flip-top-rectangle-150083-150x150x80-white-350g-0.5mm-reference.dxf'],
+        [225, 225, 120, 465, 730.5, 40, 40.5, 57, 13, 43, 2, 'flip-top-rectangle-150083-225x225x120-reference.dxf'],
+    ])('matches the Pacdora DXF at %ix%ix%i (cut, crease, bleed)', { timeout: 60000 },
+        (length, width, depth, overallW, overallH, flap, wing, diag, radius, tab, tabCount, fixture) => {
+            const params = { ...seed, length, width, depth };
+            const sheet = generateDieline(params);
+            expect(sheet.overallSize).toEqual({ width: overallW, height: overallH });
+            expect(sheet.bleed).toBe(3);
+            const report = compareDielineDxf(
+                readFileSync(`resources/js/fixtures/dielines/${fixture}`, 'utf8'),
+                dielineToDxf(sheet),
+                0.02,
+            );
+            expect(report.layers).toMatchObject({
+                cut: { status: 'sampled match' },
+                crease: { status: 'sampled match' },
+                bleed: { status: 'sampled match' },
+            });
+            const fields = flapFields(params);
+            expect(fields.lidFlap.value).toBe(flap);
+            expect(fields.tuck.value).toBe(flap);
+            expect(fields.wing.value).toBe(wing);
+            expect(fields.cornerFlap.value).toBeCloseTo(diag / Math.SQRT2, 1);
+            expect(fields.cornerRadius.value).toBe(radius);
+            expect(fields.slotLength.value).toBe(tab);
+            expect(flipTopRectangle150083FlapSpecs(params).innerWall[0]).toBe(flap - 0.75);
+            // One slit/tab per side at 90/150, two per side at 225.
+            const side = sheet.panels.find((p) => p.id === 'lid-side-left')!;
+            expect(side.hingeGaps).toHaveLength(tabCount);
+            const marks = flapMarks(sheet, params, 'outside', 'lidFlap');
+            expect(marks.map((m) => `${m.key}:${m.text}`)).toContain(`slotLength:${tab}`);
+        });
 
     it('window option cuts the lid', () => {
         const r = generateFlipTopRectangle150083({ ...seed, options: { window: true } });

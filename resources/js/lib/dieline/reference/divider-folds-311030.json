@@ -27,9 +27,20 @@
   },
   "unverified": [
     "live material/flute greyed sweep",
-    "alternate stock and edited-thickness DXF",
+    "alternate stock and edited-thickness DXF; non-proportional custom sizes",
     "inner/outer size mode switching",
     "Pacdora flap Details defaults and bounds",
     "3D open/close visual comparison against Pacdora"
-  ]
+  ],
+  "parametric": {
+    "source": "Downloaded Pacdora DXFs sess-1338815756 files 19/18/22 (B-flute, 3 mm)",
+    "cornerFlapFormula": "floor(3*depth/4)",
+    "sheetFormula": "[2L+2D+band, W+2D], band 8 on B-flute",
+    "sizes": [
+      { "boxMm": [121.2, 92.4, 31.2], "sheetMm": [312.8, 154.8], "cornerFlapMm": 23, "tieStrapMm": [20.4, 3], "bleedNotchMm": [10.4, 27.7] },
+      { "boxMm": [202, 154, 52], "sheetMm": [516, 258], "cornerFlapMm": 39, "tieStrapMm": [30, 3], "bleedNotchMm": [20, 48.5] },
+      { "boxMm": [303, 231, 78], "sheetMm": [770, 387], "cornerFlapMm": 58, "tieStrapMm": [44, 3], "bleedNotchMm": [34, 74.5] }
+    ],
+    "note": "Sizes scale proportionally (0.6x/1x/1.5x); the depth basis of the corner formula is the clean fit, non-proportional sizes unverified."
+  }
 }
