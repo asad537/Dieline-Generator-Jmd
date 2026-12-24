@@ -113,7 +113,7 @@ describe('110080 tuck round lock', () => {
         const stripBb = (id: string) => bb(r.panels
             .filter((q) => q.id === id || q.id.startsWith(`${id}-dust-`))
             .flatMap((q) => q.polygon));
-        expect(stripBb('spine')).toEqual([238.8, 127, 248.5, 463]);
+        expect(stripBb('spine')).toEqual([238.5, 127, 248.5, 463]);
         expect(stripBb('side-strip')).toEqual([478.5, 127, 488, 463]);
         // Glue taper 15 degrees: tip inset 8.5*tan(15) = 2.2776.
         const glue = panel('glue').polygon;
@@ -208,22 +208,138 @@ describe('110080 tuck round lock', () => {
     });
 
     it('lock and slot invariants hold at every thickness', () => {
-        for (const t of [0.14, 0.27, 0.5, 1.5, 3, 15]) {
+        for (const t of [0.14, 0.27, 0.5, 1.5, 2.5, 3]) {
             const r = generateDieline({ ...fresh, thickness: t });
             const arch = r.panels.find((p) => p.id === 'arch-flap')!;
             expect(arch.holes).toHaveLength(1);
             const slot = arch.holes![0];
             const slotW = Math.max(...slot.map((q) => q.x)) - Math.min(...slot.map((q) => q.x));
             const slotH = Math.max(...slot.map((q) => q.y)) - Math.min(...slot.map((q) => q.y));
-            expect(slotW, `t=${t}`).toBeCloseTo(11.5 + t, 1);
-            expect(slotH, `t=${t}`).toBeCloseTo(45 + t, 1);
+            // Paper DXF slot 12 x 45.5 at t=0.5; B-flute DXF 22 x 58 at t=3.
+            expect(slotW, `t=${t}`).toBeCloseTo(t >= 1 ? 10 + 4 * t : 11.5 + t, 1);
+            expect(slotH, `t=${t}`).toBeCloseTo(t >= 1 ? 43 + 5 * t : 45 + t, 1);
             const back = r.panels.find((p) => p.id === 'back')!;
             expect(back.creases).toHaveLength(2);
             const neck = Math.abs(back.creases![1].a.x - back.creases![0].a.x);
-            expect(neck, `t=${t}`).toBeCloseTo(Math.max(2, 10.5 - t), 1);
-            // Round-lock disc is wider than the neck it locks through.
+            expect(neck, `t=${t}`).toBeCloseTo(10, 6); // neck 10 in both DXFs
             const slitXs = back.slits!.flatMap((s) => [s.a.x, s.b.x]);
-            expect(Math.max(...slitXs) - Math.min(...slitXs)).toBeGreaterThan(neck + 20);
+            expect(Math.max(...slitXs) - Math.min(...slitXs)).toBeCloseTo(53, 6); // r21.5 both DXFs
+        }
+    });
+
+    it('matches corrugated B-flute t=3 DXF edge to edge (bleed/crease/cut)', () => {
+        // Pacdora DXF 2026-12-24, fixture
+        // tuck-round-lock-110080-230x10x310-corrugated-b-3mm-reference.dxf
+        // (blank twice offset (30,60); one blank x 0..487, y 5..474.5 in DXF
+        // coords, mapped to generator (x, 474.5 - y)). Design 487 x 469.5.
+        const params = drawingForMaterial({ ...fresh, thickness: 3 }, 'corrugated-b');
+        const r = generateDieline(params);
+        const panel = (id: string) => r.panels.find((q) => q.id === id)!;
+        const bb = (pts: { x: number; y: number }[]) => [
+            Math.min(...pts.map((q) => q.x)), Math.min(...pts.map((q) => q.y)),
+            Math.max(...pts.map((q) => q.x)), Math.max(...pts.map((q) => q.y)),
+        ];
+        expect(r.overallSize).toEqual({ width: 487, height: 469.5 });
+        expect(bb(panel('front').polygon)).toEqual([248, 142.5, 478, 452.5]);
+        expect(bb(panel('back').polygon)).toEqual([8, 144.25, 238, 450.75]); // glue 8, back 306.5
+        expect(bb(panel('lid-wall').polygon)).toEqual([248, 129.5, 478, 142.5]); // lid wall 13 = W + t
+        expect(bb(panel('arch-flap').polygon)).toEqual([248, 0, 478, 129.5]); // arch unchanged
+        expect(bb(panel('arch-flap').holes![0])).toEqual([352, 22.5, 374, 80.5]); // slot 22 x 58
+        expect(bb(panel('bottom-wall').polygon)).toEqual([248, 452.5, 478, 459.5]); // wall 7 = W - t
+        expect(bb(panel('bottom-tuck').polygon)).toEqual([251, 459.5, 475, 469.5]); // tuck inset 3
+        expect(panel('bottom-tuck').hinge).toEqual({ a: { x: 259, y: 459.5 }, b: { x: 467, y: 459.5 } });
+        expect(panel('bottom-wall').slits).toEqual([
+            { a: { x: 259, y: 456.5 }, b: { x: 259, y: 459.5 } },
+            { a: { x: 467, y: 456.5 }, b: { x: 467, y: 459.5 } },
+        ]);
+        const stripBb = (id: string) => bb(r.panels
+            .filter((q) => q.id === id || q.id.startsWith(`${id}-dust-`))
+            .flatMap((q) => q.polygon));
+        expect(stripBb('spine')).toEqual([238, 129.5, 248, 465.5]); // dust tips 13 past creases
+        expect(stripBb('side-strip')).toEqual([478, 129.5, 487, 465.5]); // side strip 9
+        const glue = panel('glue').polygon;
+        expect(glue[1].x).toBe(0); expect(glue[1].y).toBeCloseTo(146.394, 3); // 8*tan15 taper
+        expect(glue[2].y).toBeCloseTo(448.606, 3);
+        // Lock unchanged: centres 118/128, r21.5, relief to 1.5 past creases.
+        const slits = panel('back').slits!.flatMap((q) => [q.a, q.b]);
+        expect(bb(slits)).toEqual([96.5, 185.5, 149.5, 234.5]);
+        expect(panel('back').creases).toEqual([
+            { a: { x: 118, y: 188.5 }, b: { x: 118, y: 231.5 } },
+            { a: { x: 128, y: 188.5 }, b: { x: 128, y: 231.5 } },
+        ]);
+        // Dust creases offset 1.75 from front creases, DXF spans.
+        const dust = ['spine-dust-top', 'spine-dust-bottom', 'side-strip-dust-top', 'side-strip-dust-bottom']
+            .map((id) => panel(id).hinge!);
+        expect(dust.map((q) => [q.a.x, q.a.y, q.b.x, q.b.y])).toEqual([
+            [241, 144.25, 246.25, 144.25], [241, 450.75, 246.25, 450.75],
+            [479.75, 144.25, 487, 144.25], [479.75, 450.75, 487, 450.75],
+        ]);
+        // Bleed 5 on corrugated (paper 3): DXF bleed bounds x 3..492,
+        // y -4.962..474.5 (arch spline approx of the 5 offset).
+        const nums = [...r.bleedPath.matchAll(/-?\d+\.\d+|-?\d+/g)].map((m) => parseFloat(m[0]));
+        const xs = nums.filter((_, i) => i % 2 === 0); const ys = nums.filter((_, i) => i % 2 === 1);
+        expect(Math.min(...xs)).toBeCloseTo(3, 1);
+        expect(Math.max(...xs)).toBeCloseTo(492, 1);
+        expect(Math.min(...ys)).toBeCloseTo(-5, 1);
+        expect(Math.max(...ys)).toBeCloseTo(474.5, 1);
+        // Flap defaults shown for corrugated are the DXF values.
+        const fields = flapFields(params);
+        expect(fields.roundLockGlue.value).toBe(8);
+        expect(fields.roundLockSide.value).toBe(9);
+        expect(fields.roundLockLidWall.value).toBe(13);
+        expect(fields.roundLockSlotWidth.value).toBe(22);
+        expect(fields.roundLockSlotHeight.value).toBe(58);
+        expect(fields.roundLockBottom.value).toBe(17);
+        expect(fields.bleed.value).toBe(5);
+        // Edited B thickness 2.5: DXF-verified 2026-12-24 (see har-flute test).
+        const edited = generateDieline(drawingForMaterial({ ...fresh, thickness: 2.5 }, 'corrugated-b'));
+        expect(edited.overallSize).toEqual({ width: 487, height: 469.5 });
+        const eArch = edited.panels.find((q) => q.id === 'arch-flap')!;
+        expect(bb(eArch.holes![0])).toEqual([353, 26, 373, 81.5]);
+        expect(bb(edited.panels.find((q) => q.id === 'lid-wall')!.polygon)).toEqual([248, 129.5, 478, 142]);
+        expect(signature({ ...params, thickness: 2.5 })).not.toBe(signature(params));
+    });
+
+    it('matches every corrugated flute DXF edge to edge (N/F/E/B2.5/B3)', () => {
+        // Pacdora DXFs 2026-12-24, one blank x 0..487 y 5..474.5 mapped to
+        // generator (x, 474.5-y). Measured: back 308/307.6/307/306.5/306.5,
+        // dust crease offset 1/1.2/1.5/1.75/1.75, slot (10+4t)x(43+5t),
+        // lid 10+t, bottom wall 10-t, tuck inset/notch/slit t, bleed 5.
+        const cases: [string, number, number, number][] = [
+            ['corrugated-n', 1, 308, 1], ['corrugated-f', 1.2, 307.6, 1.2],
+            ['corrugated-e', 1.5, 307, 1.5], ['corrugated-b', 2.5, 306.5, 1.75],
+            ['corrugated-b', 3, 306.5, 1.75],
+        ];
+        for (const [stock, t, backH, dustOff] of cases) {
+            const r = generateDieline(drawingForMaterial({ ...fresh, thickness: t }, stock));
+            const panel = (id: string) => r.panels.find((q) => q.id === id)!;
+            const bb = (pts: { x: number; y: number }[]) => [
+                Math.min(...pts.map((q) => q.x)), Math.min(...pts.map((q) => q.y)),
+                Math.max(...pts.map((q) => q.x)), Math.max(...pts.map((q) => q.y)),
+            ];
+            expect(r.overallSize, stock + t).toEqual({ width: 487, height: 469.5 });
+            const back = bb(panel('back').polygon);
+            expect(back[3] - back[1], `back ${t}`).toBeCloseTo(backH, 6);
+            expect(bb(panel('lid-wall').polygon)[3] - bb(panel('lid-wall').polygon)[1]).toBeCloseTo(10 + t, 6);
+            expect(bb(panel('bottom-wall').polygon)[3] - bb(panel('bottom-wall').polygon)[1]).toBeCloseTo(10 - t, 6);
+            const slot = bb(panel('arch-flap').holes![0]);
+            expect(slot[2] - slot[0]).toBeCloseTo(10 + 4 * t, 6);
+            expect(slot[3] - slot[1]).toBeCloseTo(43 + 5 * t, 6);
+            expect(bb(panel('bottom-tuck').polygon)[0]).toBeCloseTo(248 + t, 6);
+            expect(panel('bottom-wall').slits![0].b.y - panel('bottom-wall').slits![0].a.y).toBeCloseTo(t, 6);
+            const dust = panel('spine-dust-top').hinge!;
+            expect(dust.a.y - bb(panel('front').polygon)[1]).toBeCloseTo(dustOff, 6);
+            expect(dust.a.x).toBeCloseTo(238 + t, 6);
+            expect(flapFields(drawingForMaterial({ ...fresh, thickness: t }, stock)).bleed.value).toBe(5);
+            // 3D: open (0) is the flat blank, closed (1) thin envelope.
+            const open = foldedBounds(r.panels, 0, buildAssembly('tuck-round-lock', r, 0, t)[0].orientation);
+            const openSize = open.max.clone().sub(open.min);
+            expect(Math.max(openSize.x, openSize.y, openSize.z)).toBeGreaterThan(400);
+            const closed = foldedBounds(r.panels, 1, buildAssembly('tuck-round-lock', r, 1, t)[0].orientation);
+            const size = closed.max.clone().sub(closed.min);
+            expect(size.x, `3d x ${t}`).toBeCloseTo(230, 0);
+            expect(size.y, `3d y ${t}`).toBeCloseTo(310, 0);
+            expect(size.z, `3d z ${t}`).toBeLessThan(20);
         }
     });
 

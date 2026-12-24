@@ -25,3 +25,13 @@
   lines; every editor flap field changes the dieline (tests in
   `tuckRoundLock110080.test.ts`). Unverified grades are extrapolated, not
   matched.
+- Corrugated B-flute t=3 DXF downloaded 2026-12-24 (signed-in, no payment),
+  fixture `tuck-round-lock-110080-230x10x310-corrugated-b-3mm-reference.dxf`,
+  design area 487 x 469.5, cut 2270.23, crease 2242. Edge-to-edge diff vs
+  paper: bleed 5 (paper 3), glue 8, side 9, back 230 x 306.5, lid wall 13
+  (W + t), arch 52 + 77.5 unchanged, slot 22 x 58 r2 centre y 51.5, bottom
+  wall 7 (W - t) + tuck 10 inset 3 with 3 mm notch steps and 3 mm relief
+  slits, lock r21.5/neck 10 unchanged, dust tips angular with 3 mm relief
+  and dust creases offset 1.75. Generator now matches both DXFs; other
+  corrugated thicknesses interpolate in t (design areas sweep-verified,
+  internal geometry unverified), edited B 2.5 likewise unverified.
