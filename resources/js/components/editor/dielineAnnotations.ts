@@ -24,6 +24,8 @@ export type DimensionSpec = {
     /** An outside vertical label on the left of its line. */
     labelLeft?: boolean;
     crossingX?: number;
+    /** Pacdora draws open (unfilled) arrowheads on its inside-panel dimensions. */
+    arrowStyle?: 'filled' | 'open';
     /** Witness lines extending from the dieline edge to an overall dimension arrow. */
     witness?: [number, number, number, number][];
 };
@@ -32,6 +34,7 @@ const AUXILIARY_PANEL_RE = /(turnin|dust|ear|glue|tuck|flap|corner|notch|wing|li
 /** The panel a tray-like box is drawn around. The front of a tuck end box is also an unhinged panel, but a wall. */
 const STANDS_ON_RE = /(^|-)(base|cover)$/;
 const BASIC_DIM_COLOR = '#18776d';
+const PACDORA_DIM_COLOR = '#2563eb';
 const OVERALL_LINE_COLOR = '#64748b';
 const OVERALL_TEXT_COLOR = '#334155';
 const DIMENSION_STROKE_WIDTH = 1.25;
@@ -165,6 +168,7 @@ export function pickBasicDimensions(result: DielineResult, side: BoxSide, params
         'tuck-tongue-inserts': [2, .75, .25, 1, .75],
         'tuck-roof-type': [2, .67, .33, 2, .33],
         'tuck-lid': [0, .67, .33, 0, .33],
+        'tuck-lid-110090': [2, .68, .52, 2, .5],
         'tuck-bottom-buckles': [0, .75, .5, 2, .5],
         'tuck-auto-lock-bottom': [0, .25, .75, 1, .25],
     };
@@ -180,7 +184,8 @@ export function pickBasicDimensions(result: DielineResult, side: BoxSide, params
         const top = bounds([result.panels.find(p => p.id === 'side-1')!.polygon]).maxY - h;
         const mirror = (x: number) => side === 'inside' ? result.overallSize.width - x : x;
         const x = mirror(starts[hp] + hx * (hp === 1 ? w : l));
-        const common = { color: BASIC_DIM_COLOR, placement: 'inside' as const, fontSizeMm: Math.min(h * .065, w * .115) };
+        const pacdora110090 = params.style === 'tuck-lid-110090';
+        const common = { color: pacdora110090 ? PACDORA_DIM_COLOR : BASIC_DIM_COLOR, placement: 'inside' as const, fontSizeMm: Math.min(h * .065, w * .115), ...(pacdora110090 ? { arrowStyle: 'open' as const } : {}) };
         const across = (start: number, y: number, valueMm: number): DimensionSpec => ({
             ...common, x1: mirror(start), x2: mirror(start + valueMm), y1: y, y2: y, valueMm, orientation: 'horizontal',
         });
@@ -349,6 +354,60 @@ export function pickBasicDimensions(result: DielineResult, side: BoxSide, params
     const pool = (primary.length ? primary : measured).sort((a, b) => b.area - a.area);
 
     const byId = new Map(measured.map((m) => [m.panel.id, m]));
+    // Tree-shaped holiday box (Pacdora 181600), as on Pacdora: the base and
+    // height arrows inside the body tree panel (180 across near its base,
+    // 200 from apex to base line, clear of the trunk below it) and the depth
+    // arrow inside the body band. The generic pick would label the band's
+    // slope width instead and run the base arrow across the slopes.
+    const [treeFront, treeBand] = [byId.get('tree-front'), byId.get('band-0')];
+    if (params?.style === 'tree-holiday' && treeFront && treeBand) {
+        const [length, width] = [params.length, params.width].map((v) => toMm(v, params.unit));
+        const common = { color: BASIC_DIM_COLOR, placement: 'inside' as const, fontSizeMm: Math.min(length, width) * 0.09 };
+        const at = (box: PanelBox, r: number) => box.minX + box.width * (side === 'inside' ? 1 - r : r);
+        const baseY = treeFront.minY + width;
+        return [
+            { x1: treeFront.minX, y1: treeFront.minY + width * 0.85, x2: treeFront.minX + length, y2: treeFront.minY + width * 0.85, valueMm: length, orientation: 'horizontal', ...common },
+            { x1: at(treeFront, 0.56), y1: treeFront.minY, x2: at(treeFront, 0.56), y2: baseY, valueMm: width, orientation: 'vertical', ...common },
+            { x1: at(treeBand, 0.62), y1: treeBand.minY, x2: at(treeBand, 0.62), y2: treeBand.maxY, valueMm: treeBand.height, orientation: 'vertical', ...common },
+        ];
+    }
+    // 110080 round lock: Pacdora marks length and height inside the front panel and the
+    // narrow width across the spine, crease to crease. The back is a caliper shorter
+    // than the height asked for, so measuring panels generically read 309 for 310.
+    if (params?.style === 'tuck-round-lock') {
+        const front = byId.get('front');
+        if (front) {
+            const l = toMm(params.length, params.unit);
+            const w = toMm(params.width, params.unit);
+            const h = toMm(params.depth, params.unit);
+            const common = { color: BASIC_DIM_COLOR, placement: 'inside' as const, fontSizeMm: Math.min(front.height * 0.07, front.width * 0.09) };
+            const y = front.minY + front.height * 0.75;
+            const spineEdge = side === 'inside' ? front.maxX : front.minX;
+            const heightX = front.minX + front.width * (side === 'inside' ? 0.75 : 0.25);
+            return [
+                { ...common, x1: front.minX, x2: front.maxX, y1: y, y2: y, valueMm: l, orientation: 'horizontal' },
+                { ...common, x1: spineEdge + (side === 'inside' ? w : -w), x2: spineEdge, y1: y, y2: y, valueMm: w, orientation: 'horizontal', labelBelowLine: true },
+                { ...common, x1: heightX, x2: heightX, y1: front.minY, y2: front.maxY, valueMm: h, orientation: 'vertical' },
+            ];
+        }
+    }
+    // 157080 Packaging Renovate: Pacdora marks 150 across a main wall, 60 down it (width)
+    // and 60 down the top wall (depth), arrows inside the panels. Values follow custom sizes.
+    if (params?.style === 'flip-top-renovate') {
+        const front = byId.get('wall-front'), top = byId.get('wall-top');
+        if (front && top) {
+            const [length, width, depth] = [params.length, params.width, params.depth].map((v) => toMm(v, params.unit));
+            const common = { color: BASIC_DIM_COLOR, placement: 'inside' as const, fontSizeMm: Math.min(front.width, front.height) * 0.14 };
+            const y = front.minY + front.height * 0.75;
+            const frontX = front.minX + front.width * (side === 'inside' ? 0.25 : 0.75);
+            const topX = top.minX + top.width * (side === 'inside' ? 0.75 : 0.25);
+            return [
+                { ...common, x1: front.minX, x2: front.minX + length, y1: y, y2: y, valueMm: length, orientation: 'horizontal' },
+                { ...common, x1: frontX, x2: frontX, y1: front.minY, y2: front.minY + width, valueMm: width, orientation: 'vertical' },
+                { ...common, x1: topX, x2: topX, y1: top.minY, y2: top.minY + depth, valueMm: depth, orientation: 'vertical' },
+            ];
+        }
+    }
     // Flower lid (163020): Pacdora marks the manufacture size with blue arrows inside the lid top
     // and inside the base floor. The floor itself is cut 5 mm larger, so its arrows span the
     // asked-for size centred in the panel rather than the panel's own 105.6 mm at defaults.
@@ -1278,18 +1337,13 @@ export function createDimensionFabricObjects(
                 if (!isOutside) label.set({ top: y + (s.labelBelow ? 1 : -1) * (fontSize * 1.1 + arrowHalfW) });
             }
 
-            out.push(
-                new Path(`M ${left} ${y} L ${left + arrowLen} ${y - arrowHalfW} L ${left + arrowLen} ${y + arrowHalfW} Z`, {
-                    ...LOCKED_ANNOTATION,
-                    fill: s.color,
-                }),
-            );
-            out.push(
-                new Path(`M ${right} ${y} L ${right - arrowLen} ${y - arrowHalfW} L ${right - arrowLen} ${y + arrowHalfW} Z`, {
-                    ...LOCKED_ANNOTATION,
-                    fill: s.color,
-                }),
-            );
+            if (s.arrowStyle === 'open') {
+                out.push(new Path(`M ${left + arrowLen} ${y - arrowHalfW} L ${left} ${y} L ${left + arrowLen} ${y + arrowHalfW}`, { ...LOCKED_ANNOTATION, fill: '', stroke: s.color, strokeWidth: screenStrokeWidth }));
+                out.push(new Path(`M ${right - arrowLen} ${y - arrowHalfW} L ${right} ${y} L ${right - arrowLen} ${y + arrowHalfW}`, { ...LOCKED_ANNOTATION, fill: '', stroke: s.color, strokeWidth: screenStrokeWidth }));
+            } else {
+                out.push(new Path(`M ${left} ${y} L ${left + arrowLen} ${y - arrowHalfW} L ${left + arrowLen} ${y + arrowHalfW} Z`, { ...LOCKED_ANNOTATION, fill: s.color }));
+                out.push(new Path(`M ${right} ${y} L ${right - arrowLen} ${y - arrowHalfW} L ${right - arrowLen} ${y + arrowHalfW} Z`, { ...LOCKED_ANNOTATION, fill: s.color }));
+            }
         } else {
             const top = Math.min(s.y1, s.y2);
             const bottom = Math.max(s.y1, s.y2);
@@ -1326,18 +1380,13 @@ export function createDimensionFabricObjects(
                 if (!isOutside) label.set({ left: x + (beside ? 1 : -1) * ((label.width || fontSize * 4) / 2 + fontSize * 0.7) });
             }
 
-            out.push(
-                new Path(`M ${x} ${top} L ${x - arrowHalfW} ${top + arrowLen} L ${x + arrowHalfW} ${top + arrowLen} Z`, {
-                    ...LOCKED_ANNOTATION,
-                    fill: s.color,
-                }),
-            );
-            out.push(
-                new Path(`M ${x} ${bottom} L ${x - arrowHalfW} ${bottom - arrowLen} L ${x + arrowHalfW} ${bottom - arrowLen} Z`, {
-                    ...LOCKED_ANNOTATION,
-                    fill: s.color,
-                }),
-            );
+            if (s.arrowStyle === 'open') {
+                out.push(new Path(`M ${x - arrowHalfW} ${top + arrowLen} L ${x} ${top} L ${x + arrowHalfW} ${top + arrowLen}`, { ...LOCKED_ANNOTATION, fill: '', stroke: s.color, strokeWidth: screenStrokeWidth }));
+                out.push(new Path(`M ${x - arrowHalfW} ${bottom - arrowLen} L ${x} ${bottom} L ${x + arrowHalfW} ${bottom - arrowLen}`, { ...LOCKED_ANNOTATION, fill: '', stroke: s.color, strokeWidth: screenStrokeWidth }));
+            } else {
+                out.push(new Path(`M ${x} ${top} L ${x - arrowHalfW} ${top + arrowLen} L ${x + arrowHalfW} ${top + arrowLen} Z`, { ...LOCKED_ANNOTATION, fill: s.color }));
+                out.push(new Path(`M ${x} ${bottom} L ${x - arrowHalfW} ${bottom - arrowLen} L ${x + arrowHalfW} ${bottom - arrowLen} Z`, { ...LOCKED_ANNOTATION, fill: s.color }));
+            }
         }
 
         out.push(label);

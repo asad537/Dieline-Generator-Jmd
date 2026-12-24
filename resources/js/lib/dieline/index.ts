@@ -15,8 +15,10 @@ import { generateEditorFourCorner } from './styles/fourCorner120100';
 import { generateCarryHandle, generateFlipTop, generateGable } from './styles/handle';
 import { generateHexLidBase } from './styles/hex-lid-base';
 import { generateGiftSleeve } from './styles/gift-sleeve';
+import { generateTuckRoundLock } from './styles/tuck-round-lock';
 import { generateRollLidBase } from './styles/roll-lid-base';
 import { generateLockLidBase } from './styles/lock-lid-base';
+import { generateFlipTopRenovate } from './styles/flip-top-renovate';
 import { generateFlowerLidBase } from './styles/flower-lid-base';
 import { generateFlipTopEasy } from './styles/flip-top-easy';
 import { generateOctagonFlipTop, matchesOctagon158080 } from './styles/octagon-flip-top';
@@ -40,6 +42,7 @@ import { generateBarbieGift } from './styles/barbie-gift';
 import { generateTrayHandles } from './styles/tray-handles';
 import { generateHouseGift } from './styles/house-gift';
 import { generateGiftTuck } from './styles/gift-tuck';
+import { generateTuckLid110090 } from './styles/tuck-lid-110090';
 import { generatePillow } from './styles/pillow';
 import { generateHexagonTuckVariation, generatePolygon } from './styles/polygon';
 import { generatePopcorn } from './styles/popcorn';
@@ -63,6 +66,7 @@ import { generateLidBase } from './styles/two-piece';
 import { generateFefco0300 } from './styles/fefco0300';
 import { generateFefco0331 } from './styles/fefco0331';
 import { generatePerfumeLid } from './styles/perfume-lid';
+import { generateTreeHoliday } from './styles/tree-holiday';
 
 export * from './boxKind';
 export * from './flaps';
@@ -135,6 +139,7 @@ const GENERATORS: Partial<Record<BoxStyle, Generator>> = {
     'tuck-tongue-inserts': generateGiftTuck,
     'tuck-roof-type': generateGiftTuck,
     'tuck-lid': generateGiftTuck,
+    'tuck-lid-110090': generateTuckLid110090,
     'tuck-bottom-buckles': generateGiftTuck,
     'tuck-auto-lock-bottom': generateGiftTuck,
     'hex-lid-base': generateHexLidBase,
@@ -142,6 +147,7 @@ const GENERATORS: Partial<Record<BoxStyle, Generator>> = {
     'lock-lid-base': generateLockLidBase,
     'flower-lid-base': generateFlowerLidBase,
     'flip-top-easy': generateFlipTopEasy,
+    'flip-top-renovate': generateFlipTopRenovate,
     'octagon-flip-top': generateOctagonFlipTop,
     'hanging-display': generateHangingDisplay,
     'hook-window': generateHookWindow,
@@ -151,9 +157,11 @@ const GENERATORS: Partial<Record<BoxStyle, Generator>> = {
     'insert-tuck': generateInsertTuck,
     'insert-support': generateInsertSupport,
     'gift-sleeve': generateGiftSleeve,
+    'tuck-round-lock': generateTuckRoundLock,
     envelope: generateEnvelope,
     folder: generateFolder,
     insert: generateInsert,
+    'tree-holiday': generateTreeHoliday,
 };
 
 // Default product params are reused by the style-card previews and the active editor. Reuse
@@ -179,6 +187,9 @@ export const STYLE_OPTIONS: Partial<Record<BoxStyle, (keyof BoxOptions)[]>> = {
     'shopping-bag': ['window'],
     polygon: ['sides', 'window'],
     envelope: ['window'],
+    'tuck-round-lock': ['window'],
+    'flip-top-renovate': ['window'],
+    'tuck-lid-110090': ['window'],
     insert: ['holes'],
 };
 
@@ -239,8 +250,10 @@ export function validateParams(params: BoxParams): string[] {
             continue;
         }
         const mm = toMm(value, params.unit);
-        if (outside(mm, LIMITS.dimension)) {
-            errors.push(`${label} must be between ${LIMITS.dimension.min} and ${LIMITS.dimension.max} mm.`);
+        // 110080 is a flat carton whose factory width is only 10 mm.
+        const min = params.style === 'tuck-round-lock' && key === 'width' ? 5 : LIMITS.dimension.min;
+        if (outside(mm, { min, max: LIMITS.dimension.max })) {
+            errors.push(`${label} must be between ${min} and ${LIMITS.dimension.max} mm.`);
         }
     }
     if (params.construction === 'rigid' && params.rigid) {
@@ -280,12 +293,17 @@ export function validateParams(params: BoxParams): string[] {
     // The measured 310190 multiwall sheets exceed the usual 10 mm limit.
     // The 13 mm BAA profile also reaches a quarter of the 52 mm depth.
     // Require the exact stock, caliper, unedited flaps and Manufacture dimensions.
-    const thickInsert = t > LIMITS.thickness.max && isTuck310190(params);
+    const thickInsert = t > LIMITS.thickness.max && (isTuck310190(params) || (params.style === 'tuck-lid-110090' && t <= 15));
+    // 110080 lists multiwall flutes up to AAA (15 mm) and its factory width is
+    // only 10 mm; listed grades beyond white 300/350/400g are unverified.
+    // 157080 corrugated is enabled only to B-flute (3 mm); past that greyed.
+    const roundLockThick = params.style === 'tuck-round-lock' && t <= 15;
+    const renovateThick = params.style === 'flip-top-renovate' && t <= 3;
     if (measuredCartonStock(params) && params.measuredEditorStock === 'corrugated-bcb' && t !== 10) {
         errors.push('This carton requires 10 mm BCB-flute board.');
-    } else if (!Number.isFinite(t) || (!thickInsert && outside(t, LIMITS.thickness))) {
+    } else if (!Number.isFinite(t) || (!thickInsert && !roundLockThick && !renovateThick && outside(t, LIMITS.thickness))) {
         errors.push(`Thickness must be between ${LIMITS.thickness.min} and ${LIMITS.thickness.max} mm.`);
-    } else if (!thickInsert && errors.length === 0 && t * 4 >= Math.min(toMm(params.width, params.unit), toMm(params.depth, params.unit))) {
+    } else if (!thickInsert && !roundLockThick && !renovateThick && errors.length === 0 && t * 4 >= Math.min(toMm(params.width, params.unit), toMm(params.depth, params.unit))) {
         errors.push('Board is too thick for this box size.');
     }
     if (params.style === 'octagon-flip-top' && !matchesOctagon158080(params)) {

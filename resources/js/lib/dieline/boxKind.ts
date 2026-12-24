@@ -34,17 +34,20 @@ const TRAYS: BoxStyle[] = [
     'lock-lid-base', // the same
     'flower-lid-base', // 163020: paperboard only, corrugated disabled on Pacdora
     'flip-top-easy', // the same
+    'flip-top-renovate', // 157080: white, kraft, art and corrugated grades listed
     'cake-bag', // the same
     'cake-gable', // the same
     'tuck-top-display', // the same
     'cube', // the same
     'macaron', // the same
     'gift-sleeve', // the same
+    'tuck-round-lock', // 110080: white, kraft, art and corrugated grades all listed
     'insert-divider', // the same
     'insert-covered', // the same
     'insert-tuck', // the same
     'insert-support', // the same
     'mailer', // a mailer made of paperboard (its construction says folding)
+    'tree-holiday', // 181600: paperboard or flute, as listed on Pacdora
 ];
 const PAPERS: BoxStyle[] = ['shopping-bag', 'envelope'];
 

@@ -287,6 +287,50 @@ export function flapMarks(result: DielineResult, params: BoxParams | null, side:
         ];
         return (focus ? marks.filter((mark) => mark.group === focus) : marks).map((mark) => ({ ...mark, thin: true }));
     }
+    if (params.style === 'flip-top-renovate') {
+        // Pacdora Details style: plain blue numbers on the dieline at each flap,
+        // clickable to edit, matching the Flap Details fields one-for-one.
+        const fields = flapFields(params);
+        const panel = (id: string) => result.panels.find((p) => p.id === id);
+        const [wing, lid, tip, sleeve, glue, base, bottom] =
+            ['wing-left', 'lid', 'tip-flap', 'sleeve-2', 'sleeve-glue', 'base', 'bottom-flap'].map(panel);
+        if (!wing || !lid || !sleeve || !base || !bottom) return [];
+        const b = (p: typeof wing) => bounds([p.polygon]);
+        const [wb, lb, sb, bb, bot] = [b(wing), b(lid), b(sleeve), b(base), b(bottom)];
+        const tb = tip ? b(tip) : null;
+        const gb = glue ? b(glue) : null;
+        const font = fontFor(result) * 0.55;
+        const mirror = (p: Pt) => side === 'inside' ? { x: result.overallSize.width - p.x, y: p.y } : p;
+        const seg = (a: Pt, z: Pt) => {
+            const [ma, mz] = [mirror(a), mirror(z)];
+            return { a: ma.x + ma.y <= mz.x + mz.y ? ma : mz, b: ma.x + ma.y <= mz.x + mz.y ? mz : ma };
+        };
+        const mark = (group: FlapGroupKey, key: FlapKey, at: Pt, extra: Pick<FlapMark, 'line' | 'to'> = {}): FlapMark & { group: FlapGroupKey } =>
+            ({ group, key, text: String(fields[key].value), at: mirror(at), ...extra, font, thin: true, reference: true });
+        const wingY = wb.minY + wb.height * 0.3;
+        const lidX = lb.maxX - Math.min(14, lb.width * 0.12);
+        const sleeveY = sb.minY + sb.height * 0.35;
+        const gapY = bb.minY + bb.height / 2;
+        const marks: (FlapMark & { group: FlapGroupKey })[] = [
+            mark('renovateWing', 'renovateWing', { x: (wb.minX + wb.maxX) / 2, y: wingY - font * 1.1 },
+                { line: seg({ x: wb.minX, y: wingY }, { x: wb.maxX, y: wingY }) }),
+            mark('renovateLid', 'renovateLid', { x: lidX - font * 2.2, y: (lb.minY + lb.maxY) / 2 },
+                { line: seg({ x: lidX, y: lb.minY }, { x: lidX, y: lb.maxY }) }),
+            ...(tb ? [mark('renovateLid', 'renovateTip', { x: (tb.minX + tb.maxX) / 2, y: lb.minY + font * 1.6 },
+                { line: seg({ x: (tb.minX + tb.maxX) / 2, y: tb.minY }, { x: (tb.minX + tb.maxX) / 2, y: tb.maxY }) })] : []),
+            mark('renovateSleeve', 'renovateSleeve', { x: (sb.minX + sb.maxX) / 2, y: sleeveY - font * 1.1 },
+                { line: seg({ x: sb.minX, y: sleeveY }, { x: sb.maxX, y: sleeveY }) }),
+            ...(gb ? [mark('renovateSleeve', 'renovateGlue', { x: (gb.minX + gb.maxX) / 2 + font * 2.4, y: (gb.minY + gb.maxY) / 2 },
+                { line: seg({ x: (gb.minX + gb.maxX) / 2, y: gb.minY }, { x: (gb.minX + gb.maxX) / 2, y: gb.maxY }) })] : []),
+            mark('partGap', 'partGap', { x: (sb.maxX + wb.minX) / 2, y: gapY - font * 1.6 },
+                { line: seg({ x: sb.maxX, y: gapY }, { x: wb.minX, y: gapY }) }),
+            mark('bleed', 'bleed', { x: bot.minX + font * 3, y: bot.maxY - font * 1.8 },
+                { to: mirror({ x: bot.minX + font * 3, y: bot.maxY + toMm(fields.bleed.value, params.unit) }) }),
+        ];
+        // Main sizes always; tip/glue sub-fields when their group is open.
+        return focus ? marks.filter((m) => m.group === focus)
+            : marks.filter((m) => m.key !== 'renovateTip' && m.key !== 'renovateGlue');
+    }
     if (params.style === 'tray') {
         const fields = flapFields(params);
         const text = (key: 'trayFlap' | 'trayRim' | 'trayInnerInset' | 'trayFoldOffset' | 'bleed') => `${fields[key].value} ${fields[key].unit}`;
@@ -311,10 +355,57 @@ export function flapMarks(result: DielineResult, params: BoxParams | null, side:
         marks.push({ key: 'bleed', text: text('bleed'), at: mirror({ x: base.maxX - font * 5, y: b.minY + font * 1.6 }), to: mirror({ x: base.maxX - font, y: b.minY - bleedSize }) });
         return focus ? marks.filter((mark) => mark.key === focus) : marks;
     }
+    if (params.style === 'tuck-round-lock') {
+        // Pacdora 110080 Details: every flap size is a blue number on the
+        // dieline at its flap (glue, side strip, lid wall, arch, slot,
+        // round lock, bottom, bleed), updating with the field it sets.
+        const fields = flapFields(params);
+        const panel = (id: string) => result.panels.find((p) => p.id === id);
+        const [glueP, backP, frontP, lidP, archP, sideP, bottomWallP, bottomTuckP] =
+            ['glue', 'back', 'front', 'lid-wall', 'arch-flap', 'side-strip', 'bottom-wall', 'bottom-tuck'].map(panel);
+        if (!glueP || !backP || !frontP || !lidP || !archP || !sideP || !bottomWallP || !bottomTuckP) return [];
+        const [glue, back, front, lid, arch, strip] = [glueP, backP, frontP, lidP, archP, sideP].map((p) => bounds([p.polygon]));
+        const bottom = { minY: bounds([bottomWallP.polygon]).minY, maxY: bounds([bottomTuckP.polygon]).maxY };
+        const slot = archP.holes?.[0] ? bounds([archP.holes[0]]) : arch;
+        const font = fontFor(result) * 0.65;
+        const mirror = (p: Pt): Pt => (side === 'inside' ? { x: result.overallSize.width - p.x, y: p.y } : p);
+        const text = (key: FlapKey) => `${isRadius(key) ? 'R ' : ''}${fields[key].value} ${fields[key].unit}`;
+        const mm = (key: FlapKey) => toMm(fields[key].value, params.unit);
+        const rise = mm('roundLockRise');
+        const lockCx = (back.minX + back.maxX) / 2;
+        const lockCy = front.minY + front.height * (67.5 / 310);
+        const neckHalf = mm('roundLockNeck') / 2;
+        const slotCx = (slot.minX + slot.maxX) / 2;
+        const xIn = front.minX + Math.min(30, front.width * 0.15);
+        type Mark = FlapMark & { group: FlapGroupKey };
+        const line = (group: FlapGroupKey, key: FlapKey, at: Pt, a: Pt, b: Pt): Mark =>
+            ({ group, key, text: text(key), at: mirror(at), line: { a: mirror(a), b: mirror(b) }, font, thin: true, reference: true });
+        const lead = (group: FlapGroupKey, key: FlapKey, at: Pt, to: Pt): Mark =>
+            ({ group, key, text: text(key), at: mirror(at), to: mirror(to), font, thin: true, reference: true });
+        const backMidY = (back.minY + back.maxY) / 2;
+        const marks: Mark[] = [
+            line('roundLockGlue', 'roundLockGlue', { x: glue.maxX + font * 3.2, y: backMidY - font * 2 }, { x: glue.minX, y: backMidY - font * 2 }, { x: glue.maxX, y: backMidY - font * 2 }),
+            line('roundLockGlue', 'roundLockSide', { x: strip.minX - font * 3.2, y: backMidY - font * 2 }, { x: strip.minX, y: backMidY - font * 2 }, { x: strip.maxX, y: backMidY - font * 2 }),
+            line('roundLockLidWall', 'roundLockRise', { x: xIn + font * 3.2, y: rise / 2 }, { x: xIn, y: arch.minY }, { x: xIn, y: arch.minY + rise }),
+            line('roundLockLidWall', 'roundLockArch', { x: xIn + font * 3.2, y: (arch.minY + rise + arch.maxY) / 2 }, { x: xIn, y: arch.minY + rise }, { x: xIn, y: arch.maxY }),
+            line('roundLockLidWall', 'roundLockLidWall', { x: xIn + font * 3.2, y: (lid.minY + lid.maxY) / 2 }, { x: xIn, y: lid.minY }, { x: xIn, y: lid.maxY }),
+            line('roundLockSlotWidth', 'roundLockSlotWidth', { x: slotCx, y: slot.minY - font * 2.2 }, { x: slot.minX, y: slot.minY - font }, { x: slot.maxX, y: slot.minY - font }),
+            line('roundLockSlotWidth', 'roundLockSlotHeight', { x: slot.maxX + font * 3.2, y: (slot.minY + slot.maxY) / 2 }, { x: slot.maxX + font, y: slot.minY }, { x: slot.maxX + font, y: slot.maxY }),
+            lead('roundLockRadius', 'roundLockRadius', { x: lockCx - mm('roundLockRadius') - font * 3.2, y: lockCy }, { x: lockCx - mm('roundLockRadius'), y: lockCy }),
+            line('roundLockRadius', 'roundLockNeck', { x: lockCx, y: lockCy + mm('roundLockRadius') + font * 2.6 }, { x: lockCx - neckHalf, y: lockCy + mm('roundLockRadius') + font * 1.4 }, { x: lockCx + neckHalf, y: lockCy + mm('roundLockRadius') + font * 1.4 }),
+            line('roundLockBottom', 'roundLockBottom', { x: xIn + font * 3.2, y: (bottom.minY + bottom.maxY) / 2 }, { x: xIn, y: bottom.minY }, { x: xIn, y: bottom.maxY }),
+            lead('bleed', 'bleed', { x: front.maxX - font * 3.2, y: front.maxY - font * 2 }, { x: front.maxX, y: front.maxY + mm('bleed') }),
+        ];
+        return (focus ? marks.filter((mark) => mark.group === focus) : marks).map(({ group: _group, ...mark }) => mark);
+    }
     const fields = flapFields(params);
     const font = fontFor(result);
+    // Pacdora 110090 Details shows plain blue numbers on the flaps, no chip and no
+    // unit (the unit is in the Details panel), like its other templates.
+    const pacdora110090 = params.style === 'tuck-lid-110090';
     const text = (key: FlapKey) => {
         const { value, unit } = fields[key];
+        if (pacdora110090) return unit === '°' ? `${value}°` : `${value}`;
         const number = unit === '°' ? `${value}°` : `${value} ${unit}`;
         return isRadius(key) ? `R ${number}` : number;
     };
@@ -334,10 +425,14 @@ export function flapMarks(result: DielineResult, params: BoxParams | null, side:
         return { at: mirror(at), ...(line ? { line: { a: mirror(line.a), b: mirror(line.b) } } : {}), ...(to ? { to: mirror(to) } : {}), ...(alsoTo ? { alsoTo: mirror(alsoTo) } : {}) };
     };
 
-    const keys = groups.flatMap((g) => (focus === null ? [g.size] : g.key === focus ? [g.size, ...g.more.map((f) => f.key)] : []));
+    // Pacdora 181600 shows every Details number on the sheet at once
+    // (15, 15°, 15, 60, 72, 30, 15, 30, 15°), not just group sizes.
+    const keys = params.style === 'tree-holiday' && focus === null
+        ? groups.flatMap((g) => [g.size, ...g.more.map((f) => f.key)])
+        : groups.flatMap((g) => (focus === null ? [g.size] : g.key === focus ? [g.size, ...g.more.map((f) => f.key)] : []));
     return keys.flatMap((key) => {
         const place = placed(key);
-        return place ? [{ key, text: text(key), ...place, ...(params.options?.cosmeticsJar ? { thin: true } : {}) }] : [];
+        return place ? [{ key, text: text(key), ...place, ...(params.options?.cosmeticsJar ? { thin: true } : {}), ...(pacdora110090 ? { reference: true, thin: true, font: font * 0.62 } : {}) }] : [];
     });
 }
 

@@ -59,6 +59,7 @@ export type BoxStyle =
     | 'tuck-tongue-inserts'
     | 'tuck-roof-type'
     | 'tuck-lid'
+    | 'tuck-lid-110090'
     | 'tuck-bottom-buckles'
     | 'tuck-auto-lock-bottom'
     | 'cake-bag'
@@ -70,9 +71,11 @@ export type BoxStyle =
     | 'inserts-dividers'
     | 'flip-top-insert'
     | 'gift-sleeve'
+    | 'tuck-round-lock'
     | 'lock-lid-base'
     | 'flower-lid-base'
     | 'flip-top-easy'
+    | 'flip-top-renovate'
     | 'octagon-flip-top'
     | 'hanging-display'
     | 'hook-window'
@@ -88,6 +91,7 @@ export type BoxStyle =
     | 'roll-lid-base'
     | 'envelope'
     | 'folder'
+    | 'tree-holiday'
     | 'insert';
 
 /** How the bottom of a carton closes: tuck flap, 1-2-3 snap lock, or pre-glued auto (crash) lock. */
@@ -231,6 +235,11 @@ export type ExtendedCartonFlapKey =
     | 'baseRadius' | 'baseRaise'
     | 'innerGap' | 'innerFoot' | 'innerRadius' | 'outerRadius' | 'tongueRise' | 'tongueShoulder' | 'tongueTip' | 'slotLength' | 'slotHeight' | 'slitLength' | 'secondOffset'
     | 'doorInnerTurnIn' | 'doorOuterTurnIn' | 'doorInnerEar' | 'doorOuterEar' | 'doorConnectionFlap'
+    | 'ampouleSlots'
+    | 'treeL1' | 'treeL2' | 'treeW1' | 'treeLidGlueAngle' | 'treeSlopeFlap1' | 'treeSlopeFlap2'
+    | 'roundLockGlue' | 'roundLockSide' | 'roundLockLidWall' | 'roundLockArch' | 'roundLockRise'
+    | 'roundLockSlotWidth' | 'roundLockSlotHeight' | 'roundLockBottom' | 'roundLockRadius' | 'roundLockNeck'
+    | 'renovateWing' | 'renovateLid' | 'renovateTip' | 'renovateSleeve' | 'renovateGlue'
     | 'ampouleSlots' | 'petalDepth' | 'petalRadius';
 
 export type FlapKey = FlapKeyBase | ReferenceFlapKey | ExtendedCartonFlapKey;

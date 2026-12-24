@@ -74,13 +74,19 @@ const presets: Record<string, Preset> = {
     envelope: { id: 245031, style: 'envelope', size: [180.2, 110.2, 20], material: 'art-custom', thickness: .2 },
     'presentation-folder': { id: 246060, style: 'folder', size: [228.6, 304.8, 102], material: 'white-300g', thickness: .42 },
     'tuck-lid': { id: 110900, style: 'tuck-lid', size: [120.6, 80.6, 161.1], material: 'white-350g', thickness: .5 },
+    'tuck-lid-110090': { id: 110090, style: 'tuck-lid-110090', size: [164, 164, 270], material: 'white-350g', thickness: .5 },
     'tuck-roof-type': { id: 110890, style: 'tuck-roof-type', size: [120.6, 60.6, 160.6], material: 'white-350g', thickness: .5 },
     'tuck-bottom-buckles': { id: 111070, style: 'tuck-bottom-buckles', size: [200.6, 120.6, 250.3], material: 'white-350g', thickness: .5 },
     'tuck-auto-lock-bottom': { id: 111080, style: 'tuck-auto-lock-bottom', size: [200.6, 120.6, 250.3], material: 'white-350g', thickness: .5 },
     'tuck-tongue-inserts': { id: 110810, style: 'tuck-tongue-inserts', size: [302, 102, 153.5], material: 'corrugated-e', thickness: 1.5 },
     'easy-flip-top-box': { id: 152210, style: 'flip-top-easy', size: [100.6, 150.6, 101.1], material: 'white-350g', thickness: .5 },
+    // 157080, public page + free DXF 2026-12-23: Manufacture 150 x 60 x 60 on 350g white.
+    'packaging-renovate-box': { id: 157080, style: 'flip-top-renovate', size: [150, 60, 60], material: 'white-350g', thickness: .5 },
     'lock-flip-top-152020': { id: 152020, style: 'flip-top', options: { lockFlipTop: true }, size: [151.6, 100.6, 60.6], material: 'white-350g', thickness: .5 },
     'straight-tuck': { id: 102600, style: 'straight-tuck', size: [120, 60, 160], material: 'white-350g', thickness: .5 },
+    'tree-shaped-holiday-box': { id: 181600, style: 'tree-holiday', size: [180, 200, 60], material: 'white-350g', thickness: .5 },
+    // 110080, public page + free DXF 2026-12-23: Manufacture 230 x 10 x 310 on 350g white.
+    'tuck-round-lock': { id: 110080, style: 'tuck-round-lock', size: [230, 10, 310], material: 'white-350g', thickness: .5 },
 };
 
 export function editorCatalogueMeasurement(params: BoxParams, slug: string) {
@@ -375,8 +381,8 @@ export function catalogueMeasurement(params: BoxParams, slug: string) {
         || Object.entries(expected).some(([k,v]) => v !== options[k as keyof typeof options])) return;
     const [length, width, depth] = preset.size;
     const next: BoxParams = { ...params, length, width, depth, thickness: preset.thickness };
-    if ([220012, 102622, 245031, 246060, 151070, 100025, 112047, 112910, 102630, 10201104, 156221, 161015, 156216, 121082, 110900, 110890, 111070, 111080, 110810, 152020, 152210, 163020].includes(preset.id)) next.flapSizes = { standard: true };
-    if ([156216, 156221, 245031, 246060, 102630, 10201104, 112910, 112047, 100025, 100242, 152210, 152020, 163020].includes(preset.id)) next.measuredPaperPreset = true;
+    if ([220012, 102622, 245031, 246060, 151070, 100025, 112047, 112910, 102630, 10201104, 156221, 161015, 156216, 121082, 110900, 110890, 111070, 111080, 110810, 152020, 152210, 181600, 110080, 157080, 110090, 163020].includes(preset.id)) next.flapSizes = { standard: true };
+    if ([156216, 156221, 245031, 246060, 102630, 10201104, 112910, 112047, 100025, 100242, 152210, 152020, 181600, 110080, 157080, 163020].includes(preset.id)) next.measuredPaperPreset = true;
     if (preset.id === 16001002) {
         if (params.construction !== 'folding' || params.length !== length || params.width !== width || params.depth !== depth || params.thickness !== preset.thickness) return;
         next.measuredPaperPreset = true;
@@ -403,6 +409,7 @@ export function catalogueMeasurement(params: BoxParams, slug: string) {
 }
 
 export function isManufactureTemplate(params: BoxParams, material?: string) {
+    if (params.style === 'flip-top-renovate') return true; // 157080 defaults to Manufacture dimensions
     if (customMailerManufacture(params, material) || mailer150010Manufacture(params, material)) return true;
     if (display171002Stock(params, material)) return true;
     if (isInsert310016(params)) return true;
@@ -436,6 +443,7 @@ export function isManufactureTemplate(params: BoxParams, material?: string) {
     if (isCream10201103(params)) return true;
     if (isDivider311050(params)) return true;
     if (params.style === 'house-gift' && params.measuredPaperPreset && params.flapSizes?.standard) return true;
+    if (params.style === 'tree-holiday' && params.measuredPaperPreset && params.flapSizes?.standard) return true;
     if (params.style === 'hex-lid-base' && params.measuredPaperPreset && params.flapSizes?.standard) return true;
     if (params.style === 'octagon-flip-top') {
         return matchesOctagon158080(material ? { ...params, measuredEditorStock: material } : params);
@@ -443,8 +451,9 @@ export function isManufactureTemplate(params: BoxParams, material?: string) {
     if (params.rigidCoreProfile === 360101 || params.rigidCoreProfile === 360180 || params.rigidCoreProfile === 361011 || params.rigidCoreProfile === 362011) return true;
     if (params.style === 'rigid-drawer' && params.flapSizes?.standard) return true;
     if (params.rigidCoreProfile === 36001004 || params.rigidCoreProfile === 36101102 || params.rigidCoreProfile === 366010) return true;
+    if (params.style === 'tuck-round-lock') return true; // 110080 defaults to Manufacture dimensions
     if (params.frontTab151120 || params.sealEndStock || params.cakeBagStock || params.fishHangStock || params.pillow187000 || params.sleeve240012) return true;
-    if (params.flapSizes?.standard && ['burger', 'cube', 'macaron', 'tuck-top-display', 'hexagon-tuck-variation', 'hook-window', 'popcorn', 'buttonhole-ampoule', 'barbie-gift', 'cord-gable', 'tuck-lid', 'tuck-roof-type', 'tuck-bottom-buckles', 'tuck-auto-lock-bottom', 'tuck-tongue-inserts'].includes(params.style)) return true;
+    if (params.flapSizes?.standard && ['burger', 'cube', 'macaron', 'tuck-top-display', 'hexagon-tuck-variation', 'hook-window', 'popcorn', 'buttonhole-ampoule', 'barbie-gift', 'cord-gable', 'tuck-lid', 'tuck-lid-110090', 'tuck-roof-type', 'tuck-bottom-buckles', 'tuck-auto-lock-bottom', 'tuck-tongue-inserts'].includes(params.style)) return true;
     if (params.style === 'reverse-tuck') {
         if (params.options?.bodyLotion && isLotion10001029(params, material)) return true;
         if (params.options?.partyFavor && params.measuredPaperPreset && params.flapSizes?.standard) return true;
@@ -467,6 +476,38 @@ export function isManufactureTemplate(params: BoxParams, material?: string) {
 // Correct a new selection only. Leave existing custom calipers and the
 // admin's material library intact. See docs/pacdora-thickness-limits.md.
 export function catalogueCaliper(p: BoxParams, slug: string, library?: number | null) {
+    if (p.style === 'flip-top-renovate') {
+        // 157080 authoritative sweep 2026-12-23: generic calipers selected
+        // on the page (kraft 190g 0.26, 250g 0.33, 350g 0.46; art 200g 0.2,
+        // 350g 0.32; N 1, F 1.2, E 1.5, B 3, corrugated custom 1.5).
+        // Earlier menu-label kraft calipers (0.3/0.4/0.5) were superseded.
+        const grades: Record<string, number> = {
+            'white-210g': .27, 'white-250g': .35, 'white-300g': .42, 'white-350g': .5, 'white-400g': .55,
+            'kraft-120g': .17, 'kraft-190g': .26, 'kraft-250g': .33, 'kraft-350g': .46, 'kraft-custom': .5,
+            'art-200g': .2, 'art-350g': .32, 'art-custom': .2,
+            'corrugated-n': 1, 'corrugated-f': 1.2, 'corrugated-e': 1.5, 'corrugated-b': 3,
+            'corrugated-custom': 1.5, 'corrugated-be': 4,
+        };
+        if (grades[slug] !== undefined) return grades[slug];
+        if (slug === 'white-custom') return .5;
+    }
+    // 110090 authoritative sweep 2026-12-23: kraft 190/250/350 + Custom
+    // (120 greyed; an earlier 200/300/400 report was wrong), standard calipers.
+    if (p.style === 'tuck-lid-110090') {
+        const calipers: Record<string, number> = {
+            'white-custom': 0.5, 'kraft-custom': 0.5, 'art-custom': 0.2, 'corrugated-custom': 1.5,
+            'white-210g': 0.27, 'white-250g': 0.35, 'white-300g': 0.42, 'white-350g': 0.5, 'white-400g': 0.55,
+            'kraft-120g': 0.14, 'kraft-190g': 0.26, 'kraft-250g': 0.33, 'kraft-350g': 0.46,
+            'art-200g': 0.2, 'art-350g': 0.32,
+            'corrugated-n': 1, 'corrugated-f': 1.2, 'corrugated-e': 1.5,
+            'corrugated-b': 3, 'corrugated-c': 4, 'corrugated-be': 4,
+            'corrugated-a': 5, 'corrugated-bb': 6, 'corrugated-bc': 7,
+            'corrugated-ab': 8, 'corrugated-ac': 9, 'corrugated-aa': 9,
+            'corrugated-bcb': 11, 'corrugated-bac': 12, 'corrugated-baa': 13,
+            'corrugated-aca': 14, 'corrugated-aaa': 15,
+        };
+        if (calipers[slug] !== undefined) return calipers[slug];
+    }
     // 163020 custom stocks start at the default grade of their category (browser-observed).
     if (p.style === 'flower-lid-base' && p.measuredPaperPreset) {
         if (slug === 'white-custom' || slug === 'kraft-custom') return .5;
@@ -505,6 +546,20 @@ export function catalogueCaliper(p: BoxParams, slug: string, library?: number | 
     if (p.style === 'four-corner-tray') {
         const grade = fourCorner120100Grade(p, slug);
         if (grade) return grade.t;
+    }
+    if (p.style === 'tuck-round-lock') {
+        // Template calipers from the design-area sweep on Pacdora 2026-12-23
+        // (thickness shown on selection, greyed grades excluded).
+        const calipers: Record<string, number> = {
+            'kraft-190g': .26, 'kraft-250g': .33, 'kraft-350g': .46,
+            'art-200g': .2, 'art-350g': .32,
+            'corrugated-n': 1, 'corrugated-f': 1.2, 'corrugated-e': 1.5, 'corrugated-b': 3,
+        };
+        if (calipers[slug] !== undefined) return calipers[slug];
+        // Custom selectors start at the usual defaults (unverified on 110080).
+        if (slug === 'white-custom' || slug === 'kraft-custom') return .5;
+        if (slug === 'art-custom') return .2;
+        if (slug === 'corrugated-custom') return 1.5;
     }
     if (p.style === 'gift-sleeve') {
         const t = giftSleeve128022Caliper(p, slug);
@@ -632,6 +687,13 @@ export function catalogueCaliper(p: BoxParams, slug: string, library?: number | 
         && ['white-custom', 'kraft-custom', 'art-custom'].includes(slug)) return .5;
     // The custom white selector in 16001002 starts at 0.5 mm even from E-flute.
     if (p.style === 'lid-base' && p.options?.perfumeLid && p.measuredPaperPreset && slug === 'white-custom') return .5;
+    // 181600: custom paper starts at 0.5 (editable 0.2-0.8), art custom at 0.2 (editable 0.2-0.5);
+    // N-flute and custom corrugated are both 0.8 mm on Pacdora (box maximum is 0.8, range 0.8-0.8).
+    if (p.style === 'tree-holiday' && p.measuredPaperPreset && p.flapSizes?.standard) {
+        if (slug === 'white-custom' || slug === 'kraft-custom') return .5;
+        if (slug === 'art-custom') return .2;
+        if (slug === 'corrugated-n' || slug === 'corrugated-custom') return .8;
+    }
     if (p.style === 'octagon-flip-top') return octagon158080Caliper(p, slug);
     const stock = slug === 'corrugated-n' ? 1 : slug === 'corrugated-f' ? 1.2 : slug === 'corrugated-be' ? 4 : undefined;
     if (stock === undefined) return library;
@@ -678,6 +740,7 @@ export function drawingForMaterial(params: BoxParams, stock: string): BoxParams 
     if (params.measuredPaperPreset && (params.style === 'rsc' || params.style === 'full-overlap' || params.style === 'half-slotted')) {
         return { ...params, measuredEditorStock: stock, ...(params.style === 'half-slotted' ? { halfSlotted201010: stock === 'corrugated-b' } : {}) };
     }
+    if (params.style === 'tuck-round-lock') return { ...params, measuredEditorStock: stock };
     if (params.style === 'double-snap-lock' && params.measuredPaperPreset) return { ...params, measuredEditorStock: stock };
     if (params.style === 'flip-top-insert' && params.measuredPaperPreset) return { ...params, measuredEditorStock: stock };
     if (params.style === 'roll-lid-base' && params.measuredPaperPreset) return { ...params, measuredEditorStock: stock };
@@ -714,11 +777,12 @@ export function drawingForMaterial(params: BoxParams, stock: string): BoxParams 
     if (params.frontTab151120 && params.style === 'flip-top') return { ...params, measuredEditorStock: stock };
     if (params.pillow187000 && params.style === 'pillow') return { ...params, measuredEditorStock: stock };
     if (params.sleeve240012 && params.style === 'sleeve') return { ...params, measuredEditorStock: stock };
+    if (params.style === 'flip-top-renovate') return { ...params, measuredEditorStock: stock };
     if (params.drawer128030 && params.style === 'drawer') return { ...params, measuredEditorStock: stock };
     if (params.style === 'carry-handle' && !params.options?.window && params.flapSizes?.standard) {
         return { ...params, carryStock: stock };
     }
-    if (params.flapSizes?.standard && (params.measuredPaperPreset || ['cube', 'macaron', 'tuck-top-display', 'burger', 'shopping-bag', 'flip-cover-151070', 'hook-window', 'tuck-tongue-inserts', 'tuck-lid', 'tuck-roof-type', 'tuck-bottom-buckles'].includes(params.style))) {
+    if (params.flapSizes?.standard && (params.measuredPaperPreset || ['cube', 'macaron', 'tuck-top-display', 'burger', 'shopping-bag', 'flip-cover-151070', 'hook-window', 'tuck-tongue-inserts', 'tuck-lid', 'tuck-lid-110090', 'tuck-roof-type', 'tuck-bottom-buckles'].includes(params.style))) {
         return { ...params, measuredEditorStock: stock };
     }
     if (params.sealEndStock !== undefined && params.style === 'seal-end') return { ...params, sealEndStock: stock };

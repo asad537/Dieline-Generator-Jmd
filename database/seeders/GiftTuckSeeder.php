@@ -14,6 +14,7 @@ class GiftTuckSeeder extends Seeder
             ['tuck-tongue-inserts', 'Custom Dimensions tuck end box variations tongue inserts', 302, 102, 153.5, 1.5],
             ['tuck-roof-type', 'Custom Dimensions tuck end box variations roof type', 120.6, 60.6, 160.6, 0.5],
             ['tuck-lid', 'Custom Dimensions tuck end box variations lid', 120.6, 80.6, 161.1, 0.5],
+            ['tuck-lid-110090', 'Custom Dimensions tuck end box variations lid 110090', 164, 164, 270, 0.5],
             ['tuck-bottom-buckles', 'Custom Dimensions tuck end box variations bottom buckles', 200.6, 120.6, 250.3, 0.5],
             ['tuck-auto-lock-bottom', 'Custom Dimensions tuck end box variations auto lock bottom', 200.6, 120.6, 250.3, 0.5],
         ] as [$style, $name, $length, $width, $depth, $thickness]) {

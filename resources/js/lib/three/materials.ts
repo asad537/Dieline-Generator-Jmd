@@ -36,7 +36,21 @@ const GROUP_ORDER = ['White Paperboard', 'Kraft Paperboard', 'Art Paper', 'Corru
 
 /** Base board and wrap-paper materials shared by the 2D canvas and the 3D preview. */
 export const MATERIAL_COLORS: Record<string, MaterialSpec> = {
+    // The plain paperboard grades are built in (mirroring LibrarySeeder), not only in the
+    // admin library: that registers asynchronously, and until it lands materialColor()
+    // returned the slug itself ('kraft-350g') as a colour, so plain kraft/white rendered
+    // with an invalid texture base colour and no grain. The library still wins on arrival.
+    'white-210g': { label: '210g white paperboard(0.27mm)', group: 'White Paperboard', thicknessMm: 0.27, sortOrder: 10, outside: '#f8fafc', inside: '#eef1f4', roughness: 0.72, bumpScale: 0, constructions: ['folding', 'tray'] },
+    'white-250g': { label: '250g white paperboard(0.35mm)', group: 'White Paperboard', thicknessMm: 0.35, sortOrder: 20, outside: '#f8fafc', inside: '#eef1f4', roughness: 0.74, bumpScale: 0, constructions: ['folding', 'tray'] },
+    'white-300g': { label: '300g white paperboard(0.42mm)', group: 'White Paperboard', thicknessMm: 0.42, sortOrder: 30, outside: '#f8fafc', inside: '#eef1f4', roughness: 0.76, bumpScale: 0, constructions: ['folding', 'tray'] },
     'white-350g': { label: '350g white paperboard(0.5mm)', group: 'White Paperboard', thicknessMm: 0.5, sortOrder: 40, outside: '#f8fafc', inside: '#eef1f4', roughness: 0.78, bumpScale: 0, constructions: ['folding', 'tray'] },
+    'white-400g': { label: '400g white paperboard(0.55mm)', group: 'White Paperboard', thicknessMm: 0.55, sortOrder: 50, outside: '#f8fafc', inside: '#eef1f4', roughness: 0.8, bumpScale: 0, constructions: ['folding', 'tray'] },
+    'kraft-190g': { label: '190g kraft paperboard(0.26mm)', group: 'Kraft Paperboard', thicknessMm: 0.26, sortOrder: 70, outside: '#c8a27a', inside: '#b98f63', roughness: 0.91, bumpScale: 0.14, constructions: ['folding', 'tray'] },
+    'kraft-250g': { label: '250g kraft paperboard(0.33mm)', group: 'Kraft Paperboard', thicknessMm: 0.33, sortOrder: 80, outside: '#c8a27a', inside: '#b98f63', roughness: 0.92, bumpScale: 0.14, constructions: ['folding', 'tray'] },
+    'kraft-350g': { label: '350g kraft paperboard(0.46mm)', group: 'Kraft Paperboard', thicknessMm: 0.46, sortOrder: 90, outside: '#c8a27a', inside: '#b98f63', roughness: 0.93, bumpScale: 0.15, constructions: ['folding', 'tray'] },
+    'kraft-custom': { label: 'Custom kraft paperboard', group: 'Kraft Paperboard', customizable: true, sortOrder: 100, outside: '#c8a27a', inside: '#b98f63', roughness: 0.92, bumpScale: 0.14, constructions: ['folding', 'tray', 'paper', 'rigid'] },
+    'art-350g': { label: '350g art paper(0.32mm)', group: 'Art Paper', thicknessMm: 0.32, sortOrder: 120, outside: '#fcfcfd', inside: '#f1f5f9', roughness: 0.45, bumpScale: 0, constructions: ['folding', 'tray'] },
+    'art-custom': { label: 'Custom art paper', group: 'Art Paper', customizable: true, sortOrder: 130, outside: '#fcfcfd', inside: '#f1f5f9', roughness: 0.44, bumpScale: 0, constructions: ['folding', 'tray', 'paper', 'rigid'] },
     'corrugated-c': { label: 'C-flute', group: 'Corrugated Board', thicknessMm: 4, sortOrder: 171, outside: '#c8a27a', inside: '#b98f63', roughness: 0.92, bumpScale: 0.2, constructions: ['tray'] },
     'corrugated-be': { label: 'BE-flute', group: 'Corrugated Board', thicknessMm: 4, sortOrder: 172, outside: '#c8a27a', inside: '#b98f63', roughness: 0.92, bumpScale: 0.2, constructions: ['tray'] },
     'corrugated-a': { label: 'A-flute', group: 'Corrugated Board', thicknessMm: 5, sortOrder: 173, outside: '#c8a27a', inside: '#b98f63', roughness: 0.92, bumpScale: 0.2, constructions: ['tray'] },
@@ -380,7 +394,16 @@ export function materialGroupsFor(params: BoxParams | null): MaterialGroup[] {
         }
     }
     const place = (item: MaterialOption) => (params.style === 'tray-handles' && item.value === 'kraft-350g' ? 1 : item.disabled ? (item.value === 'kraft-120g' ? 0 : item.customizable ? 2 : 3) : item.customizable ? 2 : 1);
-    const shown = items;
+    let shown = items;
+    if (params.style === 'tuck-lid-110090') {
+        // Show this template's swept calipers in the labels.
+        shown = shown.map((item) => {
+            const mm = catalogueCaliper(params, item.value, item.thicknessMm);
+            if (!mm || item.customizable) return item;
+            const base = item.label.replace(/\([0-9.]+mm\)$/, '').trim();
+            return { ...item, thicknessMm: mm, label: `${base}(${mm}mm)` };
+        });
+    }
     return grouped(shown).map((g) => ({ ...g, items: [...g.items].sort((a, b) => place(a) - place(b)) }));
 }
 
@@ -467,6 +490,40 @@ const COLOUR_RANGE: Record<string, readonly [number, number]> = { white: [0.2, 0
  * box's wrap, a custom colour, a material an admin has added): then only the editor's general limits hold.
  */
 export function thicknessRange(params: BoxParams | null, material: string): ThicknessRange | null {
+    if (params?.style === 'tuck-round-lock') {
+        // Pacdora 110080 sweep 2026-12-23: thickness is editable inside each
+        // stock's range, never locked to the selection caliper.
+        const ranges: Record<string, readonly [number, number]> = {
+            'white-custom': [.2, .8], 'kraft-custom': [.2, .8], 'art-custom': [.2, .5],
+            'corrugated-n': [.8, 1], 'corrugated-f': [1, 1.2], 'corrugated-e': [1.1, 2],
+            'corrugated-b': [2.5, 3], 'corrugated-custom': [.8, 3],
+        };
+        const range = ranges[material];
+        if (range) return { min: range[0], max: range[1], fixed: false };
+    }
+    // 157080: thickness is editable inside Pacdora's range for every enabled
+    // flute/custom grade (B-flute 2.5-3 mm on the page, 2026-12-23), even when
+    // the deployed material library names the stock with a caliper suffix
+    // (e.g. corrugated-b-275), which otherwise fell through to a locked
+    // fixed-thickness spec. Fixed paper weights keep their own caliper.
+    if (params?.style === 'flip-top-renovate') {
+        const slug = material.toLowerCase();
+        if (slug.includes('custom')) {
+            if (slug.includes('art')) return { min: 0.2, max: 0.5, fixed: false };
+            if (slug.includes('corrugated') || slug.includes('flute')) return { min: CUSTOM_FLUTE_MIN, max: 3, fixed: false };
+            return { min: 0.2, max: 0.8, fixed: false };
+        }
+        const flute = /(?:corrugated-|^)(n|f|e|b)(?:-flute|flute)?(?:-|$)/.exec(slug)?.[1]
+            ?? /^([nfeb])-flute/.exec(slug)?.[1];
+        if (flute && FLUTE_RANGE[flute]) {
+            const [min, max] = FLUTE_RANGE[flute];
+            return { min, max, fixed: false };
+        }
+    }
+    if (params?.style === 'tuck-lid-110090' && material === 'corrugated-custom') return { min: 0.8, max: 4, fixed: false };
+    // 110090: flutes stay editable inside their Pacdora range (B-flute 2.5~3, as
+    // the user screenshot shows), paper customs inside theirs; only fixed-weight
+    // paper grades lock, via the generic rules below.
     if (params && measuredCartonStock(params)) {
         if (material === 'corrugated-aa') return { min: 9, max: 10, fixed: false };
         if (material === 'corrugated-bcb') return { min: 10, max: 10, fixed: true };

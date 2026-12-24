@@ -13,6 +13,7 @@ class Product extends Model
         'straight-tuck' => 'Straight Tuck',
         'macaron' => 'Macaron Box',
         'gift-sleeve' => 'Gift Sleeve Box',
+        'tuck-round-lock' => 'Tuck-End Round Lock Box',
         'burger' => 'Burger',
         'tray' => 'Tray',
         'sleeve' => 'Sleeve',
@@ -56,6 +57,7 @@ class Product extends Model
         'tuck-tongue-inserts' => 'Custom Dimensions tuck end box variations tongue inserts',
         'tuck-roof-type' => 'Custom Dimensions tuck end box variations roof type',
         'tuck-lid' => 'Custom Dimensions tuck end box variations lid',
+        'tuck-lid-110090' => 'Custom Dimensions tuck end box variations lid 110090',
         'tuck-bottom-buckles' => 'Custom Dimensions tuck end box variations bottom buckles',
         'tuck-auto-lock-bottom' => 'Custom Dimensions tuck end box variations auto lock bottom',
         'popcorn' => 'Popcorn Box',
@@ -74,6 +76,7 @@ class Product extends Model
         'lock-lid-base' => 'Locking Box with Lid',
         'flower-lid-base' => 'Boxes with Lid (Flower Types)',
         'flip-top-easy' => 'Easy Flip Top Box',
+        'flip-top-renovate' => 'Packaging Renovate Box',
         'octagon-flip-top' => 'Octagon Flip Top Box',
         'hanging-display' => 'Hanging Display Box',
         'hook-window' => 'Square Hanging Toy Box with Window',
@@ -85,6 +88,7 @@ class Product extends Model
         'envelope' => 'Envelope',
         'folder' => 'Presentation Folder',
         'insert' => 'Box Insert',
+        'tree-holiday' => 'Tree-shaped Holiday Box',
     ];
 
     /**
@@ -107,6 +111,9 @@ class Product extends Model
         'shopping-bag' => ['window'],
         'polygon' => ['sides', 'window'],
         'envelope' => ['window'],
+        'tuck-round-lock' => ['window'],
+        'flip-top-renovate' => ['window'],
+        'tuck-lid-110090' => ['window'],
         'insert' => ['holes'],
     ];
 
@@ -193,6 +200,7 @@ class Product extends Model
         'tuck-tongue-inserts' => ['gift'],
         'tuck-roof-type' => ['gift'],
         'tuck-lid' => ['gift'],
+        'tuck-lid-110090' => ['gift'],
         'tuck-bottom-buckles' => ['gift'],
         'tuck-auto-lock-bottom' => ['gift'],
         'square-double-opening-perfume-box' => ['gift'],
@@ -212,9 +220,11 @@ class Product extends Model
         'cube-folding-box' => ['gift'],
         'macaron-box' => ['food', 'gift'],
         'gift-sleeve-box' => ['gift'],
+        'tuck-round-lock' => ['gift', 'retail'],
         'box-with-lid' => ['gift'],
         'boxes-with-lid-flower-types' => ['gift'],
         'easy-flip-top-box' => ['gift', 'retail'],
+        'packaging-renovate-box' => ['gift', 'retail'],
         'octagon-flip-top' => ['gift', 'retail'],
         'hanging-display-box' => ['gift'],
         'square-hanging-toy-box-with-window' => ['gift'],

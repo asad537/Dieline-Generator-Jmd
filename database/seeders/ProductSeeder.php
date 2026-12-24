@@ -208,6 +208,14 @@ class ProductSeeder extends Seeder
                 'default_params' => ['style' => 'gift-sleeve', 'length' => 200.6, 'width' => 110.6, 'depth' => 51, 'thickness' => 0.5, 'unit' => 'mm', 'construction' => 'folding'],
             ],
             [
+                'name' => 'Tuck-End Round Lock Box',
+                'slug' => 'tuck-round-lock',
+                'style' => 'tuck-round-lock',
+                'construction' => 'folding',
+                // Pacdora 110080, Manufacture dimensions 230 x 10 x 310 mm on 350g white (public page + free DXF, 2026-12-23).
+                'default_params' => ['style' => 'tuck-round-lock', 'length' => 230, 'width' => 10, 'depth' => 310, 'thickness' => 0.5, 'unit' => 'mm', 'construction' => 'folding'],
+            ],
+            [
                 'name' => 'Macaron Box',
                 'slug' => 'macaron-box',
                 'style' => 'macaron',
@@ -369,6 +377,14 @@ class ProductSeeder extends Seeder
                 'default_params' => ['style' => 'lock-lid-base', 'length' => 302, 'width' => 302, 'depth' => 251, 'thickness' => 1.5, 'unit' => 'mm', 'construction' => 'folding'],
             ],
             [
+                'name' => 'Tree-shaped Holiday Box',
+                'slug' => 'tree-shaped-holiday-box',
+                'style' => 'tree-holiday',
+                'construction' => 'folding',
+                // Two pieces (body and lid), tree panels plus perimeter band, Manufacture (Pacdora 181600: 180 x 200 x 60 mm, 350g white).
+                'default_params' => ['style' => 'tree-holiday', 'length' => 180, 'width' => 200, 'depth' => 60, 'thickness' => 0.5, 'unit' => 'mm', 'construction' => 'folding'],
+            ],
+            [
                 'name' => 'Boxes with Lid (Flower Types)',
                 'slug' => 'boxes-with-lid-flower-types',
                 'style' => 'flower-lid-base',
@@ -384,6 +400,14 @@ class ProductSeeder extends Seeder
                 'construction' => 'folding',
                 // The top shuts in two halves over hooks, without glue, crease to crease (Pacdora 152210: 3.9606 × 5.9291 × 3.9803 in, 350g white).
                 'default_params' => ['style' => 'flip-top-easy', 'length' => 100.6, 'width' => 150.6, 'depth' => 101.1, 'thickness' => 0.5, 'unit' => 'mm', 'construction' => 'folding'],
+            ],
+            [
+                'name' => 'Packaging Renovate Box',
+                'slug' => 'packaging-renovate-box',
+                'style' => 'flip-top-renovate',
+                'construction' => 'folding',
+                // Pacdora 157080, Manufacture dimensions 150 x 60 x 60 mm on 350g white (public page + DXF, 2026-12-23).
+                'default_params' => ['style' => 'flip-top-renovate', 'length' => 150, 'width' => 60, 'depth' => 60, 'thickness' => 0.5, 'unit' => 'mm', 'construction' => 'folding'],
             ],
             [
                 'name' => 'Octagon Flip Top Box',

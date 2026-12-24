@@ -5,7 +5,7 @@ import { getCorrugatedEdgeTexture, getMaterialBumpMap } from '@/lib/three/bumpMa
 import { computeFitDistance, pieceWorldBounds } from '@/lib/three/cameraFraming';
 import { assemblyEdgeCoverage, type EdgeCoverage } from '@/lib/three/edgeExposure';
 import { foldedBounds } from '@/lib/three/foldShape';
-import { hasCorrugatedCore, materialColor, resolveFinishProps, type ResolvedFinishProps } from '@/lib/three/materials';
+import { hasCorrugatedCore, materialColor, resolveFinishProps, useMaterialsVersion, type ResolvedFinishProps } from '@/lib/three/materials';
 import { compositeStudioPng } from '@/lib/three/screenshot';
 import { useEditorStore, type CameraPreset } from '@/store/useEditorStore';
 import type { BoxParams, BoxStyle, Design, DielineResult, UvFace } from '@/types/design';
@@ -316,8 +316,13 @@ export default function Preview3D({
         () => (!isGlbModel && result && boxSize ? buildAssembly(style, result, progress, boxSize.thickness) : []),
         [isGlbModel, result, style, progress, boxSize],
     );
-    const finishProps = useMemo(() => resolveFinishProps(material, finish), [material, finish]);
-    const bumpMap = useMemo(() => getMaterialBumpMap(material), [material]);
+    // The admin material library registers after first render: without subscribing, the
+    // finish/bump memos kept the pre-library spec (plain, no kraft grain) for the session.
+    const materialsVersion = useMaterialsVersion();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- materialsVersion is the registry change signal
+    const finishProps = useMemo(() => resolveFinishProps(material, finish), [material, finish, materialsVersion]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- materialsVersion is the registry change signal
+    const bumpMap = useMemo(() => getMaterialBumpMap(material), [material, materialsVersion]);
     const corrugatedCore = hasCorrugatedCore(material, construction);
     const edgeTexture = useMemo(() => (corrugatedCore ? getCorrugatedEdgeTexture() : null), [corrugatedCore]);
     const closedOpaque = progress >= 0.99 && !xRay && material !== 'transparent' && !!edgeTexture;
@@ -449,8 +454,12 @@ export default function Preview3D({
                     color="#0b3b38"
                     resolution={512}
                 />
-                <OrbitControls makeDefault enableDamping minDistance={extent * 0.1} maxDistance={extent * 20} />
-                {cameraBounds && <CameraRig preset={cameraPreset} bounds={cameraBounds} sceneKey={sceneKey + (result?.previewTemplate ?? '') + (measuredRigid ? ':rigid' : '')} progress={progress} faceOn={result?.previewTemplate === 187000} centeredFront={measuredRigid || style === 'flip-cover-151070'} follow={measuredRigid || !!result?.previewTemplate || style === 'flip-cover-151070' || style === 'rigid-tube' || style === 'cube' || style === 'square-mailer' || style === 'flip-top-insert' || style === 'gift-sleeve' || style === 'tuck-top-display' || style === 'hex-lid-base' || style === 'roll-lid-base' || style === 'lock-lid-base' || style === 'flip-top-easy' || style === 'rigid-double-door' || style === 'rigid-double-door-open' || style === 'rigid-magnetic-gift' || style === 'fefco-0300' || style === 'fefco-0331'} reverseFront={style === 'burger' || style === 'hinged-lid-tray'} />}
+                {/* Drag rotates, scroll zooms (OrbitControls defaults). The zoom-out limit follows the
+                    assembly actually on show: a flat 163020 sheet is ~8x the closed cube, and the
+                    fit distance on a narrow panel passed extent*20, so the controls clamped the
+                    camera back in and clipped the sheet. */}
+                <OrbitControls makeDefault enableDamping minDistance={extent * 0.1} maxDistance={Math.max(extent * 20, frameExtent * 3)} />
+                {cameraBounds && <CameraRig preset={cameraPreset} bounds={cameraBounds} sceneKey={sceneKey + (result?.previewTemplate ?? '') + (measuredRigid ? ':rigid' : '')} progress={progress} faceOn={result?.previewTemplate === 187000} centeredFront={measuredRigid || style === 'flip-cover-151070'} follow={measuredRigid || !!result?.previewTemplate || style === 'flip-cover-151070' || style === 'rigid-tube' || style === 'cube' || style === 'square-mailer' || style === 'flip-top-insert' || style === 'gift-sleeve' || style === 'tuck-top-display' || style === 'hex-lid-base' || style === 'flower-lid-base' || style === 'tree-holiday' || style === 'tuck-round-lock' || style === 'flip-top-renovate' || style === 'tuck-lid-110090' || style === 'roll-lid-base' || style === 'lock-lid-base' || style === 'flip-top-easy' || style === 'rigid-double-door' || style === 'rigid-double-door-open' || style === 'rigid-magnetic-gift' || style === 'fefco-0300' || style === 'fefco-0331'} reverseFront={style === 'burger' || style === 'hinged-lid-tray'} />}
             </Canvas>
         </div>
     );
