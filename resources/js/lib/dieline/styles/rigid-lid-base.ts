@@ -382,9 +382,11 @@ export function generateRigidLidBase(params: BoxParams): DielineResult {
     const result = { ...buildDielineResult(panels, { parts: [...LID_BASE_PARTS], combinedSheet: true, sheetLabels: labels, ...(bleedMm !== undefined ? { bleed: bleedMm } : {}) }), chipboard };
     if (!perfumeReference) {
         const exact = rigidCoreSheets(result, measured);
-        if (exact) return exact;
+        // previewTemplate marks 36601008 for the 3D assembly (its lid lifts
+        // clear at mid-slider, unlike the generic lid-and-base).
+        if (exact) return handCream ? { ...exact, previewTemplate: 36601008 as const } : exact;
         // Edited thickness / size / flaps on 36601008: parametric sheets, bleed still exported.
-        return handCream ? { ...result, dxfBleed: true, bleed: bleedMm ?? 3, ...(bleedMm === 0 ? { bleedPath: '' } : {}) } : result;
+        return handCream ? { ...result, previewTemplate: 36601008 as const, dxfBleed: true, bleed: bleedMm ?? 3, ...(bleedMm === 0 ? { bleedPath: '' } : {}) } : result;
     }
     // Preserve the native 2 mm CAD. Other captured cores have distinct
     // corner cuts and relief widths which do not follow a scaled DXF.

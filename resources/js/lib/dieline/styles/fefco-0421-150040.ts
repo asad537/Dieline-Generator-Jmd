@@ -169,7 +169,7 @@ export function generateFefco0421_150040(params: BoxParams): DielineResult {
         }
         return {
             id, name: `Corner dust flap ${parentId} ${top ? 'top' : 'bottom'}`, polygon,
-            hinge: hingeSeg, parentId, foldAngle: 90, foldStage: [0.25, 0.45],
+            hinge: hingeSeg, parentId, foldAngle: 90, foldStage: [0.2, 0.35],
             side: 'inside', stackLayer: 1,
         };
     };
@@ -202,18 +202,18 @@ export function generateFefco0421_150040(params: BoxParams): DielineResult {
                 id: `end-${name}`, name: `End wall ${name}`,
                 polygon: rect(x0, Math.min(baseY, rimOuterY), W, wallDepth),
                 hinge: hinge(pt(x0, baseY), pt(x1, baseY)),
-                parentId: 'base', foldAngle: 90, foldStage: [0.35, 0.55], side: 'outside',
+                parentId: 'base', foldAngle: 90, foldStage: [0.2, 0.4], side: 'outside',
             },
             {
                 id: `rim-${name}`, name: `End rim ${name}`,
                 polygon: [pt(x0, rimOuterY), pt(x1, rimOuterY), pt(x1 - innerInset, rimInnerY), pt(x0 + innerInset, rimInnerY)],
                 hinge: hinge(pt(x0, rimOuterY), pt(x1, rimOuterY)),
-                parentId: `end-${name}`, foldAngle: 90, foldStage: [0.5, 0.68], side: 'outside',
+                parentId: `end-${name}`, foldAngle: 90, foldStage: [0.35, 0.5], side: 'outside',
             },
             {
                 id: `inner-${name}`, name: `Inner end wall ${name} (lock tabs)`, polygon: inner,
                 hinge: hinge(pt(x0 + innerInset, rimInnerY), pt(x1 - innerInset, rimInnerY)),
-                parentId: `rim-${name}`, foldAngle: 90, foldStage: [0.6, 0.82],
+                parentId: `rim-${name}`, foldAngle: 90, foldStage: [0.42, 0.57],
                 side: 'outside', stackLayer: 2,
             },
         );

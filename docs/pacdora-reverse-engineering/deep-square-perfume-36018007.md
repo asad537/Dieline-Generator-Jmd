@@ -53,7 +53,11 @@ base; frame turn-in 30 = 1.5 × tray turn-in.
   (`flapAnnotations.ts`), with overall + in-panel dimension lines from the
   generic annotation layer.
 - 3D reuses `shoulderAssembly`: base, both frame pieces standing on the base
-  floor, lid seated on the frame closed and lifting clear open.
+  floor, lid lifting clear open. Pacdora live (2026-12-25): closed, the
+  chamfered interior frame shows as a neck band between base and lid (lid
+  rim 23 mm above the base top at the default), so the assembly seats the
+  lid by the band, not down on the frame top, and chamfers the frame
+  corners by one board in 3D only (the dieline wraps stay square).
 
 ## Verification
 
@@ -67,6 +71,7 @@ catalogue wiring, blue marks, 3D open/close bounds.
 - Thickness sweep and custom sizes against Pacdora (only the 2 mm default DXF
   was captured); board range and any greyed-out grades/materials.
 - Inner/outer size-mode switching, flap min/max in Pacdora's Details.
-- 3D visual parity (open/close poses, textures) against Pacdora's render;
-  closed lid seat depth is inferred from the frame/lid heights.
+- 3D visual parity beyond the closed frame band above (open/mid poses,
+  textures) against Pacdora's render; the chamfer leg is one board
+  thickness, not measured from Pacdora's model.
 - SVG/PDF export dimensions beyond the shared cut/fold/bleed paths.

@@ -211,7 +211,7 @@ export function generateFlipTopHandle(params: BoxParams): DielineResult {
         if (id === 'front' || id === 'back') return [0.25, 0.5];
         if (id === 'front-spine' || id === 'front-inner') return [0.45, 0.62];
         if (id.includes('rim')) return [0.45, 0.65];
-        if (id === 'handle') return [0.55, 0.78];
+        if (id === 'handle') return [0.45, 0.62];
         if (id === 'lid') return [0.62, 0.88];
         if (id === 'lid-front') return [0.78, 0.95];
         return [0.88, 1];
@@ -263,9 +263,11 @@ export function generateFlipTopHandle(params: BoxParams): DielineResult {
             p(203, 49.75), p(203, 100), p(135, 100),
         ], 'front-spine', [p(135, 100), p(431, 100)], 0),
         {
-            // The handle strap rises out of the front wall and stands above
-            // the closed lid front, through its slot.
-            ...panel('handle', 'Handle', handleOutline, 'front', [p(203, 154.25), p(363, 154.25)], -10),
+            // Pacdora live (2026-12-25): closed, the handle is concealed —
+            // it folds flat inside the box, under the lid, not standing
+            // above the lid front. It is inside before the lid starts to
+            // close (handle stage ends where the lid stage begins).
+            ...panel('handle', 'Handle', handleOutline, 'front', [p(203, 154.25), p(363, 154.25)], 90),
             holes: [handHole],
             stackLayer: 3,
         },

@@ -174,10 +174,11 @@ describe('deep square perfume box, matched to Pacdora 36018007', () => {
         // Base 60.3 high on the ground; the 83 mm frame stands on its floor.
         expect(top(closed, 'base')).toBeCloseTo(60.3, 1);
         expect(top(closed, 'sleeve-a')).toBeGreaterThan(83);
-        // Closed, the lid sits on the frame with its rim just above the base rim;
+        // Closed (Pacdora live), the lid rim sits a neck band (23) above
+        // the base top with the chamfered frame showing between them;
         // open, it lifts clear by its own depth plus the standard extra.
-        expect(bottom(closed, 'lid')).toBeGreaterThan(58);
-        expect(bottom(closed, 'lid')).toBeLessThan(66);
+        expect(bottom(closed, 'lid') - top(closed, 'base')).toBeCloseTo(23, 1);
+        expect(top(closed, 'sleeve-a')).toBeGreaterThan(bottom(closed, 'lid'));
         expect(bottom(open, 'lid')).toBeGreaterThan(bottom(closed, 'lid') + 60);
         // Footprint stays the manufacture footprint (wrap face 230.7 × 220.7).
         const base = pieceWorldBounds(closed[0]);

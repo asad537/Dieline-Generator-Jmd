@@ -153,8 +153,13 @@ describe('Pacdora 36601008 hand cream box with lid', () => {
         const bases = states.map((s) => s.find((i) => i.key === 'base')!);
         const lids = states.map((s) => s.find((i) => i.key === 'lid')!);
         expect(bases.every((b) => b.position.join() === bases[0].position.join())).toBe(true);
-        expect(lids[0].position[1]).toBeGreaterThan(lids[1].position[1]);
+        // Pacdora live: mid-slider the lid has lifted off clear (same
+        // height as open); it descends only near the closed end.
+        expect(lids[1].position[1]).toBeCloseTo(lids[0].position[1], 6);
         expect(lids[1].position[1]).toBeGreaterThan(lids[2].position[1]);
+        const descending = buildAssembly(fresh.style, result, 0.85, 2).find((i) => i.key === 'lid')!;
+        expect(descending.position[1]).toBeLessThan(lids[0].position[1]);
+        expect(descending.position[1]).toBeGreaterThan(lids[2].position[1]);
         expect(lids.every((l) => l.skin === 'outside')).toBe(true);
     });
 

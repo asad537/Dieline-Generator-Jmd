@@ -167,7 +167,7 @@ describe('flip top box with handle 156200', () => {
         expect(boxStock(params, 'corrugated-bb')).toBe('none');
     });
 
-    it('folds shut with the handle standing above the lid front', () => {
+    it('folds shut with the handle concealed inside, under the lid', () => {
         const result = generateFlipTopHandle(params);
         const tree = buildFoldTree(result.panels);
         const at = (id: string, progress: number) => {
@@ -176,9 +176,11 @@ describe('flip top box with handle 156200', () => {
         };
         expect(at('handle', 0).y).toBeCloseTo(0);
         expect(at('lid', 0).y).toBeCloseTo(0);
-        // Closed: lid on top of the box, handle above the front wall top.
+        // Closed (Pacdora live): lid on top of the box, handle folded
+        // flat inside at its hinge height, well under the lid.
         expect(at('lid', 1).y).toBeGreaterThan(params.depth - 5);
-        expect(at('handle', 1).y).toBeGreaterThan(params.depth);
+        expect(at('handle', 1).y).toBeCloseTo(params.depth / 2, 0);
+        expect(at('handle', 1).y).toBeLessThan(params.depth - 5);
         expect(at('front-inner', 1).y).toBeGreaterThan(0);
         expect(at('front-inner', 1).y).toBeLessThan(params.depth);
         const [piece] = buildAssembly(params.style, result, 1, params.thickness);

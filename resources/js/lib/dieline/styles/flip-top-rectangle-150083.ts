@@ -237,7 +237,7 @@ export function generateFlipTopRectangle150083(params: BoxParams): DielineResult
                 parentId: end,
                 foldAngle: 180,
                 foldFollow: 'gusset',
-                foldStage: [0.3, 0.45],
+                foldStage: [0.25, 0.4],
                 creases: [{ a: corner, b: diag }],
                 side: 'inside',
             });
@@ -250,7 +250,7 @@ export function generateFlipTopRectangle150083(params: BoxParams): DielineResult
                 parentId: side,
                 foldAngle: 90,
                 foldFollow: 'gusset',
-                foldStage: [0.3, 0.45],
+                foldStage: [0.25, 0.4],
                 side: 'inside',
             });
         }
@@ -298,7 +298,7 @@ export function generateFlipTopRectangle150083(params: BoxParams): DielineResult
             hingeGaps: tabCentres.map((cy) => ({ a: pt(hx, cy - gapHalf), b: pt(hx, cy + gapHalf) })),
             parentId: 'lid',
             foldAngle: 90,
-            foldStage: [0.35, 0.5],
+            foldStage: [0.3, 0.45],
             side: 'outside',
         });
         const endX = ax + sx * returnW;
@@ -323,7 +323,7 @@ export function generateFlipTopRectangle150083(params: BoxParams): DielineResult
             hinge: hinge(pt(ax, yTuck - c), pt(ax, yLid)),
             parentId: `lid-side-${side}`,
             foldAngle: 180,
-            foldStage: [0.45, 0.6],
+            foldStage: [0.4, 0.55],
             side: 'inside',
         });
     }

@@ -613,7 +613,7 @@ export type Panel = {
 
 export type DielineResult = {
     /** Orientation, framing or edge rendering for a measured fresh catalogue drawing. */
-    previewTemplate?: 240012 | 187000 | 16001002 | 160024 | 128022;
+    previewTemplate?: 240012 | 187000 | 16001002 | 160024 | 128022 | 36601008 | 36018007;
     /** Flat masks for stock-specific 2D layers when the folding panels must stay unchanged. */
     flatPanels?: Panel[];
     panels: Panel[];

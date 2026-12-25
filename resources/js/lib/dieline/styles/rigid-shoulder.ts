@@ -550,6 +550,11 @@ export function generateRigidShoulder(params: BoxParams): DielineResult {
         piece('sleeve-a-board', 'Neck board left (L-shaped, notched ends)', neck.long + neck.short, neck.height, 1),
         piece('sleeve-b-board', 'Neck board right (L-shaped, tabbed ends)', neck.long + neck.short, neck.height, 1),
     ];
-    const result = { ...buildDielineResult(panels, { parts: [...SHOULDER_PARTS], combinedSheet: true, sheetLabels: labels }), chipboard };
+    const result = {
+        ...buildDielineResult(panels, { parts: [...SHOULDER_PARTS], combinedSheet: true, sheetLabels: labels }),
+        chipboard,
+        // 36018007's 3D pose differs from the generic shoulder box (see shoulderAssembly).
+        ...(deep ? { previewTemplate: 36018007 as const } : {}),
+    };
     return rigidCoreSheets(result, profile) ?? result;
 }

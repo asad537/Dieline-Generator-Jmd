@@ -224,10 +224,13 @@ describe('36021001 Drawer Gift Box', () => {
         const drawerClosed = box(closed, 'drawer');
         const drawerHalf = box(half, 'drawer');
         const drawerOpen = box(open, 'drawer');
-        // Slides straight out along -X, half way at the half position.
-        expect(drawerOpen.min.x).toBeLessThan(drawerHalf.min.x);
+        // Slides straight out along -X. Pacdora live: mid-slider it is
+        // already slid out; it slides back in only near the closed end.
+        expect(drawerHalf.min.x).toBeCloseTo(drawerOpen.min.x, 3);
         expect(drawerHalf.min.x).toBeLessThan(drawerClosed.min.x);
-        expect(drawerHalf.min.x).toBeCloseTo((drawerClosed.min.x + drawerOpen.min.x) / 2, 3);
+        const drawerSliding = box(buildAssembly(params.style, sheet, 0.85, 2), 'drawer');
+        expect(drawerSliding.min.x).toBeGreaterThan(drawerOpen.min.x);
+        expect(drawerSliding.min.x).toBeLessThan(drawerClosed.min.x);
         expect(drawerOpen.min.y).toBeCloseTo(drawerClosed.min.y, 3);
         expect(drawerOpen.min.z).toBeCloseTo(drawerClosed.min.z, 3);
         // Closed: drawer cross-section inside the case, front standing proud

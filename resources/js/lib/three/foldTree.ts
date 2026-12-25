@@ -700,16 +700,10 @@ const FRONT_FACING_UPRIGHT_STYLES: BoxStyle[] = [
 /** `lean`: degrees the root wall leans out from upright (Panel.lean), so the box's foot is level. */
 export function styleOrientation(style: BoxStyle | undefined, lean = 0): Quaternion {
     const q = new Quaternion();
-    if (style === 'tuck-round-lock') {
-        // Pacdora's closed 3D (verified 2026-12-23) faces the lock side:
-        // the arched flap folds down over that face, slot centred in the
-        // upper front, round lock hidden under the flap, straight top
-        // edge. The arch lands on the back panel, so turn the box round
-        // from the usual front-facing pose to show that face.
-        q.setFromAxisAngle(new Vector3(0, 1, 0), Math.PI)
-            .multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.PI / 2)
-                .multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), Math.PI)));
-    } else if (style && FRONT_FACING_UPRIGHT_STYLES.includes(style)) {
+    // 110080 Pacdora live (2026-12-25): closed, the arched lock flap is
+    // concealed on the back face and the plain front faces the camera, so
+    // it takes the usual front-facing pose with no half-turn.
+    if (style && FRONT_FACING_UPRIGHT_STYLES.includes(style)) {
         // Outside faces +Z toward camera at Open (0%) and panels fold backward (-Z) behind Front.
         q.setFromAxisAngle(new Vector3(1, 0, 0), Math.PI / 2).multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), Math.PI));
     } else if (style && UPRIGHT_STYLES.includes(style)) {
@@ -717,6 +711,9 @@ export function styleOrientation(style: BoxStyle | undefined, lean = 0): Quatern
     } else if (style && FLIPPED_STYLES.includes(style)) {
         q.setFromAxisAngle(new Vector3(1, 0, 0), Math.PI);
     }
+    // 110090 Pacdora live (2026-12-25): closed, the heart slit runs
+    // diagonally across the top, so the square tube sits corner-on.
+    if (style === 'tuck-lid-110090') q.premultiply(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI / 4));
     // Drawn with the lid to the right: turned back, so its front faces the viewer.
     if (style === 'flip-top-gift') q.setFromAxisAngle(new Vector3(0, 1, 0), -Math.PI / 2);
     // Drawn with its front, or its lid, at the top of the sheet: turned round.

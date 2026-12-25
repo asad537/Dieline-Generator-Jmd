@@ -21,8 +21,9 @@
   thickness stepping on other stocks (allowances are t-multiples that
   reproduce the 1.5 mm sheet), paper bleed 3 mm, flap Details
   defaults/min/max beyond the measured defaults, custom-size exactness,
-  inner/outer size modes, and the 3D open/close pose against Pacdora
-  (handle stands above the closed lid front locally).
+  inner/outer size modes, and the 3D open/mid pose against Pacdora
+  (closed pose checked live 2026-12-25: the handle folds flat inside,
+  concealed under the lid, not standing above the lid front).
 
 The prep notes below are kept for provenance; the identity questions
 were settled by the DXF (handle + lock tab, no insert).

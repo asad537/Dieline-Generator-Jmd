@@ -273,7 +273,7 @@ export function christmasHeart112060Panels(params: BoxParams): Panel[] {
                 ],
                 parentId: ids[i],
                 foldAngle: 90,
-                foldStage: [0.4, 0.65],
+                foldStage: [0.3, 0.5],
                 side: 'outside',
             });
         }
@@ -343,7 +343,7 @@ export function christmasHeart112060Panels(params: BoxParams): Panel[] {
             ...(creases ? { creases } : {}),
             parentId: ids[i],
             foldAngle: 90,
-            foldStage: [0.3, 0.55],
+            foldStage: [0.25, 0.45],
             side: 'outside',
         });
     }

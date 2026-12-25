@@ -3,11 +3,21 @@ import { describe, expect, it } from 'vitest';
 import type { BoxParams } from '../../types/design';
 import { generateDieline, rigidSizes } from '../dieline';
 import { buildAssembly, LID_LIFT_EXTRA, MAGNETIC_OPEN_DEG, type AssemblyPiece } from './assembly';
-import { foldedBounds } from './foldShape';
+import { foldShape, foldedBounds } from './foldShape';
 
 function worldBounds(piece: AssemblyPiece): Box3 {
     const local = foldedBounds(piece.result.panels, piece.fold, piece.orientation);
     return local.applyMatrix4(new Matrix4().makeTranslation(new Vector3(...piece.position)));
+}
+
+function panelBounds(piece: AssemblyPiece, id: string): Box3 {
+    const panel = piece.result.panels.find((q) => q.id === id)!;
+    const shape = foldShape(piece.result.panels, piece.fold);
+    const box = new Box3();
+    for (const q of panel.polygon) {
+        box.expandByPoint(shape.place(id, q).point.applyQuaternion(piece.orientation).add(new Vector3(...piece.position)));
+    }
+    return box;
 }
 
 const rigid: BoxParams = {
@@ -182,6 +192,12 @@ describe('3D assembly', () => {
         expect(closed.result.panels.some((p) => p.id.endsWith('-locktab'))).toBe(true);
         // The 2D dieline itself is untouched by the 3D split.
         expect(result.panels.some((p) => p.id.includes('lock'))).toBe(false);
+        // Pacdora live mid: tray formed, lid tray upright behind it with
+        // its return flaps already flat, not yet flipped over the tray.
+        const [mid] = buildAssembly(params.style, result, 0.55, 0.5);
+        expect(worldBounds(mid).max.y).toBeGreaterThan(200);
+        expect(mid.result.panels.find((q) => q.id === 'lid-return-left')!.foldStage![1]).toBeLessThanOrEqual(0.55);
+        expect(mid.result.panels.find((q) => q.id === 'lid')!.foldStage![0]).toBeGreaterThanOrEqual(0.55);
     });
 
     it('150040 FEFCO 0421: tray rests on its base, not floated on lock tab tips', () => {
@@ -197,6 +213,12 @@ describe('3D assembly', () => {
                 expect(b.max.x - b.min.x).toBeCloseTo(203.5, 1);
             }
         }
+        // Pacdora live mid: tray complete (doubled end walls down inside)
+        // with the hinged lid still upright, closing only late.
+        const [mid] = buildAssembly(params.style, result, 0.55, 1.5);
+        expect(worldBounds(mid).max.y).toBeGreaterThan(250);
+        expect(mid.result.panels.find((q) => q.id === 'inner-top')!.foldStage![1]).toBeLessThanOrEqual(0.6);
+        expect(mid.result.panels.find((q) => q.id === 'lid')!.foldStage![0]).toBeGreaterThanOrEqual(0.8);
     });
 
     it('112060 christmas heart: never sinks below the table while folding', () => {
@@ -211,6 +233,14 @@ describe('3D assembly', () => {
         expect(b.max.x - b.min.x).toBeCloseTo(120, 1);
         // Hearts stand upright over the lid (120 wall + 45 heart).
         expect(b.max.y).toBeCloseTo(165.5, 1);
+        // Pacdora live mid: tuck flaps already in, lid flaps and hearts
+        // still upright on the tube walls.
+        const [mid] = buildAssembly(params.style, result, 0.55, 0.5);
+        const midBounds = worldBounds(mid);
+        expect(midBounds.max.y).toBeGreaterThan(210);
+        expect(midBounds.max.x - midBounds.min.x).toBeCloseTo(120, 1);
+        expect(mid.result.panels.find((q) => q.id === 'tuck-side-1')!.foldStage![1]).toBeLessThanOrEqual(0.55);
+        expect(mid.result.panels.find((q) => q.id === 'lid-front')!.foldStage![0]).toBeGreaterThanOrEqual(0.55);
     });
 
     it('360210 long sleeve drawer: drawer rests on the sleeve inner floor', () => {
@@ -235,6 +265,12 @@ describe('3D assembly', () => {
         const openDrawer = worldBounds(open.find((p) => p.key === 'drawer')!);
         expect(openDrawer.max.x).toBeLessThan(sleeve.min.x + 80);
         expect(openDrawer.min.y).toBeCloseTo(drawer.min.y, 3);
+        // Pacdora live mid: drawer half out of the sleeve mouth.
+        const mid = buildAssembly(params.style, result, 0.55, 2);
+        const midDrawer = worldBounds(mid.find((p) => p.key === 'drawer')!);
+        const exposed = sleeve.min.x - midDrawer.min.x;
+        expect(exposed).toBeGreaterThan(304 * 0.44);
+        expect(exposed).toBeLessThan(304 * 0.56);
     });
 
     it('181220 polygonal lid: lid rests on the table while flat, caps the base shut', () => {
@@ -253,6 +289,13 @@ describe('3D assembly', () => {
         expect(lid.max.y).toBeCloseTo(base.max.y + 0.5, 1);
         expect(lid.min.y).toBeLessThan(base.max.y);
         expect(lid.max.x - lid.min.x).toBeGreaterThan(base.max.x - base.min.x);
+        // Pacdora live mid: lid hovering above the base, centred over it,
+        // not beside it on the table and not yet descended.
+        const mid = buildAssembly(params.style, result, 0.55, 0.5);
+        const midBase = worldBounds(mid.find((p) => p.key === 'base')!);
+        const midLid = worldBounds(mid.find((p) => p.key === 'lid')!);
+        expect(midLid.min.y).toBeGreaterThan(midBase.max.y);
+        expect(Math.abs((midLid.min.x + midLid.max.x) / 2 - (midBase.min.x + midBase.max.x) / 2)).toBeLessThan(10);
     });
 });
 
@@ -373,6 +416,12 @@ describe('3D audit g55', () => {
         const caseX = worldBounds(closed.find((p) => p.key === 'case')!).min.x;
         expect(drawerX(closed)).toBeLessThan(caseX - 25);
         expect(drawerX(open)).toBeLessThan(drawerX(closed) - 100);
+        // Pacdora live: mid-slider the drawer is already slid out; it
+        // slides back in only over the last part of the travel.
+        expect(drawerX(g55Assembly(0, 0.55))).toBeCloseTo(drawerX(open), 6);
+        const slidingIn = drawerX(g55Assembly(0, 0.85));
+        expect(slidingIn).toBeGreaterThan(drawerX(open));
+        expect(slidingIn).toBeLessThan(drawerX(closed));
     });
 
     it('36011001 peaked flap lies over the tray front and swings open', () => {
@@ -382,6 +431,30 @@ describe('3D audit g55', () => {
         expect(cover.max.z).toBeGreaterThan(tray.max.z);
         expect(cover.max.y).toBeGreaterThan(tray.max.y);
         expect(worldBounds(g55Assembly(1, 0)[1]).max.y).toBeGreaterThan(cover.max.y + 100);
+        // Pointed flap form: straight shoulders, centre point 21 mm lower,
+        // with the magnet circle in it; not a flat-clamped rectangle.
+        const flap = closed[1].result.panels.find((panel) => panel.id === 'lid-flap')!;
+        const ys = flap.polygon.map((q) => q.y);
+        const tip = flap.polygon[ys.indexOf(Math.min(...ys))];
+        expect(tip.x).toBeCloseTo((flap.polygon[0].x + flap.polygon[4].x) / 2, 6);
+        expect(flap.polygon[1].y - tip.y).toBeCloseTo(21, 6);
+        expect(flap.polygon[3].y).toBeCloseTo(flap.polygon[1].y, 6);
+        expect(flap.holes).toHaveLength(1);
+        const magnet = flap.holes![0];
+        expect(Math.max(...magnet.map((q) => q.x)) - Math.min(...magnet.map((q) => q.x))).toBeCloseTo(15, 6);
+        expect((Math.min(...magnet.map((q) => q.x)) + Math.max(...magnet.map((q) => q.x))) / 2).toBeCloseTo(tip.x, 6);
+        // Magnet closure timing: flap is let go at mid, folds down only
+        // at the very end of closing; closed, its pointed edge is seamed
+        // on the tray front, point below the shoulders.
+        const flapAngle = (progress: number) =>
+            g55Assembly(1, progress)[1].result.panels.find((panel) => panel.id === 'lid-flap')!.foldAngle;
+        expect(flapAngle(1)).toBe(90);
+        expect(flapAngle(0.55)).toBe(45);
+        expect(flapAngle(0)).toBe(45);
+        expect(closed[1].seam).toHaveLength(3);
+        expect(closed[1].seam![1][1]).toBeLessThan(closed[1].seam![0][1] - 20);
+        expect(closed[1].seam![1][2]).toBeGreaterThan(tray.max.z);
+        expect(g55Assembly(1, 0.55)[1].seam).toBeUndefined();
     });
 
     it('36601008 full-depth lid closes to the ground over the base', () => {
@@ -391,23 +464,65 @@ describe('3D audit g55', () => {
         expect(lid.min.y).toBeCloseTo(0, 1);
         expect(lid.max.y).toBeCloseTo(base.max.y + 2, 1);
         expect(worldBounds(g55Assembly(2, 0)[1]).min.y).toBeGreaterThan(base.max.y);
+        // Pacdora live: at mid-slider the lid has lifted off clear above
+        // the base; it descends only in the last part of the travel.
+        expect(worldBounds(g55Assembly(2, 0.55)[1]).min.y).toBeGreaterThan(base.max.y);
+        const descending = worldBounds(g55Assembly(2, 0.85)[1]).min.y;
+        expect(descending).toBeGreaterThan(lid.min.y);
+        expect(descending).toBeLessThan(base.max.y);
+        // The generic lid-and-base (no 36601008 profile) is unchanged:
+        // mid-slider its lid still overlaps the base.
+        const generic = generateDieline(rigid);
+        const genericBase = worldBounds(buildAssembly('rigid-lid-base', generic, 1, 2)[0]);
+        expect(worldBounds(buildAssembly('rigid-lid-base', generic, 0.55, 2)[1]).min.y).toBeLessThan(genericBase.max.y);
     });
 
-    it('36018007 lid seats over the frame, meeting the base top', () => {
+    it('36018007 closed shows the chamfered frame band between base and lid', () => {
+        // Pacdora live: the lid rim sits a neck band (23) above the base
+        // top, with the interior frame showing in between; the frame
+        // corners are chamfered, not square.
         const closed = g55Assembly(3, 1);
         const base = worldBounds(closed[0]);
         const lid = worldBounds(closed[3]);
         expect(base.min.y).toBeCloseTo(0, 1);
-        expect(lid.min.y).toBeGreaterThan(base.max.y);
-        expect(lid.min.y).toBeLessThan(base.max.y + 5);
+        expect(lid.min.y - base.max.y).toBeCloseTo(23, 1);
+        for (const sleeve of [closed[1], closed[2]]) {
+            const frame = worldBounds(sleeve);
+            // The frame fills the band: it rises past the base top and
+            // reaches into the lid, inset from both trays.
+            expect(frame.max.y).toBeGreaterThan(lid.min.y);
+            expect(frame.min.x).toBeGreaterThan(base.min.x);
+            expect(frame.max.x).toBeLessThan(base.max.x);
+            // Both corner faces are diagonal: each spans a board in both
+            // plan axes, where a square corner would span one axis only.
+            for (const id of [`${sleeve.key}-chamfer-corner`, `${sleeve.key}-chamfer-end`]) {
+                const chamfer = panelBounds(sleeve, id);
+                expect(chamfer.max.x - chamfer.min.x).toBeCloseTo(2, 1);
+                expect(chamfer.max.z - chamfer.min.z).toBeCloseTo(2, 1);
+                expect(chamfer.max.y - chamfer.min.y).toBeCloseTo(83, 1);
+            }
+            // The walls stop a board short of each corner for the chamfer.
+            const long = panelBounds(sleeve, `${sleeve.key}-long`);
+            expect(long.max.x - long.min.x).toBeLessThan(frame.max.x - frame.min.x);
+        }
         expect(worldBounds(g55Assembly(3, 0)[3]).min.y).toBeGreaterThan(lid.max.y);
     });
 
-    it('156200 closes with the handle standing above the lid front', () => {
+    it('156200 closes with the handle concealed inside, under the lid', () => {
+        // Pacdora live: the handle folds flat inside the box; nothing
+        // stands above the lid front when closed.
         const [piece] = g55Assembly(4, 1);
         const box = worldBounds(piece);
         expect(box.min.y).toBeCloseTo(0.75, 1);
-        expect(box.max.y).toBeGreaterThan(140);
+        expect(box.max.y).toBeCloseTo(104.3, 1);
         expect(box.max.x - box.min.x).toBeCloseTo(305, 0);
+        const handle = panelBounds(piece, 'handle');
+        const lidFront = panelBounds(piece, 'lid-front');
+        // Flat at its hinge height, wholly inside the lid front and
+        // below the lid top.
+        expect(handle.max.y - handle.min.y).toBeCloseTo(0, 1);
+        expect(handle.max.y).toBeLessThan(box.max.y);
+        expect(handle.max.z).toBeLessThan(lidFront.max.z);
+        expect(handle.min.z).toBeGreaterThan(box.min.z);
     });
 });
