@@ -80,7 +80,9 @@ export function dividerFoldsPanels(params: BoxParams): Panel[] {
 
     const wallStage: [number, number] = [0, 0.35];
     const cornerStage: [number, number] = [0.2, 0.55];
-    const stripStage: [number, number] = [0.45, 0.9];
+    // Pacdora live: H sheet open, V trough at mid, stepped closed — the
+    // centre strip must be well into its fold by mid-slider.
+    const stripStage: [number, number] = [0.25, 0.7];
     const strapStage: [number, number] = [0.8, 1];
 
     const outerWall = (left: boolean, front: boolean): Pt[] => {

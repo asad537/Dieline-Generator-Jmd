@@ -279,6 +279,10 @@ describe('3D audit g70: 151240 / 36601009 / 36101109 / 311030 / 188260', () => {
         expect(outer.max.z).toBeCloseTo(inner.max.z + 1.5, 1);
         expect(outer.max.y).toBeCloseTo(inner.max.y + 0.5, 1);
         expect(inner.min.y).toBeCloseTo(0.5, 1);
+        // Mid: tray and lid upright side by side, not yet nested.
+        const mid = buildAssembly(params.style, result, 0.55, 0.5).map(scaledBounds);
+        expect(mid[0].max.x).toBeLessThan(mid[1].min.x);
+        expect(mid[0].max.y).toBeGreaterThan(60);
     });
 
     it('36601009: telescope lid covers the base to the ground closed, lifts clear open', { timeout: 120_000 }, () => {
@@ -293,6 +297,9 @@ describe('3D audit g70: 151240 / 36601009 / 36101109 / 311030 / 188260', () => {
         expect(lid.max.z).toBeGreaterThan(base.max.z);
         const open = buildAssembly(params.style, result, 0, 2);
         expect(scaledBounds(open.find((p) => p.key === 'lid')!).min.y).toBeGreaterThan(base.max.y);
+        // Mid: lid still lifted clear above the base (Pacdora live).
+        const mid = buildAssembly(params.style, result, 0.55, 2);
+        expect(scaledBounds(mid.find((p) => p.key === 'lid')!).min.y).toBeGreaterThan(base.max.y);
     });
 
     it('36101109: flap drops down the front closed, top leans back open', { timeout: 120_000 }, () => {

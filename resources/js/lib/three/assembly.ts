@@ -151,7 +151,7 @@ export function buildAssembly(style: BoxStyle | undefined, result: DielineResult
         return magneticAssembly(result, p, board);
     }
     if ((style === 'rigid-lid-base' || style === 'lotion-lid-36601009') && result.parts.includes('lid') && result.parts.includes('base')) {
-        return lidBaseAssembly(result, p, board);
+        return lidBaseAssembly(result, p, board, style === 'lotion-lid-36601009');
     }
     if ((style === 'lid-base' || style === 'fefco-0300' || style === 'fefco-0331') && result.parts.includes('lid') && result.parts.includes('base')) {
         return telescopicAssembly(result, p, board, false);
@@ -241,10 +241,10 @@ export function buildAssembly(style: BoxStyle | undefined, result: DielineResult
         };
         const innerPos = centredOnRoot(inner, none, board, [1, 1, 1]);
         const outerPos = centredOnRoot(outer, yaw, board * 2, scale);
-        // Flat, the two halves would lie on top of each other and hide one
-        // another; lay them side by side and bring them together to nest as
-        // their walls come up (walls fold over [0, 0.3], corners to 0.45).
-        const apart = (1 - smoothStep([0, 0.45], p)) * (foldedBounds(inner.panels, 0).getSize(new Vector3()).x / 2 + 10);
+        // Pacdora live (2026-12-25): flat cross sheet, mid tray and lid
+        // upright side by side, closed cube with seam on top. Keep the
+        // halves apart while their walls/lids come up; nest only late.
+        const apart = (1 - smoothStep([0.5, 0.85], p)) * (foldedBounds(inner.panels, 0).getSize(new Vector3()).x / 2 + 10);
         return [
             { key: 'base', result: inner, fold: p, orientation: none, plainEdges: true, position: [innerPos[0] - apart, innerPos[1], innerPos[2]] },
             {
@@ -1557,7 +1557,7 @@ function drawerGift36021001Assembly(result: DielineResult, p: number, board: num
  * full-depth lid, turned over, comes down over it until its top lies on the base's walls. Open (0)
  * the lid is lifted clear above it.
  */
-function lidBaseAssembly(result: DielineResult, p: number, board: number): AssemblyPiece[] {
+function lidBaseAssembly(result: DielineResult, p: number, board: number, holdLift = false): AssemblyPiece[] {
     const none = new Quaternion();
     const surface = result.combinedSheet ? { surface: 'main' } : {};
     const base = sheetPart(result, 'base');
@@ -1568,7 +1568,9 @@ function lidBaseAssembly(result: DielineResult, p: number, board: number): Assem
     const flip = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.PI);
     const lidBox = foldedBounds(lid.panels, 1, flip);
     const c = lidBox.getCenter(new Vector3());
-    const lift = (1 - p) * (lidBox.max.y - lidBox.min.y + LID_LIFT_EXTRA);
+    // 36601009 Pacdora live: mid-slider the lid is still lifted clear
+    // above the base; it only descends in the last part of the travel.
+    const lift = (holdLift ? 1 - smoothStep([0.65, 1], p) : 1 - p) * (lidBox.max.y - lidBox.min.y + LID_LIFT_EXTRA);
     // Both sheets' fold lines are their trays' outsides: the lid's top board lies on the base's walls.
     const lidY = baseTop + board - lidBox.max.y + lift;
     return [
